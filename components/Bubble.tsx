@@ -338,6 +338,7 @@ function HoldNote({ m, earlierPending, onRestore, timezone }: BubbleProps) {
   return (
     <div className={styles.noteStack} data-hold-note>
       <span>{note.sentence}</span>
+      {note.detail && <span>{note.detail}</span>}
       <span>{note.leaves}</span>
       {note.warnings.map((w) => (
         <span key={w} className={styles.warn}>

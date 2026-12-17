@@ -1,5 +1,5 @@
 import type { MessageView } from '@/lib/view';
-import { clockIn, when } from './time';
+import { clock, clockIn, when } from './time';
 
 /**
  * Held messages (status `scheduled`), spec C7. One file so the wording can be
@@ -42,6 +42,8 @@ export function holdSentence(reason: string | null | undefined): string {
 
 export interface HoldNote {
   sentence: string;
+  /** O9 [M]: reason_detail and message.held, when the API sends them. */
+  detail: string | null;
   /** "Leaves 9:00 AM their time (Thu 6:00 PM yours)", or "Waits for the contact to reply." */
   leaves: string;
   warnings: string[];
@@ -67,5 +69,21 @@ export function holdNote(m: MessageView, opts: { earlierPending?: boolean; timez
     if (m.attachments.some((a) => a.expires_at && a.expires_at < m.scheduled_for!)) warnings.push(FILE_EXPIRES_FIRST);
   }
   if (opts.earlierPending) warnings.push(BEHIND_EARLIER);
-  return { sentence: holdSentence(m.schedule_reason), leaves, warnings };
+  return { sentence: holdSentence(m.schedule_reason), detail: holdDetail(m), leaves, warnings };
+}
+
+/**
+ * O9 [M] hold details: Budget {used, limit, resets_at}, Spacing {next_at},
+ * Brake {replied, of}, Spread {recipients, spread_until}. Unknown keys are
+ * ignored; `message.held` (sent once after a 60 s hold) adds "Held for a while".
+ */
+export function holdDetail(m: MessageView): string | null {
+  const d = m.reason_detail;
+  const parts: string[] = [];
+  if (d?.used !== undefined && d.limit !== undefined) parts.push(`${d.used} of ${d.limit} used${d.resets_at ? `, room at ${clock(d.resets_at)}` : ''}`);
+  else if (d?.replied !== undefined && d.of !== undefined) parts.push(`${d.replied} of ${d.of} replied`);
+  else if (d?.recipients !== undefined) parts.push(`${d.recipients} recipients${d.spread_until ? `, spread until ${when(d.spread_until)}` : ''}`);
+  else if (d?.next_at) parts.push(`Next slot ${when(d.next_at)}`);
+  if (m.held_at) parts.push('Held for a while');
+  return parts.length ? parts.join(' · ') : null;
 }

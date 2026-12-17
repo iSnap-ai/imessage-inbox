@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GENERIC_HOLD, HOLD_SENTENCES, holdNote, holdSentence, LONG_HOLD, FILE_EXPIRES_FIRST, WAITS_FOR_REPLY, BEHIND_EARLIER } from '@/lib/copy/holds';
+import { GENERIC_HOLD, HOLD_SENTENCES, holdDetail, holdNote, holdSentence, LONG_HOLD, FILE_EXPIRES_FIRST, WAITS_FOR_REPLY, BEHIND_EARLIER } from '@/lib/copy/holds';
 import { failureCopy } from '@/lib/copy/failures';
 import { NO_ANSWER, refusalSentence, retryAt, sendRecovery, type ApiError } from '@/lib/copy/errors';
 import { fallbackNote, queueNote, receiptText, composerPlaceholder } from '@/lib/copy/receipts';
@@ -44,6 +44,17 @@ describe('hold copy (C7)', () => {
     expect(note.warnings).toEqual([LONG_HOLD, FILE_EXPIRES_FIRST, BEHIND_EARLIER]);
     expect(note.leaves).toMatch(/^Leaves 10:00 PM their time \(.* yours\)$/);
     expect(holdNote(m, { timezone: 'Europe/Paris', viewerZone: 'Europe/Paris' }).leaves).not.toContain('their time');
+  });
+});
+
+describe('hold details (O9, [M])', () => {
+  it('reads reason_detail shapes and message.held, ignoring unknown keys', () => {
+    const base = messageFromRemote(message({ status: 'scheduled', schedule_reason: 'unengaged_budget' }));
+    expect(holdDetail({ ...base, reason_detail: { used: 50, limit: 50, resets_at: null } })).toBe('50 of 50 used');
+    expect(holdDetail({ ...base, reason_detail: { replied: 2, of: 40 } })).toBe('2 of 40 replied');
+    expect(holdDetail({ ...base, reason_detail: { recipients: 300 } })).toBe('300 recipients');
+    expect(holdDetail({ ...base, reason_detail: null, held_at: '2026-12-01T10:01:00Z' })).toBe('Held for a while');
+    expect(holdDetail(base)).toBeNull();
   });
 });
 
