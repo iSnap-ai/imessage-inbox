@@ -1,0 +1,116 @@
+/*
+ * The one file to restyle the inbox. Every colour, radius, size and font the
+ * components use is a variable here. Components never hard-code a colour.
+ * Light is the default; dark follows the system setting.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Type */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-xs: 11px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-composer-phone: 16px; /* 16 px stops iOS from zooming into the field */
+  --weight-regular: 400;
+  --weight-bold: 600;
+
+  /* Space and shape */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-bubble: 18px;
+  --radius-pill: 999px;
+  --touch: 44px;
+  --avatar: 32px;
+
+  /* Layout (spec §5.0) */
+  --sidebar-width: 220px;
+  --sidebar-rail: 56px;
+  --list-width: 280px;
+  --list-width-wide: 340px;
+  --panel-width: 340px;
+  --thread-min: 420px;
+  --bubble-max: 72%;
+  --bubble-max-phone: 78%;
+
+  /* Surfaces */
+  --bg: #ffffff;
+  --bg-subtle: #f6f7f9;
+  --bg-hover: #eef0f3;
+  --bg-selected: #e3ebfb;
+  --border: #e2e5ea;
+  --border-strong: #c9ced6;
+  --text: #16181d;
+  --text-muted: #5f6672;
+  --text-faint: #8a919c;
+  --focus: #2f6fed;
+  --overlay: rgb(15 18 24 / 40%);
+  --shadow: 0 6px 24px rgb(15 18 24 / 14%);
+
+  /* Bubbles */
+  --bubble-imessage: #1f7aff;
+  --bubble-imessage-text: #ffffff;
+  --bubble-sms: #2fb350;
+  --bubble-sms-text: #ffffff;
+  --bubble-pending: #dfe3ea;
+  --bubble-pending-text: #16181d;
+  --bubble-inbound: #e9ebef;
+  --bubble-inbound-text: #16181d;
+  --bubble-system-text: #5f6672;
+
+  /* States */
+  --accent: #1f6feb;
+  --accent-text: #ffffff;
+  --danger: #d1242f;
+  --danger-bg: #fdecee;
+  --warning: #9a6700;
+  --warning-bg: #fff6dd;
+  --success: #1a7f37;
+  --success-bg: #e6f6ea;
+  --info-bg: #eaf2ff;
+  --dot-ok: #2fb350;
+  --dot-warn: #e3a008;
+  --dot-bad: #d1242f;
+  --dot-off: #9aa1ab;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111317;
+    --bg-subtle: #181b20;
+    --bg-hover: #20242b;
+    --bg-selected: #1d2a44;
+    --border: #2a2f37;
+    --border-strong: #3a414c;
+    --text: #e8eaee;
+    --text-muted: #a3aab5;
+    --text-faint: #7c8490;
+    --focus: #6ea2ff;
+    --overlay: rgb(0 0 0 / 55%);
+    --shadow: 0 6px 24px rgb(0 0 0 / 45%);
+
+    --bubble-imessage: #2f7cf6;
+    --bubble-sms: #2a9d46;
+    --bubble-pending: #2c3139;
+    --bubble-pending-text: #e8eaee;
+    --bubble-inbound: #262a31;
+    --bubble-inbound-text: #e8eaee;
+    --bubble-system-text: #a3aab5;
+
+    --accent: #4b8df8;
+    --danger: #ff6b6b;
+    --danger-bg: #3a1d20;
+    --warning: #e3b341;
+    --warning-bg: #33290f;
+    --success: #56d364;
+    --success-bg: #12301b;
+    --info-bg: #17253d;
+  }
+}

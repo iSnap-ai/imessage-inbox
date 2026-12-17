@@ -1,0 +1,49 @@
+{
+  "name": "isnap-inbox",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Forkable reference inbox for iSnap lines: iMessage, SMS and RCS. Runs in demo mode with no key.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "leak-check": "node scripts/leak-check.mjs",
+    "coverage-check": "node scripts/coverage-check.mjs",
+    "check": "npm run lint && npm run typecheck && npm run test && npm run coverage-check && npm run build && npm run leak-check",
+    "e2e": "playwright test --project=desktop --project=mobile",
+    "screenshots": "playwright test --project=screenshots",
+    "webhook:create": "tsx scripts/webhook-create.ts",
+    "webhook:rotate": "tsx scripts/webhook-rotate.ts"
+  },
+  "dependencies": {
+    "@isnap/sdk": "2.4.0",
+    "better-sqlite3": "^13.2.0",
+    "libphonenumber-js": "^1.13.0",
+    "next": "^16.5.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "@playwright/test": "^1.66.0",
+    "@types/better-sqlite3": "^7.6.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^10.17.0",
+    "eslint-config-next": "^16.5.0",
+    "tsx": "^4.20.0",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.0"
+  }
+}

@@ -3,8 +3,13 @@ node_modules/
 out/
 dist/
 coverage/
+data/
 .env
 .env.*
 !.env.example
 .DS_Store
 *.log
+*.tsbuildinfo
+next-env.d.ts
+playwright-report/
+test-results/
