@@ -31,5 +31,6 @@ export default defineConfig([
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
-  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'examples/**', 'playwright-report/**', 'test-results/**', 'data/**']),
+  // kit/ui is a build output; kit/conformance has its own typecheck.
+  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'examples/**', 'playwright-report/**', 'test-results/**', 'data/**', 'kit/ui/**', 'kit/conformance/**']),
 ]);

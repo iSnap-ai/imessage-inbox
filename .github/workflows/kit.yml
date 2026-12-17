@@ -1,0 +1,41 @@
+name: Kit
+
+# The kit every other version of the inbox copies (kit/). Run on demand:
+# gh workflow run kit.yml --ref main
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      INBOX_MODE: demo
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Contract in step with the code
+        run: npm run kit:check
+      - name: Vectors in step with the code
+        run: npm run kit:vectors && git diff --exit-code kit/vectors
+      - name: Vectors replay against the code
+        run: npx vitest run tests/unit/kit-vectors.test.ts tests/unit/kit-http-cases.test.ts tests/unit/kit-contract.test.ts
+      - name: Export the kit and check it
+        run: |
+          scripts/export-kit.sh "$RUNNER_TEMP/kit"
+          cd "$RUNNER_TEMP/kit"
+          shasum -a 256 -c --quiet SHA256SUMS
+          diff <(find . -type f ! -path ./SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort) <(sed 's/^[0-9a-f]*  //' SHA256SUMS)
+          test "$(cat KIT_VERSION)" = "$GITHUB_SHA"
