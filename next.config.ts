@@ -24,6 +24,7 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
+  devIndicators: false,
   // Native module and server-only SDK: never bundled, loaded by Node at run time.
   serverExternalPackages: ['better-sqlite3', '@isnap/sdk'],
   // The schema is read from disk at start; keep it in the standalone output.

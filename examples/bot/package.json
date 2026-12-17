@@ -1,0 +1,17 @@
+{
+  "name": "imessage-inbox-bot-example",
+  "private": true,
+  "type": "module",
+  "description": "A text-only auto-reply bot on an iSnap line, with the Chat SDK adapter. Not wired into the inbox.",
+  "scripts": {
+    "start": "tsx bot.ts"
+  },
+  "dependencies": {
+    "@chat-adapter/state-memory": "^4.45.0",
+    "@isnap/sdk": "2.4.0",
+    "chat": "^4.45.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0"
+  }
+}

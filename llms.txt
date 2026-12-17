@@ -1,0 +1,25 @@
+# imessage-inbox
+
+> An open-source iMessage, RCS and SMS inbox on iSnap lines (Next.js, @isnap/sdk 2.4.0). Runs in demo mode with fictional data and no key; every iSnap feature an inbox needs, used as the iSnap docs prescribe.
+
+## Docs
+
+- [README](README.md): what it is, quick start, configuration, deploy, security
+- [AGENTS.md](AGENTS.md): how to adapt the app, and the iSnap rules an agent must keep
+- [Architecture](docs/architecture.md): layers, the event pipeline, sends, layout
+- [iSnap coverage](docs/isnap-coverage.md): every route, SDK call and event, with the file that uses it
+- [Version notes](docs/version-notes.md): version skew, open questions and the defaults taken
+
+## Code
+
+- [lib/backend/types.ts](lib/backend/types.ts): the InboxBackend interface
+- [lib/backend/isnap/backend.ts](lib/backend/isnap/backend.ts): the iSnap implementation (every SDK call)
+- [lib/events/reducer.ts](lib/events/reducer.ts): what each event changes
+- [lib/events/status.ts](lib/events/status.ts): the message status merge
+- [lib/gating.ts](lib/gating.ts): which actions each line, chat and message allow
+- [lib/copy/holds.ts](lib/copy/holds.ts): the sentence for each hold reason
+- [app/api/webhooks/isnap/route.ts](app/api/webhooks/isnap/route.ts): the webhook receiver
+
+## iSnap
+
+- [iSnap docs for LLMs](https://docs.isnap.ai/llms.txt)
