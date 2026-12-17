@@ -1,0 +1,111 @@
+import 'server-only';
+
+/**
+ * Configuration, read once and validated at start (spec §7). The process
+ * refuses to start on a configuration that would be unsafe:
+ * - live mode without ISNAP_API_KEY;
+ * - webhook events without a signing secret (never defaulted, never '');
+ * - live mode in production without APP_PASSWORD.
+ */
+export interface Env {
+  mode: 'demo' | 'live';
+  apiKey: string;
+  baseUrl: string | undefined;
+  lineIds: string[];
+  events: 'stream' | 'webhook';
+  webhookSecrets: string[];
+  feedPollSeconds: number;
+  appPassword: string;
+  sessionSecret: string;
+  dataDir: string | null; // null = in memory
+  retentionDays: number;
+  readReceipts: 'open' | 'manual';
+  archiveAttachments: boolean;
+  maxUploadBytes: number;
+  chatSyncMax: number;
+  production: boolean;
+  demo: { seed: number; speed: number; autoplay: boolean; failRate: number };
+}
+
+export class ConfigError extends Error {}
+
+function int(value: string | undefined, fallback: number, name: string): number {
+  if (value === undefined || value.trim() === '') return fallback;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) throw new ConfigError(`${name} must be a non-negative number.`);
+  return n;
+}
+
+function list(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const mode = (source.INBOX_MODE ?? 'demo').trim() === 'live' ? 'live' : 'demo';
+  const apiKey = (source.ISNAP_API_KEY ?? '').trim();
+  const webhookSecrets = list(source.ISNAP_WEBHOOK_SECRET);
+  const eventsSetting = (source.ISNAP_EVENTS ?? 'auto').trim();
+  const production = source.NODE_ENV === 'production';
+
+  if (!['auto', 'stream', 'webhook'].includes(eventsSetting)) {
+    throw new ConfigError('ISNAP_EVENTS must be auto, stream or webhook.');
+  }
+  const events: Env['events'] =
+    eventsSetting === 'auto' ? (webhookSecrets.length > 0 ? 'webhook' : 'stream') : (eventsSetting as Env['events']);
+
+  if (mode === 'live') {
+    if (!apiKey) throw new ConfigError('INBOX_MODE=live needs ISNAP_API_KEY.');
+    if (events === 'webhook' && webhookSecrets.length === 0) {
+      throw new ConfigError('ISNAP_EVENTS=webhook needs ISNAP_WEBHOOK_SECRET. Run npm run webhook:create.');
+    }
+    if (production && !(source.APP_PASSWORD ?? '').trim()) {
+      throw new ConfigError('Live mode in production needs APP_PASSWORD.');
+    }
+  }
+
+  const dataDirSetting = (source.INBOX_DATA_DIR ?? '').trim();
+  const dataDir = dataDirSetting || (mode === 'live' ? './data' : null);
+
+  return {
+    mode,
+    apiKey,
+    baseUrl: (source.ISNAP_BASE_URL ?? '').trim() || undefined,
+    lineIds: list(source.ISNAP_LINE_IDS),
+    events,
+    webhookSecrets,
+    feedPollSeconds: int(source.ISNAP_FEED_POLL_SECONDS, 300, 'ISNAP_FEED_POLL_SECONDS'),
+    appPassword: (source.APP_PASSWORD ?? '').trim(),
+    sessionSecret: (source.APP_SESSION_SECRET ?? '').trim(),
+    dataDir,
+    retentionDays: int(source.INBOX_RETENTION_DAYS, 30, 'INBOX_RETENTION_DAYS'),
+    readReceipts: source.INBOX_READ_RECEIPTS === 'manual' ? 'manual' : 'open',
+    archiveAttachments: source.INBOX_ARCHIVE_ATTACHMENTS === 'true',
+    maxUploadBytes: int(source.INBOX_MAX_UPLOAD_BYTES, 100_000_000, 'INBOX_MAX_UPLOAD_BYTES'),
+    chatSyncMax: int(source.CHAT_SYNC_MAX, 500, 'CHAT_SYNC_MAX'),
+    production,
+    demo: {
+      seed: int(source.DEMO_SEED, 1, 'DEMO_SEED'),
+      speed: Math.max(0.1, int(source.DEMO_SPEED, 1, 'DEMO_SPEED')),
+      autoplay: source.DEMO_AUTOPLAY !== 'false',
+      failRate: Math.min(1, int(source.DEMO_FAIL_RATE, 0.1, 'DEMO_FAIL_RATE')),
+    },
+  };
+}
+
+const globalEnv = globalThis as unknown as { __inboxEnv?: Env };
+
+export function getEnv(): Env {
+  globalEnv.__inboxEnv ??= readEnv();
+  return globalEnv.__inboxEnv;
+}
+
+/** Key kind from its format (C1, docs: authentication). */
+export function keyKind(key: string): 'api_live' | 'api_test' | 'trial' | 'unknown' {
+  if (/^isnap_live_[0-9a-f]{64}$/.test(key)) return 'api_live';
+  if (/^isnap_test_[0-9a-f]{64}$/.test(key)) return 'api_test';
+  if (/^isnap_test_[A-Za-z0-9_-]{43}$/.test(key)) return 'trial';
+  return 'unknown';
+}

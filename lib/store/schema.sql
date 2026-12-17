@@ -1,0 +1,147 @@
+-- Local store (spec §4.5). Migrated on start; every statement is idempotent.
+-- iSnap deletes messages 72 h or more after recording them, so this store
+-- keeps the history this inbox saw, for INBOX_RETENTION_DAYS.
+
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+
+-- Event ids already applied. Kept 7 days: a durable line.offline is
+-- redelivered with the same event_id 72 h or more later.
+CREATE TABLE IF NOT EXISTS events_seen (
+  event_id     TEXT PRIMARY KEY,
+  event_type   TEXT NOT NULL,
+  received_at  TEXT NOT NULL,
+  processed_at TEXT NOT NULL
+);
+
+-- Verified webhook bodies awaiting processing: store, respond 204, then process.
+-- `deferred_for` holds a message id when a device copy check waits for it (I12).
+CREATE TABLE IF NOT EXISTS inbox_events (
+  event_id     TEXT PRIMARY KEY,
+  body         TEXT NOT NULL,
+  received_at  TEXT NOT NULL,
+  deferred_for TEXT
+);
+
+-- Every line id listMine() has ever returned: the known-line set (§4.6.1).
+CREATE TABLE IF NOT EXISTS lines (
+  id                    TEXT PRIMARY KEY,
+  data                  TEXT NOT NULL,           -- last listMine() row (JSON)
+  in_list               INTEGER NOT NULL DEFAULT 1,
+  left_list_at          TEXT,
+  owned_since           TEXT,                    -- I13, set by the owner
+  protection            TEXT,                    -- [M] JSON
+  protection_changed_at TEXT,
+  phone_changed_at      TEXT,
+  capabilities          TEXT,                    -- runtime_capabilities snapshot (JSON)
+  apple_id_flagged      INTEGER NOT NULL DEFAULT 0,
+  last_event            TEXT,
+  last_event_at         TEXT,
+  ended_at              TEXT,
+  first_seen_at         TEXT NOT NULL
+);
+
+-- Last GET /v1/attention response, replaced on each read.
+CREATE TABLE IF NOT EXISTS attention (
+  line_id TEXT PRIMARY KEY,
+  data    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS chats (
+  id                  TEXT PRIMARY KEY,
+  line_id             TEXT NOT NULL,
+  contact_handle      TEXT NOT NULL,
+  handle_norm         TEXT NOT NULL,
+  is_group            INTEGER,                   -- NULL when the API did not say
+  member_count        INTEGER,
+  outbound_number     TEXT,
+  last_message_at     TEXT NOT NULL,
+  health              TEXT,                      -- JSON
+  unread              INTEGER NOT NULL DEFAULT 0, -- local; never iSnap's unread_count
+  last_read_at        TEXT,
+  remote_cursor       TEXT,                      -- history paging (§4.9)
+  remote_done         INTEGER NOT NULL DEFAULT 0,
+  binding_released_at TEXT,
+  last_service        TEXT
+);
+CREATE INDEX IF NOT EXISTS chats_order ON chats (last_message_at DESC, id DESC);
+
+-- 1:1 placement only: (line, normalized handle) → chat. Never a group member.
+CREATE TABLE IF NOT EXISTS chat_keys (
+  line_id     TEXT NOT NULL,
+  handle_norm TEXT NOT NULL,
+  chat_id     TEXT NOT NULL,
+  PRIMARY KEY (line_id, handle_norm)
+);
+
+-- Names come only from message.received `contact_name` (I8).
+CREATE TABLE IF NOT EXISTS contacts (
+  line_id      TEXT NOT NULL,
+  handle_norm  TEXT NOT NULL,
+  contact_name TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  PRIMARY KEY (line_id, handle_norm)
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id            TEXT PRIMARY KEY,
+  line_id       TEXT NOT NULL,
+  chat_id       TEXT,                            -- local; set from events that carry it
+  direction     TEXT NOT NULL,
+  handle_norm   TEXT NOT NULL,                   -- the contact: `to` outbound, `from` inbound
+  status        TEXT NOT NULL,
+  created_at    TEXT NOT NULL,
+  body          TEXT,
+  inbox_send_id TEXT,                            -- metadata.inbox_send_id (§4.8)
+  data          TEXT NOT NULL                    -- merged MessageView (JSON)
+);
+CREATE INDEX IF NOT EXISTS messages_contact ON messages (line_id, handle_norm, created_at);
+CREATE INDEX IF NOT EXISTS messages_chat ON messages (chat_id, created_at);
+CREATE INDEX IF NOT EXISTS messages_send ON messages (inbox_send_id);
+
+-- One reaction per author per message. Author is 'line' for our own.
+CREATE TABLE IF NOT EXISTS reactions (
+  parent_message_id TEXT NOT NULL,
+  author            TEXT NOT NULL,
+  reaction_id       TEXT,
+  type              TEXT NOT NULL,
+  emoji             TEXT,
+  direction         TEXT NOT NULL,
+  handle            TEXT,
+  at                TEXT,
+  PRIMARY KEY (parent_message_id, author)
+);
+
+-- Sends in flight, by idempotency key. The body is kept only as a hash.
+CREATE TABLE IF NOT EXISTS pending_sends (
+  idempotency_key TEXT PRIMARY KEY,
+  line_id         TEXT NOT NULL,
+  to_handle       TEXT NOT NULL,
+  body_hash       TEXT NOT NULL,
+  message_id      TEXT,
+  state           TEXT NOT NULL,
+  created_at      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sync_state (
+  key   TEXT PRIMARY KEY,
+  value TEXT
+);
+
+-- Drives /api/live resume: an event id on the browser channel is a seq here.
+CREATE TABLE IF NOT EXISTS change_log (
+  seq       INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind      TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  at        TEXT NOT NULL
+);
+
+-- Received files copied before they expire (I16, off by default).
+CREATE TABLE IF NOT EXISTS archived_files (
+  attachment_id TEXT PRIMARY KEY,
+  path          TEXT NOT NULL,
+  content_type  TEXT NOT NULL,
+  filename      TEXT NOT NULL,
+  size_bytes    INTEGER NOT NULL,
+  archived_at   TEXT NOT NULL
+);
