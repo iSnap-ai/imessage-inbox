@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/client/api';
 import { clearFailed, startLive, useLive } from '@/client/live';
 import { clearAllDrafts } from '@/client/drafts';
+import { hasFeature } from '@/lib/view';
 import styles from './Panel.module.css';
 import ui from './ui.module.css';
 
@@ -44,7 +45,7 @@ export function SettingsView() {
           <dt>Read receipts</dt>
           <dd>{live.app?.read_receipts === 'manual' ? 'Sent only with the "Send read receipt" button' : 'Sent when a chat with unread messages is opened'}</dd>
           <dt>Received files</dt>
-          <dd>{live.app?.archive_attachments ? 'Copied before they expire (72 h)' : 'Not copied: they expire after 72 h'}</dd>
+          <dd>{hasFeature(live.app, 'archive') && live.app?.archive_attachments ? 'Copied before they expire (72 h)' : 'Not copied: they expire after 72 h'}</dd>
           <dt>Connection</dt>
           <dd>{live.connection.state}</dd>
           <dt>iSnap</dt>

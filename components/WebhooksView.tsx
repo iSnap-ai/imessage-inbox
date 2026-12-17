@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, ApiFailure } from '@/client/api';
+import { loadApp, useLive } from '@/client/live';
+import { hasFeature } from '@/lib/view';
 import { refusalSentence } from '@/lib/copy/errors';
 import { when } from '@/lib/copy/time';
 import styles from './Panel.module.css';
@@ -18,6 +20,12 @@ export function WebhooksView() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  // I14 actions: hidden when the server does not list webhook_admin.
+  const { app } = useLive();
+  const admin = hasFeature(app, 'webhook_admin');
+  useEffect(() => {
+    if (!app) void loadApp().catch(() => undefined);
+  }, [app]);
   const load = useCallback(() => {
     void api
       .webhooks()
@@ -79,17 +87,22 @@ export function WebhooksView() {
                 </>
               )}
             </dl>
-            {!w.active && (
+            {admin && !w.active && (
               <button type="button" className={ui.button} style={{ alignSelf: 'flex-start' }} onClick={() => void act({ action: 'activate', id: w.id }, 'Turn this subscription on?', 'Turned on.')}>
                 Turn on
               </button>
             )}
             {suspended && (
               <div className={`${ui.notice} ${ui.noticeWarning}`}>
-                Possibly suspended: no field reports a suspension, and turning it on does not end one. Only a 2xx answer to iSnap&apos;s probe does. Events missed meanwhile are caught up by reconcile.{' '}
-                <button type="button" className={ui.link} onClick={() => void act({ action: 'reconcile' }, 'Run a catch-up now?', 'Caught up.')}>
-                  Catch up now
-                </button>
+                Possibly suspended: no field reports a suspension, and turning it on does not end one. Only a 2xx answer to iSnap&apos;s probe does. Events missed meanwhile are caught up by reconcile.
+                {admin && (
+                  <>
+                    {' '}
+                    <button type="button" className={ui.link} onClick={() => void act({ action: 'reconcile' }, 'Run a catch-up now?', 'Caught up.')}>
+                      Catch up now
+                    </button>
+                  </>
+                )}
               </div>
             )}
             <h3 className={styles.sectionTitle}>Failed deliveries</h3>
@@ -114,7 +127,7 @@ export function WebhooksView() {
                       <td>{d.attempt_number}</td>
                       <td>{when(d.created_at)}</td>
                       <td>
-                        {(d.status === 'failed' || d.status === 'success') && (
+                        {admin && (d.status === 'failed' || d.status === 'success') && (
                           <button type="button" className={ui.button} onClick={() => void act({ action: 'replay', id: w.id, delivery_id: d.id }, 'Replay this delivery? The event id stays the same, so it is applied once.', 'Replay requested.')}>
                             Replay
                           </button>

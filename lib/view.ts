@@ -360,10 +360,26 @@ export type LivePatch =
   | { type: 'connection'; status: LiveStatus }
   | { type: 'resync' };
 
+/**
+ * Optional features a server may leave out (other versions of this inbox can
+ * ship without them). The UI hides what a server does not list. The list is
+ * open: unknown names are ignored.
+ * - `archive`: received files copied before they expire (I16).
+ * - `webhook_admin`: replay a delivery, turn a subscription on, catch up (I14).
+ */
+export type Feature = 'archive' | 'webhook_admin';
+export const FEATURES: readonly Feature[] = ['archive', 'webhook_admin'];
+
 export interface AppInfo {
   mode: 'demo' | 'live';
   key_kind: KeyCheck['kind'];
   read_receipts: 'open' | 'manual';
   max_upload_bytes: number;
   archive_attachments: boolean;
+  features: string[];
+}
+
+/** True when the server lists the feature. */
+export function hasFeature(app: AppInfo | null | undefined, feature: Feature): boolean {
+  return Boolean(app?.features?.includes(feature));
 }

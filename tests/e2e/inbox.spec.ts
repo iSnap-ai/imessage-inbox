@@ -310,3 +310,22 @@ test.describe('QA fixes', () => {
     expect(gap).toBeLessThan(4);
   });
 });
+
+test.describe('optional features', () => {
+  test('webhook admin actions show only when /api/app lists webhook_admin', async ({ page }) => {
+    await page.goto('/settings/webhooks');
+    await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible();
+
+    // A server without the feature: the same page, with no action buttons.
+    await page.route('**/api/app', async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      body.app.features = body.app.features.filter((f: string) => f !== 'webhook_admin');
+      await route.fulfill({ response: res, json: body });
+    });
+    await page.reload();
+    await expect(page.getByRole('cell', { name: 'message.received' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('button', { name: 'Replay' })).toHaveCount(0);
+  });
+});

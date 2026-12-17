@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { ChatView, LineView, MessageView, TapbackType } from '@/lib/view';
-import { TAPBACKS } from '@/lib/view';
+import { hasFeature, TAPBACKS } from '@/lib/view';
 import { canReact, canRemoveReaction, canReply } from '@/lib/gating';
 import { holdNote } from '@/lib/copy/holds';
 import { ASK_SEND_AGAIN, failureCopy, NO_SMS_NOTE } from '@/lib/copy/failures';
@@ -144,7 +144,8 @@ function Text({ text }: { text: string }) {
 /** C11 display: images, audio and video inline from /api/files; everything else downloads. Up to 20 files inbound. */
 function Files({ m }: { m: MessageView }) {
   const now = useNow(60_000);
-  const archived = Boolean(useLive().app?.archive_attachments);
+  const { app } = useLive();
+  const archived = hasFeature(app, 'archive') && Boolean(app?.archive_attachments);
   return (
     <div className={styles.files}>
       {m.attachments.map((a) => {

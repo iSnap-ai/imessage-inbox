@@ -13,7 +13,7 @@ import { canMarkRead, lookupFromLine } from '@/lib/gating';
 import { keyKind } from '@/lib/env';
 import { log } from '@/lib/log';
 import type { ChatFilter } from '@/lib/store/queries';
-import type { AppInfo, CardInput, ChatView, Effect, LineView, MessageView, Page, QueuePage, SendInput, TapbackType } from '@/lib/view';
+import { FEATURES, type AppInfo, type CardInput, type ChatView, type Effect, type LineView, type MessageView, type Page, type QueuePage, type SendInput, type TapbackType } from '@/lib/view';
 
 /**
  * The inbox service: what route handlers call. It combines the local store
@@ -30,6 +30,8 @@ export function appInfo(rt: Runtime): AppInfo {
     read_receipts: rt.env.readReceipts,
     max_upload_bytes: rt.env.maxUploadBytes,
     archive_attachments: rt.env.archiveAttachments,
+    // This version has every optional feature.
+    features: [...FEATURES],
   };
 }
 

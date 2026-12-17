@@ -15,6 +15,11 @@ test.describe('demo API', () => {
     for (const line of app.lines) expect(line.phone_number === '' || /^\+120255501\d\d$/.test(line.phone_number)).toBe(true);
   });
 
+  test('lists every optional feature', async ({ request }) => {
+    const app = await (await request.get('/api/app')).json();
+    expect(app.app.features).toEqual(['archive', 'webhook_admin']);
+  });
+
   test('refuses a mutating request from another origin', async ({ request }) => {
     const res = await request.post('/api/messages', { data: {}, headers: { origin: 'https://elsewhere.example.com' } });
     expect(res.status()).toBe(403);
