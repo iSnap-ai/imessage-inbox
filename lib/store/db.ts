@@ -13,6 +13,7 @@ export function openDatabase(dataDir: string | null): DB {
     file = path.join(dataDir, 'inbox.sqlite');
   }
   const db = new Database(file);
-  db.exec(readFileSync(path.join(process.cwd(), 'lib/store/schema.sql'), 'utf8'));
+  // kit/schema.sql is the one schema, shared with the other versions of this inbox.
+  db.exec(readFileSync(path.join(process.cwd(), 'kit/schema.sql'), 'utf8'));
   return db;
 }

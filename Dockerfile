@@ -20,7 +20,7 @@ RUN useradd --system --uid 1001 inbox && mkdir -p /data && chown inbox /data
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
-COPY --from=build /app/lib/store/schema.sql ./lib/store/schema.sql
+COPY --from=build /app/kit/schema.sql ./kit/schema.sql
 USER inbox
 VOLUME ["/data"]
 EXPOSE 3000

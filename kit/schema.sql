@@ -1,4 +1,9 @@
--- Local store (spec §4.5). Migrated on start; every statement is idempotent.
+-- Local store of the iSnap iMessage inbox, shared by every version of it.
+-- Run this whole file at every start, outside any transaction (SQLite refuses
+-- journal_mode inside one). Every statement is idempotent; there is no
+-- migration table. Every *_at column holds UTC with milliseconds, for example
+-- 2026-12-01T10:00:00.000Z, so text comparison orders them. JSON columns hold
+-- the shapes PORTING.md names.
 -- iSnap deletes messages 72 h or more after recording them, so this store
 -- keeps the history this inbox saw, for INBOX_RETENTION_DAYS.
 
@@ -15,7 +20,7 @@ CREATE TABLE IF NOT EXISTS events_seen (
 );
 
 -- Verified webhook bodies awaiting processing: store, respond 204, then process.
--- `deferred_for` holds a message id when a device copy check waits for it (I12).
+-- `deferred_for` holds a message id when a device copy check waits for it.
 CREATE TABLE IF NOT EXISTS inbox_events (
   event_id     TEXT PRIMARY KEY,
   body         TEXT NOT NULL,
@@ -23,14 +28,14 @@ CREATE TABLE IF NOT EXISTS inbox_events (
   deferred_for TEXT
 );
 
--- Every line id listMine() has ever returned: the known-line set (§4.6.1).
+-- Every line id GET /v1/lines/my has ever returned: the known-line set.
 CREATE TABLE IF NOT EXISTS lines (
   id                    TEXT PRIMARY KEY,
-  data                  TEXT NOT NULL,           -- last listMine() row (JSON)
+  data                  TEXT NOT NULL,           -- last GET /v1/lines/my row (JSON)
   in_list               INTEGER NOT NULL DEFAULT 1,
   left_list_at          TEXT,
-  owned_since           TEXT,                    -- I13, set by the owner
-  protection            TEXT,                    -- [M] JSON
+  owned_since           TEXT,                    -- set by the owner: earlier history is hidden
+  protection            TEXT,                    -- JSON, from line.protection_changed
   protection_changed_at TEXT,
   phone_changed_at      TEXT,
   capabilities          TEXT,                    -- runtime_capabilities snapshot (JSON)
@@ -59,7 +64,7 @@ CREATE TABLE IF NOT EXISTS chats (
   health              TEXT,                      -- JSON
   unread              INTEGER NOT NULL DEFAULT 0, -- local; never iSnap's unread_count
   last_read_at        TEXT,
-  remote_cursor       TEXT,                      -- history paging (§4.9)
+  remote_cursor       TEXT,                      -- history paging from GET /v1/messages
   remote_done         INTEGER NOT NULL DEFAULT 0,
   binding_released_at TEXT,
   last_service        TEXT
@@ -92,7 +97,7 @@ CREATE TABLE IF NOT EXISTS messages (
   status        TEXT NOT NULL,
   created_at    TEXT NOT NULL,
   body          TEXT,
-  inbox_send_id TEXT,                            -- metadata.inbox_send_id (§4.8)
+  inbox_send_id TEXT,                            -- metadata.inbox_send_id
   data          TEXT NOT NULL                    -- merged MessageView (JSON)
 );
 CREATE INDEX IF NOT EXISTS messages_contact ON messages (line_id, handle_norm, created_at);
@@ -136,7 +141,7 @@ CREATE TABLE IF NOT EXISTS change_log (
   at        TEXT NOT NULL
 );
 
--- Received files copied before they expire (I16, off by default).
+-- Received files copied before they expire (the optional archive, off by default).
 CREATE TABLE IF NOT EXISTS archived_files (
   attachment_id TEXT PRIMARY KEY,
   path          TEXT NOT NULL,

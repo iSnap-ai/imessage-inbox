@@ -32,7 +32,7 @@ Next.js server (Node runtime, ONE long-running process)
 | `lib/inbox.ts`, `lib/live.ts`, `lib/http.ts`, `lib/webhook.ts` | The service the routes call, the browser channel, HTTP helpers, the webhook receiver | server |
 | `lib/backend/` | `InboxBackend` and its two implementations | server |
 | `lib/events/` | Event parsing guards, ingest, reducer, status merge, bus | server |
-| `lib/store/` | SQLite schema and every query | server |
+| `lib/store/` | Every query (the schema is `kit/schema.sql`) | server |
 | `lib/sync/` | Reconcile, background jobs, file archiving | server |
 | `styles/theme.css` | Every colour, size and font, as CSS variables | browser |
 

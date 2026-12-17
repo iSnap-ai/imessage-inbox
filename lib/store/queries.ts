@@ -52,8 +52,19 @@ function decodeCursor(cursor: string | null | undefined): { at: string; id: stri
   }
 }
 
+/** Milliseconds since the epoch. Tests and the kit vectors pass a fixed clock. */
+export type Clock = () => number;
+
 export class Store {
-  constructor(readonly db: DB) {}
+  constructor(
+    readonly db: DB,
+    readonly now: Clock = Date.now,
+  ) {}
+
+  /** The clock as a stored timestamp: UTC with milliseconds, like 2026-12-01T10:00:00.000Z. */
+  iso(offsetMs = 0): string {
+    return new Date(this.now() + offsetMs).toISOString();
+  }
 
   tx<T>(fn: () => T): T {
     return this.db.transaction(fn)();
@@ -76,7 +87,7 @@ export class Store {
 
   /** Inserts the event id. Returns false when it was already there (a duplicate). */
   markSeen(eventId: string, eventType: string, receivedAt: string): boolean {
-    const now = new Date().toISOString();
+    const now = this.iso();
     const result = this.db
       .prepare('INSERT OR IGNORE INTO events_seen (event_id, event_type, received_at, processed_at) VALUES (?, ?, ?, ?)')
       .run(eventId, eventType, receivedAt, now);
@@ -90,7 +101,7 @@ export class Store {
   putInboxEvent(eventId: string, body: string): void {
     this.db
       .prepare('INSERT OR IGNORE INTO inbox_events (event_id, body, received_at) VALUES (?, ?, ?)')
-      .run(eventId, body, new Date().toISOString());
+      .run(eventId, body, this.iso());
   }
 
   inboxEvents(): { event_id: string; body: string }[] {
@@ -109,7 +120,7 @@ export class Store {
         `INSERT INTO inbox_events (event_id, body, received_at, deferred_for) VALUES (?, ?, ?, ?)
          ON CONFLICT(event_id) DO UPDATE SET deferred_for = excluded.deferred_for`,
       )
-      .run(eventId, body, new Date().toISOString(), messageId);
+      .run(eventId, body, this.iso(), messageId);
   }
 
   takeDeferred(messageId: string): { event_id: string; body: string }[] {
@@ -124,7 +135,7 @@ export class Store {
   appendChange(kind: string, entityId: string): number {
     const result = this.db
       .prepare('INSERT INTO change_log (kind, entity_id, at) VALUES (?, ?, ?)')
-      .run(kind, entityId, new Date().toISOString());
+      .run(kind, entityId, this.iso());
     const seq = Number(result.lastInsertRowid);
     if (seq % 500 === 0) this.db.prepare('DELETE FROM change_log WHERE seq <= ?').run(seq - CHANGE_LOG_MAX);
     return seq;
@@ -147,7 +158,7 @@ export class Store {
   // ── lines ─────────────────────────────────────────────────────────────────
   /** Saves a listMine() result. Lines missing from it stay known, with in_list = 0. */
   saveLineList(lines: RemoteLine[]): string[] {
-    const now = new Date().toISOString();
+    const now = this.iso();
     const ids = new Set(lines.map((l) => l.id));
     const changed: string[] = [];
     for (const line of lines) {
@@ -320,7 +331,7 @@ export class Store {
         `INSERT INTO contacts (line_id, handle_norm, contact_name, updated_at) VALUES (?, ?, ?, ?)
          ON CONFLICT(line_id, handle_norm) DO UPDATE SET contact_name = excluded.contact_name, updated_at = excluded.updated_at`,
       )
-      .run(lineId, normalizeHandle(handle), name, new Date().toISOString());
+      .run(lineId, normalizeHandle(handle), name, this.iso());
   }
 
   contactName(lineId: string, handle: string): string | null {
@@ -614,7 +625,7 @@ export class Store {
 
   /** Outbound messages not final and younger than 72 h, open chats first (reconcile step 4). */
   nonFinalOutbound(limit: number, openChatIds: string[] = []): MessageView[] {
-    const since = new Date(Date.now() - 72 * 3600_000).toISOString();
+    const since = this.iso(-72 * 3600_000);
     const rows = this.db
       .prepare(
         `SELECT data, chat_id FROM messages WHERE direction = 'outbound' AND status IN ('queued', 'scheduled', 'sent')
@@ -699,7 +710,7 @@ export class Store {
     if (row) return { sameBody: row.body_hash === bodyHash, retry: true };
     this.db
       .prepare('INSERT INTO pending_sends (idempotency_key, line_id, to_handle, body_hash, state, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(key, lineId, normalizeHandle(to), bodyHash, 'sending', new Date().toISOString());
+      .run(key, lineId, normalizeHandle(to), bodyHash, 'sending', this.iso());
     return { sameBody: true, retry: false };
   }
 
@@ -721,6 +732,6 @@ export class Store {
   saveArchivedFile(id: string, path: string, contentType: string, filename: string, size: number): void {
     this.db
       .prepare('INSERT OR REPLACE INTO archived_files (attachment_id, path, content_type, filename, size_bytes, archived_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(id, path, contentType, filename, size, new Date().toISOString());
+      .run(id, path, contentType, filename, size, this.iso());
   }
 }

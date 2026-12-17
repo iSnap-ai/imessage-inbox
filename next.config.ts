@@ -27,8 +27,8 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // Native module and server-only SDK: never bundled, loaded by Node at run time.
   serverExternalPackages: ['better-sqlite3', '@isnap/sdk'],
-  // The schema is read from disk at start; keep it in the standalone output.
-  outputFileTracingIncludes: { '/**': ['./lib/store/schema.sql'] },
+  // The schema and the demo data are read from disk at start; keep them in the standalone output.
+  outputFileTracingIncludes: { '/**': ['./kit/schema.sql', './kit/demo/**'] },
   async headers() {
     return [
       {
