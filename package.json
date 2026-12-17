@@ -24,6 +24,7 @@
     "coverage-check": "node scripts/coverage-check.mjs",
     "kit:contract": "tsx scripts/kit-contract.ts",
     "kit:check": "tsx scripts/kit-contract.ts --check",
+    "kit:vectors": "tsx --conditions=react-server scripts/kit-vectors.ts",
     "check": "npm run lint && npm run typecheck && npm run kit:check && npm run test && npm run coverage-check && npm run build && npm run leak-check",
     "e2e": "playwright test --project=desktop --project=mobile",
     "screenshots": "playwright test --project=screenshots",

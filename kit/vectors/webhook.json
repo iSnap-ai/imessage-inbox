@@ -1,0 +1,1096 @@
+{
+  "note": "Standard Webhooks verification as the reference receiver does it. The signed content is \"<webhook-id>.<webhook-timestamp as a decimal number>.<raw body>\"; the key is the base64 decoding of the secret after an optional whsec_ prefix. Every body is valid UTF-8: the reference verifies the body decoded as text while the other versions verify raw bytes, and the two agree only on valid UTF-8 (a body that is not UTF-8 is outside the contract). body_base64 holds the exact bytes; body_sha256 is their SHA-256 in hex. headers is a list of [name, value] in arrival order: a repeated name is joined with \", \" in that order, and values are trimmed of leading and trailing spaces and tabs, as HTTP and Fetch Headers do. now is the clock in Unix seconds. expect is the verifier result; status and stored are what POST /api/webhooks/isnap does with it (webhook.test is acknowledged and not stored). PORTING.md gives the order of the checks.",
+  "expect_values": [
+    "ok",
+    "no_secret",
+    "missing_header",
+    "bad_timestamp",
+    "timestamp_out_of_range",
+    "bad_signature",
+    "invalid_event"
+  ],
+  "cases": [
+    {
+      "name": "the docs vector is accepted",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "the hex-decoding mistake is refused",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,29SNUfgyZggRY4lxdCHTW2jcxTEA11sbup1oHxq0F0c="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "bad_signature",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "now = timestamp + 300 is accepted",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000300,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "now = timestamp + 301 is refused",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000301,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "timestamp_out_of_range",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "now = timestamp - 300 is accepted",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1759999700,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "now = timestamp - 301 is refused",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1759999699,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "timestamp_out_of_range",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "rotation: [wrong, right] is accepted",
+      "secrets": [
+        "whsec_ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100",
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "rotation: [right, wrong] is accepted",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+        "whsec_ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "a wrong secret is refused",
+      "secrets": [
+        "whsec_ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "bad_signature",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "no secret is refused",
+      "secrets": [],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "no_secret",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "no secret is refused before the headers are read",
+      "secrets": [],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "no_secret",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "a secret without the whsec_ prefix is decoded the same way",
+      "secrets": [
+        "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "webhook-id missing",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "missing_header",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "webhook-timestamp missing",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "missing_header",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "webhook-signature missing",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "missing_header",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "webhook-timestamp empty counts as missing",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          ""
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "missing_header",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "timestamp with a plus sign",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "+1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "bad_timestamp",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "timestamp with a leading space: header values are trimmed",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          " 1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "timestamp with a trailing tab: header values are trimmed",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000\t"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "timestamp with a space inside",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760 000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "bad_timestamp",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "timestamp with a decimal point",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000.0"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "bad_timestamp",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "timestamp in exponent form",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1.76e9"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "bad_timestamp",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "timestamp zero",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 0,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "0"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "bad_timestamp",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "a 20-digit timestamp is a number out of range",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "17600000000000000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "timestamp_out_of_range",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "a 400-digit timestamp is malformed (not a finite number)",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "bad_timestamp",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "a leading zero: the signed content uses the number, not the header text",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "01760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "a leading zero signed over the header text is refused",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "01760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,RQkhdX1dl8qcWLnpWG1UqW/H+NyNvNzxtYAiyNhkB+8="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "bad_signature",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "v1,bad v1,good is accepted",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,bad v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "two spaces between entries",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,bad  v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "a broken-base64 entry next to a good one is accepted",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,@@@not*base64@@@ v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "v2,<good> is refused",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v2,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "bad_signature",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "V1,<good> (upper case) is refused",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "V1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "bad_signature",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "a good signature without its = padding is accepted",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI"
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "a signature with + and / is accepted",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000001,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000001"
+        ],
+        [
+          "webhook-signature",
+          "v1,2J+kSy9uUz+lrXClOTamNjlDYJiZ12i96Uw5QEyEP5c="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "the same signature in the base64url alphabet is accepted",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000001,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000001"
+        ],
+        [
+          "webhook-signature",
+          "v1,2J-kSy9uUz-lrXClOTamNjlDYJiZ12i96Uw5QEyEP5c="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "one byte of the body changed is refused",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnUzLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "868e44f43d1fd80058d183887ceb0c53f124adc156ac608ea231d970e3ffff77",
+      "expect": "bad_signature",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "the same JSON re-serialized is refused",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "ewogICJhcGlfdmVyc2lvbiI6ICJ2MSIsCiAgImV2ZW50X2lkIjogImV2dF8yWWM4UmtQNG1XcTdMeDNOdjlUYjVIczFEIiwKICAiZXZlbnRfdHlwZSI6ICJ3ZWJob29rLnRlc3QiLAogICJjcmVhdGVkX2F0IjogIjIwMjUtMTAtMDlUMDg6NTM6MjAuMDAwWiIsCiAgInRyYWNlX2lkIjogIjBhZjc2NTE5MTZjZDQzZGQ4NDQ4ZWIyMTFjODAzMTljIiwKICAiZGF0YSI6IHsKICAgICJ3ZWJob29rX2lkIjogIjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsCiAgICAicHJvYmUiOiB0cnVlLAogICAgIm1ldGFkYXRhIjogbnVsbCwKICAgICJsaW5lX21ldGFkYXRhIjogbnVsbAogIH0KfQ==",
+      "body_sha256": "9e086f1bf69a6db10dbc6fbc3335088a6e035716248657dab187191810fff72d",
+      "expect": "bad_signature",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "upper-case header names are accepted",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "WEBHOOK-ID",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1760000000"
+        ],
+        [
+          "WEBHOOK-SIGNATURE",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "repeated webhook-signature headers are joined with \", \"",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,wrong"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "ok",
+      "status": 204,
+      "stored": false
+    },
+    {
+      "name": "repeated webhook-id headers are joined with \", \" (then the signature fails)",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ushTjsgTdwRRBRQL1d56b6HFFwfVHNqiwwtkAn0HlsI="
+        ],
+        [
+          "webhook-id",
+          "evt_Other00000000000000000001"
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfMlljOFJrUDRtV3E3THgzTnY5VGI1SHMxRCIsImV2ZW50X3R5cGUiOiJ3ZWJob29rLnRlc3QiLCJjcmVhdGVkX2F0IjoiMjAyNS0xMC0wOVQwODo1MzoyMC4wMDBaIiwidHJhY2VfaWQiOiIwYWY3NjUxOTE2Y2Q0M2RkODQ0OGViMjExYzgwMzE5YyIsImRhdGEiOnsid2ViaG9va19pZCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInByb2JlIjp0cnVlLCJtZXRhZGF0YSI6bnVsbCwibGluZV9tZXRhZGF0YSI6bnVsbH19",
+      "body_sha256": "a1133e66d7535fa04f659f226e4217cf0c10a112e5b24916cc7c9d5fb75fb63d",
+      "expect": "bad_signature",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "a correctly signed body that is not an event",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_2Yc8RkP4mWq7Lx3Nv9Tb5Hs1D"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,5en+SilUrqXIEalgJnfxyyAxvhjK852+74URpEvYHPk="
+        ]
+      ],
+      "body_base64": "eyJoZWxsbyI6IndvcmxkIn0=",
+      "body_sha256": "93a23971a914e5eacbf0a8d25154cda309c3c1c72fbb9914d47c60f3cb681588",
+      "expect": "invalid_event",
+      "status": 400,
+      "stored": false
+    },
+    {
+      "name": "a signed event with non-ASCII UTF-8 text is accepted and stored",
+      "secrets": [
+        "whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+      ],
+      "now": 1760000000,
+      "headers": [
+        [
+          "webhook-id",
+          "evt_KitVector0000000000000001"
+        ],
+        [
+          "webhook-timestamp",
+          "1760000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,lzhSdlPq8dVfGQamyI7hEiY7/2nymX3+jQhzmyBVajw="
+        ]
+      ],
+      "body_base64": "eyJhcGlfdmVyc2lvbiI6InYxIiwiZXZlbnRfaWQiOiJldnRfS2l0VmVjdG9yMDAwMDAwMDAwMDAwMDAwMSIsImV2ZW50X3R5cGUiOiJtZXNzYWdlLnJlY2VpdmVkIiwiY3JlYXRlZF9hdCI6IjIwMjYtMTItMDFUMTA6MDA6MDAuMDAwWiIsInRyYWNlX2lkIjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYiLCJkYXRhIjp7Im1lc3NhZ2UiOnsiaWQiOiJtc2dfS2l0VmVjdG9yMDAwMDAwMDAwMDAwMDAwMSIsImxpbmVfaWQiOiJsaW5lX0tpdFZlY3RvcjAwMDAwMDAwMDAwMDAwMSIsImRpcmVjdGlvbiI6ImluYm91bmQiLCJzdGF0dXMiOiJkZWxpdmVyZWQiLCJjcmVhdGVkX2F0IjoiMjAyNi0xMi0wMVQxMDowMDowMC4wMDBaIiwiYm9keSI6IkNhZsOpIOKckyDigJQgb24gbXkgd2F5In0sImNoYXRfaWQiOiJjaGF0X0tpdFZlY3RvcjAwMDAwMDAwMDAwMDAwMSIsIm1ldGFkYXRhIjpudWxsLCJsaW5lX21ldGFkYXRhIjpudWxsfX0=",
+      "body_sha256": "42b48ec6533f0ed46035929f418ff843fd205509b9cfeecb0ade83eb5ec7c27c",
+      "expect": "ok",
+      "status": 204,
+      "stored": true
+    }
+  ]
+}

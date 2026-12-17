@@ -1,0 +1,669 @@
+{
+  "note": "Each case is a byte stream in network chunks (chunks_base64; chunks_text shows the same chunks as text where each is valid UTF-8). Decode with a streaming UTF-8 decoder that drops one leading BOM (U+FEFF) and replaces invalid bytes with U+FFFD, then parse per the WHATWG event-stream rules, carrying state across chunks. frames lists every dispatched event in order: id is the last event id (null until an id field was seen), event is the event type (\"message\" when none was given), data is the data buffer. retry fields and comments produce no frame. When the stream ends, an event without its terminating blank line is dropped. No case has an empty chunk: fetch streams do not deliver one.",
+  "cases": [
+    {
+      "name": "one event with LF line ends",
+      "chunks_base64": [
+        "ZXZlbnQ6IG1lc3NhZ2UucmVjZWl2ZWQKaWQ6IDEKZGF0YTogeyJldmVudF9pZCI6ImV2dF8xIn0KCg=="
+      ],
+      "chunks_text": [
+        "event: message.received\nid: 1\ndata: {\"event_id\":\"evt_1\"}\n\n"
+      ],
+      "frames": [
+        {
+          "id": "1",
+          "event": "message.received",
+          "data": "{\"event_id\":\"evt_1\"}"
+        }
+      ]
+    },
+    {
+      "name": "the same event split after every byte",
+      "chunks_base64": [
+        "ZQ==",
+        "dg==",
+        "ZQ==",
+        "bg==",
+        "dA==",
+        "Og==",
+        "IA==",
+        "bQ==",
+        "ZQ==",
+        "cw==",
+        "cw==",
+        "YQ==",
+        "Zw==",
+        "ZQ==",
+        "Lg==",
+        "cg==",
+        "ZQ==",
+        "Yw==",
+        "ZQ==",
+        "aQ==",
+        "dg==",
+        "ZQ==",
+        "ZA==",
+        "Cg==",
+        "aQ==",
+        "ZA==",
+        "Og==",
+        "IA==",
+        "MQ==",
+        "Cg==",
+        "ZA==",
+        "YQ==",
+        "dA==",
+        "YQ==",
+        "Og==",
+        "IA==",
+        "ew==",
+        "Ig==",
+        "ZQ==",
+        "dg==",
+        "ZQ==",
+        "bg==",
+        "dA==",
+        "Xw==",
+        "aQ==",
+        "ZA==",
+        "Ig==",
+        "Og==",
+        "Ig==",
+        "ZQ==",
+        "dg==",
+        "dA==",
+        "Xw==",
+        "MQ==",
+        "Ig==",
+        "fQ==",
+        "Cg==",
+        "Cg=="
+      ],
+      "chunks_text": [
+        "e",
+        "v",
+        "e",
+        "n",
+        "t",
+        ":",
+        " ",
+        "m",
+        "e",
+        "s",
+        "s",
+        "a",
+        "g",
+        "e",
+        ".",
+        "r",
+        "e",
+        "c",
+        "e",
+        "i",
+        "v",
+        "e",
+        "d",
+        "\n",
+        "i",
+        "d",
+        ":",
+        " ",
+        "1",
+        "\n",
+        "d",
+        "a",
+        "t",
+        "a",
+        ":",
+        " ",
+        "{",
+        "\"",
+        "e",
+        "v",
+        "e",
+        "n",
+        "t",
+        "_",
+        "i",
+        "d",
+        "\"",
+        ":",
+        "\"",
+        "e",
+        "v",
+        "t",
+        "_",
+        "1",
+        "\"",
+        "}",
+        "\n",
+        "\n"
+      ],
+      "frames": [
+        {
+          "id": "1",
+          "event": "message.received",
+          "data": "{\"event_id\":\"evt_1\"}"
+        }
+      ]
+    },
+    {
+      "name": "CRLF line ends",
+      "chunks_base64": [
+        "ZXZlbnQ6IGhlYXJ0YmVhdA0KZGF0YTogeyJ0cyI6MX0NCg0K"
+      ],
+      "chunks_text": [
+        "event: heartbeat\r\ndata: {\"ts\":1}\r\n\r\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "heartbeat",
+          "data": "{\"ts\":1}"
+        }
+      ]
+    },
+    {
+      "name": "CR-only line ends",
+      "chunks_base64": [
+        "ZGF0YTogeA0NZGF0YTogeQ0N"
+      ],
+      "chunks_text": [
+        "data: x\r\rdata: y\r\r"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "x"
+        },
+        {
+          "id": null,
+          "event": "message",
+          "data": "y"
+        }
+      ]
+    },
+    {
+      "name": "a CRLF split across two chunks is one line end",
+      "chunks_base64": [
+        "ZGF0YTogYQ0=",
+        "CmRhdGE6IGIN",
+        "Cg0=",
+        "Cg=="
+      ],
+      "chunks_text": [
+        "data: a\r",
+        "\ndata: b\r",
+        "\n\r",
+        "\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "a\nb"
+        }
+      ]
+    },
+    {
+      "name": "mixed line ends",
+      "chunks_base64": [
+        "ZGF0YTogb25lCmRhdGE6IHR3bw0KZGF0YTogdGhyZWUNDQ=="
+      ],
+      "chunks_text": [
+        "data: one\ndata: two\r\ndata: three\r\r"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "one\ntwo\nthree"
+        }
+      ]
+    },
+    {
+      "name": "a leading BOM is dropped",
+      "chunks_base64": [
+        "77u/",
+        "ZGF0YTogYWZ0ZXIgdGhlIEJPTQoK"
+      ],
+      "chunks_text": [
+        "﻿",
+        "data: after the BOM\n\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "after the BOM"
+        }
+      ]
+    },
+    {
+      "name": "a leading BOM split across chunks is dropped",
+      "chunks_base64": [
+        "7w==",
+        "u79kYXRhOiB4Cgo="
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "x"
+        }
+      ]
+    },
+    {
+      "name": "only the first BOM is dropped",
+      "chunks_base64": [
+        "77u/77u/",
+        "ZGF0YTogeAoK"
+      ],
+      "chunks_text": [
+        "﻿﻿",
+        "data: x\n\n"
+      ],
+      "frames": []
+    },
+    {
+      "name": "a multi-byte character split across chunks",
+      "chunks_base64": [
+        "ZGF0YTogY2Fm",
+        "ww==",
+        "qQoK"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "café"
+        }
+      ]
+    },
+    {
+      "name": "invalid UTF-8 becomes U+FFFD",
+      "chunks_base64": [
+        "ZGF0YTogYf9iCgo="
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "a�b"
+        }
+      ]
+    },
+    {
+      "name": "comments are ignored, also between fields",
+      "chunks_base64": [
+        "OiBrZWVwLWFsaXZlCmRhdGE6IG9uZQo6IGluIGJldHdlZW4KZGF0YTogdHdvCgo="
+      ],
+      "chunks_text": [
+        ": keep-alive\ndata: one\n: in between\ndata: two\n\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "one\ntwo"
+        }
+      ]
+    },
+    {
+      "name": "a comment alone dispatches nothing",
+      "chunks_base64": [
+        "OiBwaW5nCgo="
+      ],
+      "chunks_text": [
+        ": ping\n\n"
+      ],
+      "frames": []
+    },
+    {
+      "name": "multi-line data is joined with LF",
+      "chunks_base64": [
+        "ZGF0YTogbGluZSBvbmUKZGF0YTogbGluZSB0d28KZGF0YTogbGluZSB0aHJlZQoK"
+      ],
+      "chunks_text": [
+        "data: line one\ndata: line two\ndata: line three\n\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "line one\nline two\nline three"
+        }
+      ]
+    },
+    {
+      "name": "no space, one space and two spaces after the colon",
+      "chunks_base64": [
+        "ZGF0YTphCgpkYXRhOiBiCgpkYXRhOiAgYwoK"
+      ],
+      "chunks_text": [
+        "data:a\n\ndata: b\n\ndata:  c\n\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "a"
+        },
+        {
+          "id": null,
+          "event": "message",
+          "data": "b"
+        },
+        {
+          "id": null,
+          "event": "message",
+          "data": " c"
+        }
+      ]
+    },
+    {
+      "name": "a field with no colon has an empty value",
+      "chunks_base64": [
+        "ZGF0YQoK"
+      ],
+      "chunks_text": [
+        "data\n\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": ""
+        }
+      ]
+    },
+    {
+      "name": "an empty data line keeps its place",
+      "chunks_base64": [
+        "ZGF0YTogYQpkYXRhOgpkYXRhOiBiCgo="
+      ],
+      "chunks_text": [
+        "data: a\ndata:\ndata: b\n\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "a\n\nb"
+        }
+      ]
+    },
+    {
+      "name": "retry is not part of a frame",
+      "chunks_base64": [
+        "cmV0cnk6IDMwMDAKCmRhdGE6IHgKcmV0cnk6IDEwCgo="
+      ],
+      "chunks_text": [
+        "retry: 3000\n\ndata: x\nretry: 10\n\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "x"
+        }
+      ]
+    },
+    {
+      "name": "unknown fields are ignored",
+      "chunks_base64": [
+        "Zm9vOiBiYXIKZGF0YTogeApiYXoKCg=="
+      ],
+      "chunks_text": [
+        "foo: bar\ndata: x\nbaz\n\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "x"
+        }
+      ]
+    },
+    {
+      "name": "event names, and the default \"message\"",
+      "chunks_base64": [
+        "ZXZlbnQ6IGhlYXJ0YmVhdApkYXRhOiB7fQoKZGF0YTogcGxhaW4KCmV2ZW50OgpkYXRhOiBlbXB0eSBuYW1lCgo="
+      ],
+      "chunks_text": [
+        "event: heartbeat\ndata: {}\n\ndata: plain\n\nevent:\ndata: empty name\n\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "heartbeat",
+          "data": "{}"
+        },
+        {
+          "id": null,
+          "event": "message",
+          "data": "plain"
+        },
+        {
+          "id": null,
+          "event": "message",
+          "data": "empty name"
+        }
+      ]
+    },
+    {
+      "name": "the event name resets after each event",
+      "chunks_base64": [
+        "ZXZlbnQ6IGEKZGF0YTogMQoKZGF0YTogMgoK"
+      ],
+      "chunks_text": [
+        "event: a\ndata: 1\n\ndata: 2\n\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "a",
+          "data": "1"
+        },
+        {
+          "id": null,
+          "event": "message",
+          "data": "2"
+        }
+      ]
+    },
+    {
+      "name": "id is kept for later events until changed",
+      "chunks_base64": [
+        "aWQ6IDcKZGF0YTogYQoKZGF0YTogYgoKaWQ6IDgKZGF0YTogYwoK"
+      ],
+      "chunks_text": [
+        "id: 7\ndata: a\n\ndata: b\n\nid: 8\ndata: c\n\n"
+      ],
+      "frames": [
+        {
+          "id": "7",
+          "event": "message",
+          "data": "a"
+        },
+        {
+          "id": "7",
+          "event": "message",
+          "data": "b"
+        },
+        {
+          "id": "8",
+          "event": "message",
+          "data": "c"
+        }
+      ]
+    },
+    {
+      "name": "an empty id resets it",
+      "chunks_base64": [
+        "aWQ6IDcKZGF0YTogYQoKaWQKZGF0YTogYgoK"
+      ],
+      "chunks_text": [
+        "id: 7\ndata: a\n\nid\ndata: b\n\n"
+      ],
+      "frames": [
+        {
+          "id": "7",
+          "event": "message",
+          "data": "a"
+        },
+        {
+          "id": "",
+          "event": "message",
+          "data": "b"
+        }
+      ]
+    },
+    {
+      "name": "an id containing NUL is ignored",
+      "chunks_base64": [
+        "aWQ6IDcKZGF0YTogYQoKaWQ6IDgAOQpkYXRhOiBiCgo="
+      ],
+      "chunks_text": [
+        "id: 7\ndata: a\n\nid: 8\u00009\ndata: b\n\n"
+      ],
+      "frames": [
+        {
+          "id": "7",
+          "event": "message",
+          "data": "a"
+        },
+        {
+          "id": "7",
+          "event": "message",
+          "data": "b"
+        }
+      ]
+    },
+    {
+      "name": "an id on an event without data still counts",
+      "chunks_base64": [
+        "aWQ6IDUKCmRhdGE6IHgKCg=="
+      ],
+      "chunks_text": [
+        "id: 5\n\ndata: x\n\n"
+      ],
+      "frames": [
+        {
+          "id": "5",
+          "event": "message",
+          "data": "x"
+        }
+      ]
+    },
+    {
+      "name": "an event without data is not dispatched",
+      "chunks_base64": [
+        "ZXZlbnQ6IG5vdGhpbmcKCg=="
+      ],
+      "chunks_text": [
+        "event: nothing\n\n"
+      ],
+      "frames": []
+    },
+    {
+      "name": "blank lines between events dispatch nothing",
+      "chunks_base64": [
+        "CgoKZGF0YTogeAoKCgo="
+      ],
+      "chunks_text": [
+        "\n\n\ndata: x\n\n\n\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "x"
+        }
+      ]
+    },
+    {
+      "name": "an unterminated last event is dropped",
+      "chunks_base64": [
+        "ZGF0YTogY29tcGxldGUKCmRhdGE6IGluY29tcGxldGU="
+      ],
+      "chunks_text": [
+        "data: complete\n\ndata: incomplete"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "complete"
+        }
+      ]
+    },
+    {
+      "name": "an unterminated last event with its line end but no blank line is dropped",
+      "chunks_base64": [
+        "ZGF0YTogY29tcGxldGUKCmRhdGE6IGluY29tcGxldGUK"
+      ],
+      "chunks_text": [
+        "data: complete\n\ndata: incomplete\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "complete"
+        }
+      ]
+    },
+    {
+      "name": "a frame split in the middle of the field name",
+      "chunks_base64": [
+        "ZGE=",
+        "dGE6IHgK",
+        "Cg=="
+      ],
+      "chunks_text": [
+        "da",
+        "ta: x\n",
+        "\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "message",
+          "data": "x"
+        }
+      ]
+    },
+    {
+      "name": "iSnap frames: heartbeat, event, reconnect_required",
+      "chunks_base64": [
+        "ZXZlbnQ6IGhlYXJ0YmVhdApkYXRhOiB7InRzIjoiMjAyNi0xMi0wMVQxMDowMDowMC4wMDBaIn0KCg==",
+        "ZXZlbnQ6IG1lc3NhZ2UucmVjZWl2ZWQKaWQ6IGV2dF9LaXRWZWN0b3IwMDAwMDAwMDAwMDAwMDAxCmRhdGE6IHsiZXZlbnRfaWQiOiJldnRfS2l0VmVjdG9yMDAwMDAwMDAwMDAwMDAwMSIsImV2ZW50X3R5cGUiOiJtZXNzYWdlLnJlY2VpdmVkIn0KCg==",
+        "ZXZlbnQ6IHJlY29ubmVjdF9yZXF1aXJlZApkYXRhOiB7InJldHJ5X2FmdGVyX21zIjoxMDAwfQoK"
+      ],
+      "chunks_text": [
+        "event: heartbeat\ndata: {\"ts\":\"2026-12-01T10:00:00.000Z\"}\n\n",
+        "event: message.received\nid: evt_KitVector0000000000000001\ndata: {\"event_id\":\"evt_KitVector0000000000000001\",\"event_type\":\"message.received\"}\n\n",
+        "event: reconnect_required\ndata: {\"retry_after_ms\":1000}\n\n"
+      ],
+      "frames": [
+        {
+          "id": null,
+          "event": "heartbeat",
+          "data": "{\"ts\":\"2026-12-01T10:00:00.000Z\"}"
+        },
+        {
+          "id": "evt_KitVector0000000000000001",
+          "event": "message.received",
+          "data": "{\"event_id\":\"evt_KitVector0000000000000001\",\"event_type\":\"message.received\"}"
+        },
+        {
+          "id": "evt_KitVector0000000000000001",
+          "event": "reconnect_required",
+          "data": "{\"retry_after_ms\":1000}"
+        }
+      ]
+    }
+  ]
+}

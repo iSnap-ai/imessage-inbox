@@ -1,0 +1,4263 @@
+{
+  "note": "Golden cases for the event pipeline with the clock fixed at now. Load store into empty tables of kit/schema.sql (each row as given; JSON columns hold the shapes PORTING.md names), then process event exactly as delivered. remote lists what GET /v1/chats/{id} and GET /v1/messages/{id} answer; any other id answers 404. expect.result is the outcome (applied, duplicate, ignored, out_of_scope, dropped, deferred or rejected); change_log the rows appended (seq from 1); patches what the browser live channel sends, in order (seq null: a frame with no id); calls the line-list refreshes, attention refreshes, chat reads and message reads the pipeline made; events_seen and inbox_events the rows afterwards.",
+  "tables": [
+    "events_seen",
+    "inbox_events",
+    "lines",
+    "attention",
+    "chats",
+    "chat_keys",
+    "contacts",
+    "messages",
+    "reactions",
+    "pending_sends",
+    "sync_state",
+    "change_log",
+    "archived_files"
+  ],
+  "cases": [
+    {
+      "name": "message.received in a known 1:1 chat: stored, counted unread, the name kept",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000101\",\"event_type\":\"message.received\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"inbound\",\"kind\":\"message\",\"to\":\"+12025550100\",\"from\":\"+12025550110\",\"body\":\"Running late\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"delivered\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:04.000Z\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"contact_name\":\"Avery Example\",\"received_at\":\"2026-12-01T10:00:04.000Z\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000011",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000011",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "inbound",
+                "kind": "message",
+                "from": "+12025550110",
+                "to": "+12025550100",
+                "body": "Running late",
+                "status": "delivered",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:04.000Z",
+                "queued_at": null,
+                "sent_at": null,
+                "delivered_at": "2026-12-01T10:00:04.000Z",
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": null,
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": "Avery Example"
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:04.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 1,
+                "last_read_at": null,
+                "contact_name": "Avery Example",
+                "preview": {
+                  "body": "Running late",
+                  "direction": "inbound",
+                  "has_attachment": false,
+                  "status": "delivered",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000101",
+            "event_type": "message.received",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "message.received for a chat the store has not seen: the chat is fetched",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {
+          "chat_KitIngest00000000000000003": {
+            "id": "chat_KitIngest00000000000000003",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550111",
+            "is_group": false,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:04.000Z",
+            "health": {
+              "status": "healthy",
+              "reason": null,
+              "unanswered_outbound": 0,
+              "last_inbound_at": null,
+              "last_outbound_at": "2026-12-01T10:00:00.000Z"
+            }
+          }
+        },
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000102\",\"event_type\":\"message.received\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"inbound\",\"kind\":\"message\",\"to\":\"+12025550100\",\"from\":\"+12025550111\",\"body\":\"Running late\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"delivered\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:04.000Z\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000003\",\"contact_name\":\"Blake Sample\",\"received_at\":\"2026-12-01T10:00:04.000Z\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000003",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000011",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000003",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550111",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:04.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 1,
+                "last_read_at": null,
+                "contact_name": "Blake Sample",
+                "preview": {
+                  "body": "Running late",
+                  "direction": "inbound",
+                  "has_attachment": false,
+                  "status": "delivered",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000011",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000003",
+                "direction": "inbound",
+                "kind": "message",
+                "from": "+12025550111",
+                "to": "+12025550100",
+                "body": "Running late",
+                "status": "delivered",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:04.000Z",
+                "queued_at": null,
+                "sent_at": null,
+                "delivered_at": "2026-12-01T10:00:04.000Z",
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": null,
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": "Blake Sample"
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [
+            "chat_KitIngest00000000000000003"
+          ],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000102",
+            "event_type": "message.received",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "message.received in a group: the sender is named, no 1:1 placement for the member",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000002",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550113",
+            "handle_norm": "+12025550113",
+            "is_group": 1,
+            "member_count": 3,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": null,
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000103\",\"event_type\":\"message.received\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"inbound\",\"kind\":\"message\",\"to\":\"+12025550100\",\"from\":\"+12025550114\",\"body\":\"Running late\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"delivered\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:04.000Z\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000002\",\"contact_name\":\"Emery Mock\",\"received_at\":\"2026-12-01T10:00:04.000Z\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000011",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000002",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000011",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000002",
+                "direction": "inbound",
+                "kind": "message",
+                "from": "+12025550114",
+                "to": "+12025550100",
+                "body": "Running late",
+                "status": "delivered",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:04.000Z",
+                "queued_at": null,
+                "sent_at": null,
+                "delivered_at": "2026-12-01T10:00:04.000Z",
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": null,
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": "Emery Mock"
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000002",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550113",
+                "is_group": true,
+                "member_count": 3,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:04.000Z",
+                "health": null,
+                "unread": 1,
+                "last_read_at": null,
+                "contact_name": null,
+                "preview": {
+                  "body": "Running late",
+                  "direction": "inbound",
+                  "has_attachment": false,
+                  "status": "delivered",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000103",
+            "event_type": "message.received",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "message.received again for a stored message: not counted twice",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 1,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000011",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "inbound",
+            "handle_norm": "+12025550110",
+            "status": "delivered",
+            "created_at": "2026-12-01T10:00:04.000Z",
+            "body": "Running late",
+            "inbox_send_id": null,
+            "data": "{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"inbound\",\"kind\":\"message\",\"from\":\"+12025550110\",\"to\":\"+12025550100\",\"body\":\"Running late\",\"status\":\"delivered\",\"service\":\"iMessage\",\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:04.000Z\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":null,\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000104\",\"event_type\":\"message.received\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"inbound\",\"kind\":\"message\",\"to\":\"+12025550100\",\"from\":\"+12025550110\",\"body\":\"Running late\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"delivered\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:04.000Z\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"contact_name\":null,\"received_at\":\"2026-12-01T10:00:04.000Z\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000011",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000011",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "inbound",
+                "kind": "message",
+                "from": "+12025550110",
+                "to": "+12025550100",
+                "body": "Running late",
+                "status": "delivered",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:04.000Z",
+                "queued_at": null,
+                "sent_at": null,
+                "delivered_at": "2026-12-01T10:00:04.000Z",
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": null,
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": null
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:04.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 1,
+                "last_read_at": null,
+                "contact_name": null,
+                "preview": {
+                  "body": "Running late",
+                  "direction": "inbound",
+                  "has_attachment": false,
+                  "status": "delivered",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000104",
+            "event_type": "message.received",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "a duplicate event_id is applied once",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000105",
+            "event_type": "message.received",
+            "received_at": "2026-12-01T10:00:01.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000105\",\"event_type\":\"message.received\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"inbound\",\"kind\":\"message\",\"to\":\"+12025550100\",\"from\":\"+12025550110\",\"body\":\"Running late\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"delivered\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:04.000Z\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"contact_name\":\"Avery Example\",\"received_at\":\"2026-12-01T10:00:04.000Z\"}}",
+      "expect": {
+        "result": "duplicate",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000105",
+            "event_type": "message.received",
+            "received_at": "2026-12-01T10:00:01.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "message.sent for our queued message",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "queued",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"queued\",\"service\":null,\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000106\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":{\"inbox_send_id\":\"kit-ingest-key-0001\"},\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null}}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "outbound",
+                "kind": "message",
+                "from": "+12025550100",
+                "to": "+12025550110",
+                "body": "See you at 3",
+                "status": "sent",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:00.000Z",
+                "queued_at": "2026-12-01T10:00:00.000Z",
+                "sent_at": "2026-12-01T10:00:02.000Z",
+                "delivered_at": null,
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": "kit-ingest-key-0001",
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": null
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:00.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 0,
+                "last_read_at": null,
+                "contact_name": null,
+                "preview": {
+                  "body": "See you at 3",
+                  "direction": "outbound",
+                  "has_attachment": false,
+                  "status": "sent",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000106",
+            "event_type": "message.sent",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "message.delivered before message.sent",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "queued",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"queued\",\"service\":null,\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000107\",\"event_type\":\"message.delivered\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"delivered\",\"reply_to_message_id\":null,\"metadata\":{\"inbox_send_id\":\"kit-ingest-key-0001\"},\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:03.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null}}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "outbound",
+                "kind": "message",
+                "from": "+12025550100",
+                "to": "+12025550110",
+                "body": "See you at 3",
+                "status": "delivered",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:00.000Z",
+                "queued_at": "2026-12-01T10:00:00.000Z",
+                "sent_at": null,
+                "delivered_at": "2026-12-01T10:00:03.000Z",
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": "kit-ingest-key-0001",
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": null
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:00.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 0,
+                "last_read_at": null,
+                "contact_name": null,
+                "preview": {
+                  "body": "See you at 3",
+                  "direction": "outbound",
+                  "has_attachment": false,
+                  "status": "delivered",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000107",
+            "event_type": "message.delivered",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "message.read for our message",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "delivered",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"delivered\",\"service\":\"iMessage\",\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":\"2026-12-01T10:00:03.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000108\",\"event_type\":\"message.read\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"read\",\"reply_to_message_id\":null,\"metadata\":{\"inbox_send_id\":\"kit-ingest-key-0001\"},\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":\"2026-12-01T10:00:03.000Z\",\"read_at\":\"2026-12-01T10:00:04.000Z\",\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null}}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "outbound",
+                "kind": "message",
+                "from": "+12025550100",
+                "to": "+12025550110",
+                "body": "See you at 3",
+                "status": "read",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:00.000Z",
+                "queued_at": "2026-12-01T10:00:00.000Z",
+                "sent_at": "2026-12-01T10:00:02.000Z",
+                "delivered_at": "2026-12-01T10:00:03.000Z",
+                "read_at": "2026-12-01T10:00:04.000Z",
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": "kit-ingest-key-0001",
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": null
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:00.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 0,
+                "last_read_at": null,
+                "contact_name": null,
+                "preview": {
+                  "body": "See you at 3",
+                  "direction": "outbound",
+                  "has_attachment": false,
+                  "status": "read",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000108",
+            "event_type": "message.read",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "message.read for an inbound message with chat_id: our own mark-read clears unread",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 2,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000011",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "inbound",
+            "handle_norm": "+12025550110",
+            "status": "delivered",
+            "created_at": "2026-12-01T10:00:04.000Z",
+            "body": "Running late",
+            "inbox_send_id": null,
+            "data": "{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"inbound\",\"kind\":\"message\",\"from\":\"+12025550110\",\"to\":\"+12025550100\",\"body\":\"Running late\",\"status\":\"delivered\",\"service\":\"iMessage\",\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:04.000Z\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":null,\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000109\",\"event_type\":\"message.read\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"inbound\",\"kind\":\"message\",\"to\":\"+12025550100\",\"from\":\"+12025550110\",\"body\":\"Running late\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"delivered\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:04.000Z\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04.000Z\",\"read_at\":\"2026-12-01T10:00:05.000Z\",\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000011",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000011",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "inbound",
+                "kind": "message",
+                "from": "+12025550110",
+                "to": "+12025550100",
+                "body": "Running late",
+                "status": "delivered",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:04.000Z",
+                "queued_at": null,
+                "sent_at": null,
+                "delivered_at": "2026-12-01T10:00:04.000Z",
+                "read_at": "2026-12-01T10:00:05.000Z",
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": null,
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": null
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:00.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 0,
+                "last_read_at": "2026-12-01T10:00:05.000Z",
+                "contact_name": null,
+                "preview": {
+                  "body": "Running late",
+                  "direction": "inbound",
+                  "has_attachment": false,
+                  "status": "delivered",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000109",
+            "event_type": "message.read",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "message.failed with an error code",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "queued",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"queued\",\"service\":null,\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000110\",\"event_type\":\"message.failed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":null,\"status\":\"failed\",\"reply_to_message_id\":null,\"metadata\":{\"inbox_send_id\":\"kit-ingest-key-0001\"},\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":null,\"read_at\":null,\"failed_at\":\"2026-12-01T10:00:03.000Z\",\"cancelled_at\":null,\"error_code\":\"no_terminal_ack\",\"error_message\":\"The device never reported an outcome.\"}}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "outbound",
+                "kind": "message",
+                "from": "+12025550100",
+                "to": "+12025550110",
+                "body": "See you at 3",
+                "status": "failed",
+                "service": null,
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:00.000Z",
+                "queued_at": "2026-12-01T10:00:00.000Z",
+                "sent_at": null,
+                "delivered_at": null,
+                "read_at": null,
+                "failed_at": "2026-12-01T10:00:03.000Z",
+                "cancelled_at": null,
+                "error_code": "no_terminal_ack",
+                "error_message": "The device never reported an outcome.",
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": "kit-ingest-key-0001",
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": null
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:00.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 0,
+                "last_read_at": null,
+                "contact_name": null,
+                "preview": {
+                  "body": "See you at 3",
+                  "direction": "outbound",
+                  "has_attachment": false,
+                  "status": "failed",
+                  "service": null,
+                  "system": false
+                },
+                "last_service": null,
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000110",
+            "event_type": "message.failed",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "message.fallback_triggered records the service and keeps the status",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "queued",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"queued\",\"service\":null,\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000111\",\"event_type\":\"message.fallback_triggered\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"SMS\",\"status\":\"queued\",\"reply_to_message_id\":null,\"metadata\":{\"inbox_send_id\":\"kit-ingest-key-0001\"},\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"fallback_service\":\"SMS\",\"triggered_at\":\"2026-12-01T10:00:03.000Z\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "outbound",
+                "kind": "message",
+                "from": "+12025550100",
+                "to": "+12025550110",
+                "body": "See you at 3",
+                "status": "queued",
+                "service": null,
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:00.000Z",
+                "queued_at": "2026-12-01T10:00:00.000Z",
+                "sent_at": null,
+                "delivered_at": null,
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": "kit-ingest-key-0001",
+                "queue_info": null,
+                "origin": null,
+                "fallback": {
+                  "service": "SMS",
+                  "at": "2026-12-01T10:00:03.000Z"
+                },
+                "held_at": null,
+                "sender_name": null
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000111",
+            "event_type": "message.fallback_triggered",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "message.held records when the hold started",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "queued",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"queued\",\"service\":null,\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000112\",\"event_type\":\"message.held\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":null,\"status\":\"scheduled\",\"reply_to_message_id\":null,\"metadata\":{\"inbox_send_id\":\"kit-ingest-key-0001\"},\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":\"daily_limit\",\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"reason_detail\":{\"used\":50,\"limit\":50,\"resets_at\":\"2026-12-01T10:00:59.000Z\"}},\"held_at\":\"2026-12-01T10:00:03.000Z\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "outbound",
+                "kind": "message",
+                "from": "+12025550100",
+                "to": "+12025550110",
+                "body": "See you at 3",
+                "status": "scheduled",
+                "service": null,
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": "daily_limit",
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:00.000Z",
+                "queued_at": "2026-12-01T10:00:00.000Z",
+                "sent_at": null,
+                "delivered_at": null,
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": {
+                  "used": 50,
+                  "limit": 50,
+                  "resets_at": "2026-12-01T10:00:59.000Z"
+                },
+                "sender_in_contacts": null,
+                "inbox_send_id": "kit-ingest-key-0001",
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": null
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:00.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 0,
+                "last_read_at": null,
+                "contact_name": null,
+                "preview": {
+                  "body": "See you at 3",
+                  "direction": "outbound",
+                  "has_attachment": false,
+                  "status": "scheduled",
+                  "service": null,
+                  "system": false
+                },
+                "last_service": null,
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000112",
+            "event_type": "message.held",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "reaction.added: our tapback, with its reaction_id",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000011",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "inbound",
+            "handle_norm": "+12025550110",
+            "status": "delivered",
+            "created_at": "2026-12-01T10:00:04.000Z",
+            "body": "Running late",
+            "inbox_send_id": null,
+            "data": "{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"inbound\",\"kind\":\"message\",\"from\":\"+12025550110\",\"to\":\"+12025550100\",\"body\":\"Running late\",\"status\":\"delivered\",\"service\":\"iMessage\",\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:04.000Z\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":null,\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000113\",\"event_type\":\"reaction.added\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"parent_message_id\":\"msg_KitIngest00000000000000011\",\"reaction_id\":\"rxn_KitIngest00000000000000001\",\"reaction_type\":\"love\",\"reaction_emoji\":null,\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"actor_handle\":\"+12025550100\",\"added_at\":\"2026-12-01T10:00:04.000Z\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "reactions",
+            "entity_id": "msg_KitIngest00000000000000011",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "reactions",
+              "message_id": "msg_KitIngest00000000000000011",
+              "reactions": [
+                {
+                  "type": "love",
+                  "emoji": null,
+                  "direction": "outbound",
+                  "handle": "+12025550100",
+                  "at": "2026-12-01T10:00:04.000Z"
+                }
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000113",
+            "event_type": "reaction.added",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "reaction.received: the contact reacts to our message",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000002",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "delivered",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000002\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"delivered\",\"service\":\"iMessage\",\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:01.000Z\",\"delivered_at\":\"2026-12-01T10:00:02.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000114\",\"event_type\":\"reaction.received\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"parent_message_id\":\"msg_KitIngest00000000000000002\",\"reaction_id\":\"rxn_KitIngest00000000000000002\",\"reaction_type\":\"like\",\"reaction_emoji\":null,\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"inbound\",\"from_handle\":\"+12025550110\",\"received_at\":\"2026-12-01T10:00:04.000Z\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "reactions",
+            "entity_id": "msg_KitIngest00000000000000002",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "reactions",
+              "message_id": "msg_KitIngest00000000000000002",
+              "reactions": [
+                {
+                  "type": "like",
+                  "emoji": null,
+                  "direction": "inbound",
+                  "handle": "+12025550110",
+                  "at": "2026-12-01T10:00:04.000Z"
+                }
+              ]
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000114",
+            "event_type": "reaction.received",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "reaction.removed",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000011",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "inbound",
+            "handle_norm": "+12025550110",
+            "status": "delivered",
+            "created_at": "2026-12-01T10:00:04.000Z",
+            "body": "Running late",
+            "inbox_send_id": null,
+            "data": "{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"inbound\",\"kind\":\"message\",\"from\":\"+12025550110\",\"to\":\"+12025550100\",\"body\":\"Running late\",\"status\":\"delivered\",\"service\":\"iMessage\",\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:04.000Z\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":null,\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ],
+        "reactions": [
+          {
+            "parent_message_id": "msg_KitIngest00000000000000011",
+            "author": "line",
+            "reaction_id": "rxn_KitIngest00000000000000001",
+            "type": "love",
+            "emoji": null,
+            "direction": "outbound",
+            "handle": "+12025550100",
+            "at": "2026-12-01T10:00:02.000Z"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000115\",\"event_type\":\"reaction.removed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"parent_message_id\":\"msg_KitIngest00000000000000011\",\"reaction_id\":\"rxn_KitIngest00000000000000001\",\"reaction_type\":\"love\",\"reaction_emoji\":null,\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"actor_handle\":\"+12025550100\",\"removed_at\":\"2026-12-01T10:00:05.000Z\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "reactions",
+            "entity_id": "msg_KitIngest00000000000000011",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "reactions",
+              "message_id": "msg_KitIngest00000000000000011",
+              "reactions": []
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000115",
+            "event_type": "reaction.removed",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "typing_indicator.started: a typing patch with no id, nothing stored",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000116\",\"event_type\":\"typing_indicator.started\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"chat_id\":\"chat_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"from_handle\":\"+12025550110\",\"started_at\":\"2026-12-01T10:00:04.000Z\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [],
+        "patches": [
+          {
+            "seq": null,
+            "patch": {
+              "type": "typing",
+              "chat_id": "chat_KitIngest00000000000000001",
+              "typing": true,
+              "handle": "+12025550110"
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000116",
+            "event_type": "typing_indicator.started",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "line.degraded: the line event is kept and attention refreshed",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000117\",\"event_type\":\"line.degraded\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"line_id\":\"line_KitIngest00000000000000001\",\"reason\":\"device_features_degraded\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "line",
+            "entity_id": "line_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "line.status",
+              "line": {
+                "id": "line_KitIngest00000000000000001",
+                "phone_number": "+12025550100",
+                "billing_tier": "rental_iphone",
+                "byod": false,
+                "shared": false,
+                "test_line": false,
+                "inbound_only": false,
+                "capabilities": [
+                  "imessage",
+                  "sms"
+                ],
+                "status": "active",
+                "cancel_at": null,
+                "pending_variant": null,
+                "label": null,
+                "health_score": null,
+                "protection": null,
+                "in_list": true,
+                "ended": false,
+                "owned_since": null,
+                "apple_id_flagged": false,
+                "last_line_event": "line.degraded",
+                "runtime_capabilities": null,
+                "in_attention": false,
+                "unread": 0
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 1,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000117",
+            "event_type": "line.degraded",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "line.quota_warning: the line and its quota change",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000118\",\"event_type\":\"line.quota_warning\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"line_id\":\"line_KitIngest00000000000000001\",\"bucket\":\"messages\",\"used\":480,\"limit\":600}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "line",
+            "entity_id": "line_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "quota",
+            "entity_id": "line_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "line.status",
+              "line": {
+                "id": "line_KitIngest00000000000000001",
+                "phone_number": "+12025550100",
+                "billing_tier": "rental_iphone",
+                "byod": false,
+                "shared": false,
+                "test_line": false,
+                "inbound_only": false,
+                "capabilities": [
+                  "imessage",
+                  "sms"
+                ],
+                "status": "active",
+                "cancel_at": null,
+                "pending_variant": null,
+                "label": null,
+                "health_score": null,
+                "protection": null,
+                "in_list": true,
+                "ended": false,
+                "owned_since": null,
+                "apple_id_flagged": false,
+                "last_line_event": null,
+                "runtime_capabilities": null,
+                "in_attention": false,
+                "unread": 0
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "quota.invalidate",
+              "line_id": "line_KitIngest00000000000000001"
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000118",
+            "event_type": "line.quota_warning",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "line.capability_changed: device features",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"byod_imessage\",\"byod\":true,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000119\",\"event_type\":\"line.capability_changed\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"line_id\":\"line_KitIngest00000000000000001\",\"runtime_capabilities\":{\"reactions_out\":\"degraded\",\"reaction_remove_out\":\"degraded\",\"mark_read_out\":\"degraded\",\"effects\":\"degraded\",\"typing_out\":\"degraded\",\"lookup_probe\":\"degraded\",\"sms_fallback\":\"active\"}}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "line",
+            "entity_id": "line_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "line.status",
+              "line": {
+                "id": "line_KitIngest00000000000000001",
+                "phone_number": "+12025550100",
+                "billing_tier": "byod_imessage",
+                "byod": true,
+                "shared": false,
+                "test_line": false,
+                "inbound_only": false,
+                "capabilities": [
+                  "imessage",
+                  "sms"
+                ],
+                "status": "active",
+                "cancel_at": null,
+                "pending_variant": null,
+                "label": null,
+                "health_score": null,
+                "protection": null,
+                "in_list": true,
+                "ended": false,
+                "owned_since": null,
+                "apple_id_flagged": false,
+                "last_line_event": null,
+                "runtime_capabilities": {
+                  "reactions_out": "degraded",
+                  "reaction_remove_out": "degraded",
+                  "mark_read_out": "degraded",
+                  "effects": "degraded",
+                  "typing_out": "degraded",
+                  "lookup_probe": "degraded",
+                  "sms_fallback": "active"
+                },
+                "in_attention": false,
+                "unread": 0
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000119",
+            "event_type": "line.capability_changed",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "binding.released on a shared line",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"\",\"billing_tier\":\"shared_imessage\",\"byod\":false,\"shared\":true,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": "+12025550190",
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000120\",\"event_type\":\"binding.released\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"line_id\":\"line_KitIngest00000000000000001\",\"contact_handle\":\"+12025550110\",\"outbound_number\":\"+12025550190\",\"released_at\":\"2026-12-01T10:00:05.000Z\",\"reason\":\"inactivity\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": "+12025550190",
+                "last_message_at": "2026-12-01T10:00:00.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 0,
+                "last_read_at": null,
+                "contact_name": null,
+                "preview": null,
+                "last_service": null,
+                "binding_released_at": "2026-12-01T10:00:05.000Z",
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000120",
+            "event_type": "binding.released",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "an unknown event type is acknowledged and ignored",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000121\",\"event_type\":\"widget.created\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"line_id\":\"line_KitIngest00000000000000001\",\"widget\":{\"id\":\"wdg_1\"}}}",
+      "expect": {
+        "result": "ignored",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000121",
+            "event_type": "widget.created",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "trial.linked is ignored and none of its data is stored",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000122\",\"event_type\":\"trial.linked\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"pairing_code\":\"KIT-0000-FAKE\",\"line_id\":\"line_KitIngest00000000000000001\"}}",
+      "expect": {
+        "result": "ignored",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000122",
+            "event_type": "trial.linked",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "pre_order.fulfilled refreshes the lines",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000123\",\"event_type\":\"pre_order.fulfilled\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"pre_order_id\":\"po_KitIngest0000000000000001\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 1,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000123",
+            "event_type": "pre_order.fulfilled",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "an event for a line outside the known set: one refresh, then out of scope",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000124\",\"event_type\":\"message.received\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000009\",\"direction\":\"inbound\",\"kind\":\"message\",\"to\":\"+12025550100\",\"from\":\"+12025550110\",\"body\":\"Running late\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"delivered\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:04.000Z\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"contact_name\":null,\"received_at\":\"2026-12-01T10:00:04.000Z\"}}",
+      "expect": {
+        "result": "out_of_scope",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 1,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000124",
+            "event_type": "message.received",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "owned_since: an older message.delivered of a previous owner is dropped",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": "2026-12-01T10:00:03.000Z",
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000125\",\"event_type\":\"message.delivered\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"delivered\",\"reply_to_message_id\":null,\"metadata\":{\"inbox_send_id\":\"kit-ingest-key-0001\"},\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:01.000Z\",\"queued_at\":\"2026-12-01T10:00:01.000Z\",\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:02.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null}}}",
+      "expect": {
+        "result": "dropped",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000125",
+            "event_type": "message.delivered",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "owned_since: an older message.received is kept",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": "2026-12-01T10:00:09.000Z",
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000126\",\"event_type\":\"message.received\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"inbound\",\"kind\":\"message\",\"to\":\"+12025550100\",\"from\":\"+12025550110\",\"body\":\"Running late\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"delivered\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:04.000Z\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"contact_name\":\"Avery Example\",\"received_at\":\"2026-12-01T10:00:04.000Z\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000011",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000011",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "inbound",
+                "kind": "message",
+                "from": "+12025550110",
+                "to": "+12025550100",
+                "body": "Running late",
+                "status": "delivered",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:04.000Z",
+                "queued_at": null,
+                "sent_at": null,
+                "delivered_at": "2026-12-01T10:00:04.000Z",
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": null,
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": "Avery Example"
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:04.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 1,
+                "last_read_at": null,
+                "contact_name": "Avery Example",
+                "preview": {
+                  "body": "Running late",
+                  "direction": "inbound",
+                  "has_attachment": false,
+                  "status": "delivered",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": true
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000126",
+            "event_type": "message.received",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "a device copy of our sent message is dropped (getMessage answers 404)",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000002",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "sent",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000002\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"sent\",\"service\":\"iMessage\",\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:01.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000127\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000021\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"origin\":\"device\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": [
+            "msg_KitIngest00000000000000021"
+          ]
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000127",
+            "event_type": "message.sent",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "a message typed on the device that is not a copy is stored with origin device",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000002",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "sent",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000002\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"sent\",\"service\":\"iMessage\",\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:01.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {
+          "msg_KitIngest00000000000000021": {
+            "id": "msg_KitIngest00000000000000021",
+            "line_id": "line_KitIngest00000000000000001",
+            "direction": "outbound",
+            "kind": "message",
+            "to": "+12025550110",
+            "from": "+12025550100",
+            "body": "See you at 3",
+            "channel": "auto",
+            "service": "iMessage",
+            "status": "sent",
+            "reply_to_message_id": null,
+            "metadata": null,
+            "attachments": [],
+            "reactions": [],
+            "scheduled_for": null,
+            "schedule_reason": null,
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "queued_at": "2026-12-01T10:00:00.000Z",
+            "sent_at": "2026-12-01T10:00:02.000Z",
+            "delivered_at": null,
+            "read_at": null,
+            "failed_at": null,
+            "cancelled_at": null,
+            "error_code": null,
+            "error_message": null
+          }
+        }
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000128\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000021\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"origin\":\"device\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000021",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000021",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "outbound",
+                "kind": "message",
+                "from": "+12025550100",
+                "to": "+12025550110",
+                "body": "See you at 3",
+                "status": "sent",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:00.000Z",
+                "queued_at": "2026-12-01T10:00:00.000Z",
+                "sent_at": "2026-12-01T10:00:02.000Z",
+                "delivered_at": null,
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": null,
+                "queue_info": null,
+                "origin": "device",
+                "fallback": null,
+                "held_at": null,
+                "sender_name": null
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:00.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 0,
+                "last_read_at": null,
+                "contact_name": null,
+                "preview": {
+                  "body": "See you at 3",
+                  "direction": "outbound",
+                  "has_attachment": false,
+                  "status": "sent",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": [
+            "msg_KitIngest00000000000000021"
+          ]
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000128",
+            "event_type": "message.sent",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "a device message matching our queued message waits for it",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "queued",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"queued\",\"service\":null,\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000129\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000021\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"origin\":\"device\"}}",
+      "expect": {
+        "result": "deferred",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [],
+        "inbox_events": [
+          {
+            "event_id": "evt_KitIngest0000000000000129",
+            "body": "{\"event_id\":\"evt_KitIngest0000000000000129\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000021\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"origin\":\"device\"}}",
+            "received_at": "2026-12-01T10:00:10.000Z",
+            "deferred_for": "msg_KitIngest00000000000000001"
+          }
+        ]
+      }
+    },
+    {
+      "name": "our message becomes sent: the device message that waited for it is checked and dropped",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "inbox_events": [
+          {
+            "event_id": "evt_KitIngest0000000000000129",
+            "body": "{\"event_id\":\"evt_KitIngest0000000000000129\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000021\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"origin\":\"device\"}}",
+            "received_at": "2026-12-01T10:00:10.000Z",
+            "deferred_for": "msg_KitIngest00000000000000001"
+          }
+        ],
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "queued",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"queued\",\"service\":null,\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000130\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":{\"inbox_send_id\":\"kit-ingest-key-0001\"},\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:03.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null}}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "outbound",
+                "kind": "message",
+                "from": "+12025550100",
+                "to": "+12025550110",
+                "body": "See you at 3",
+                "status": "sent",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:00.000Z",
+                "queued_at": "2026-12-01T10:00:00.000Z",
+                "sent_at": "2026-12-01T10:00:03.000Z",
+                "delivered_at": null,
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": "kit-ingest-key-0001",
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": null
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:00.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 0,
+                "last_read_at": null,
+                "contact_name": null,
+                "preview": {
+                  "body": "See you at 3",
+                  "direction": "outbound",
+                  "has_attachment": false,
+                  "status": "sent",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": [
+            "msg_KitIngest00000000000000021"
+          ]
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000130",
+            "event_type": "message.sent",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "event_id": "evt_KitIngest0000000000000129",
+            "event_type": "message.sent",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "a message event missing fields the reducer needs is ignored",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000131\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\"}}}",
+      "expect": {
+        "result": "ignored",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000131",
+            "event_type": "message.sent",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "a body that is not an event is rejected",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"hello\":\"world\"}",
+      "expect": {
+        "result": "rejected",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [],
+        "inbox_events": []
+      }
+    }
+  ]
+}

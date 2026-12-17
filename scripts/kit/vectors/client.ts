@@ -1,0 +1,167 @@
+/**
+ * kit/vectors/isnap-client.json: the reference iSnap backend (the official
+ * SDK behind lib/backend/isnap) against a scripted fake transport. Each case
+ * gives the responses in order, and expects the requests the client sent,
+ * the waits between attempts (as bounds: the back-off has jitter) and the
+ * outcome.
+ */
+import { IsnapBackend } from '@/lib/backend/isnap/backend';
+import { isBackendError } from '@/lib/backend/errors';
+
+export const KEY = 'isnap_test_' + '0'.repeat(64);
+const BASE_URL = 'http://127.0.0.1:4010';
+const TRACE = '0123456789abcdef0123456789abcdef';
+
+type Reply = { status: number; body?: unknown; text?: string; headers?: Record<string, string> } | { network_error: true };
+interface Recorded {
+  method: string;
+  path: string;
+  query: Record<string, string>;
+  headers: Record<string, string>;
+  body: unknown;
+  at: number;
+}
+
+export interface ClientCase {
+  name: string;
+  /** The reference method called; `args` are its arguments. */
+  call: { method: string; args: unknown[] };
+  /** Which client the reference uses: interactive (a person waits) or background (jobs). */
+  client: 'interactive' | 'background';
+  replies: Reply[];
+  expect: {
+    requests: { method: string; path: string; query: Record<string, string>; headers: Record<string, string>; body: unknown }[];
+    /** The same Idempotency-Key on every attempt: its value, "any" for one the client makes, or null for none. */
+    idempotency_key: string | null;
+    delays: { min_ms: number; max_ms: number }[];
+    outcome: { result: unknown } | { error: { status: number; code: string; kind: string; retry_after: number | null; issues: { path: string; code: string }[]; trace_id: string | null; request_id: string | null } };
+  };
+}
+
+const ok = (data: unknown, status = 200): Reply => ({ status, body: { success: true, data, error: null, trace_id: TRACE, request_id: 'req_KitVector0001' } });
+const fail = (status: number, code: string | undefined, extra: Record<string, unknown> = {}): Reply => ({
+  status,
+  body: { success: false, data: null, error: { status, ...(code ? { code } : {}), message: 'Ignored by the client.', ...extra }, trace_id: TRACE, request_id: 'req_KitVector0001' },
+});
+
+const message = {
+  id: 'msg_KitClient0000000000000001', line_id: 'line_KitClient000000000000001', direction: 'outbound', kind: 'message', to: '+12025550110', from: '+12025550100',
+  body: 'Hello from the kit', channel: 'auto', service: null, status: 'queued', effect: null, reply_to_message_id: null, use_typing_indicator: false,
+  metadata: { inbox_send_id: 'kit-send-key-0001' }, system: false, attachments: [], reactions: [], scheduled_for: null, schedule_reason: null, reply_lane: false,
+  priority: false, ignore_quiet_hours: false, cancel_on_reply: false, contact_origin: null, queue_info: { queue_position: 0, is_new_contact: false },
+  created_at: '2026-12-01T10:00:00.000Z', queued_at: '2026-12-01T10:00:00.000Z', sent_at: null, delivered_at: null, read_at: null, failed_at: null,
+  cancelled_at: null, error_code: null, error_message: null,
+};
+const sendArgs = [{ line_id: 'line_KitClient000000000000001', to: '+12025550110', body: 'Hello from the kit' }, 'kit-send-key-0001', { inbox_send_id: 'kit-send-key-0001' }];
+const backoff = (attempt: number) => ({ min_ms: 250 * 2 ** attempt, max_ms: 250 * 2 ** attempt + 100 });
+
+const CASES: Omit<ClientCase, 'expect'>[] = [
+  { name: 'send: 500, 500, then 202', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [fail(500, 'internal_error'), fail(500, 'internal_error'), ok(message, 202)] },
+  { name: 'send: three 500s fail after two retries', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [fail(500, 'internal_error'), fail(500, 'internal_error'), fail(500, 'internal_error')] },
+  { name: 'send: a 503 is retried', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [fail(503, 'service_unavailable'), ok(message, 202)] },
+  { name: 'send: a 502 with a JSON envelope is not retried', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [fail(502, 'bad_gateway')] },
+  { name: 'send: a 502 that is not JSON is retried', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [{ status: 502, text: '<html>Bad gateway</html>', headers: { 'content-type': 'text/html' } }, ok(message, 202)] },
+  { name: 'send: connection errors are retried, then fail as connection_error', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [{ network_error: true }, { network_error: true }, { network_error: true }] },
+  { name: 'send: a short 429 waits its retry_after, then retries', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [fail(429, 'rate_limit_exceeded', { retry_after: 1 }), ok(message, 202)] },
+  { name: 'send: a 429 without retry_after backs off', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [fail(429, 'minute_limit_exceeded'), ok(message, 202)] },
+  { name: 'send: a long 429 (over 5 s) fails at once with retry_after', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [fail(429, 'minute_limit_exceeded', { retry_after: 60 })] },
+  { name: 'send: a quota error is never retried', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [fail(429, 'new_contact_quota_exceeded', { retry_after: 1 })] },
+  { name: 'send: a 403 is not retried', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [fail(403, 'outbound_first_forbidden')] },
+  { name: 'send: issue paths are joined with dots', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [fail(400, 'validation_failed', { issues: [{ path: ['attachments', 0], code: 'not_found' }, { path: ['effect', 'name'], code: 'invalid_enum_value' }, { path: 'body', code: 'too_big' }] })] },
+  { name: 'send: an error without a code gets http_<status>', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [fail(418, undefined)] },
+  { name: 'send: a failure without an error envelope', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [{ status: 409, body: { success: false, data: null, trace_id: TRACE, request_id: 'req_KitVector0001' } }] },
+  { name: 'shareContactCard: never retried', call: { method: 'shareContactCard', args: ['chat_KitClient000000000000001', { first_name: 'Avery', phone_numbers: ['+12025550110'] }, 'kit-card-key-0001'] }, client: 'interactive', replies: [fail(500, 'internal_error')] },
+  { name: 'webhooks.replay: never retried', call: { method: 'webhooks.replay', args: ['wh_KitClient00000000000000001', 'dlv_KitClient0000000000000001'] }, client: 'interactive', replies: [fail(503, 'service_unavailable')] },
+  { name: 'markRead: the client makes a key and keeps it on the retry', call: { method: 'markRead', args: ['chat_KitClient000000000000001'] }, client: 'interactive', replies: [fail(500, 'internal_error'), ok({ chat_id: 'chat_KitClient000000000000001', read_at: '2026-12-01T10:00:00.000Z', marked_count: 2 })] },
+  { name: 'lookup: a 202 is read as pending', call: { method: 'lookup', args: ['+12025550150'] }, client: 'interactive', replies: [ok({ handle: '+12025550150', imessage: null, pending: true, retry_after: 2 }, 202)] },
+  { name: 'lookup: a final answer', call: { method: 'lookup', args: ['+12025550150', 'line_KitClient000000000000001'] }, client: 'interactive', replies: [ok({ handle: '+12025550150', imessage: true })] },
+  { name: 'lineHealth: rental_health_not_exposed is a shape, not an error', call: { method: 'lineHealth', args: ['line_KitClient000000000000001'] }, client: 'interactive', replies: [fail(403, 'rental_health_not_exposed')] },
+  { name: 'lineHealth: a non-BYOD line in the newer shape', call: { method: 'lineHealth', args: ['line_KitClient000000000000001'] }, client: 'interactive', replies: [ok({ line_id: 'line_KitClient000000000000001', byod: false, state: 'active' })] },
+  { name: 'listMessages: a page with more', call: { method: 'listMessages', args: [{ line_id: 'line_KitClient000000000000001', contact: '+12025550110', order: 'desc', limit: 50, cursor: 'c1' }] }, client: 'background', replies: [ok({ items: [message], has_more: true, next_cursor: 'c2' })] },
+  { name: 'listMessages: the last page has no next cursor even when one is sent', call: { method: 'listMessages', args: [{ line_id: 'line_KitClient000000000000001', since: '2026-12-01T09:50:00.000Z', limit: 100, cursor: 'c2' }] }, client: 'background', replies: [ok({ items: [], has_more: false, next_cursor: 'c3' })] },
+  { name: 'listChats: the health filter is sent as given', call: { method: 'listChats', args: [{ health: 'at_risk,critical,opted_out', limit: 100 }] }, client: 'background', replies: [ok({ items: [], has_more: false, next_cursor: null })] },
+  { name: 'getMessage: 404 is null', call: { method: 'getMessage', args: ['msg_KitClient0000000000000009'] }, client: 'interactive', replies: [fail(404, 'not_found')] },
+  { name: 'getChat: a 500 on a background call is retried', call: { method: 'getChat', args: ['chat_KitClient000000000000001'] }, client: 'background', replies: [fail(500, 'internal_error'), ok({ id: 'chat_KitClient000000000000001', line_id: 'line_KitClient000000000000001', contact_handle: '+12025550110', is_group: false, member_count: null, outbound_number: null, last_message_at: '2026-12-01T10:00:00.000Z', health: null })] },
+];
+
+function headersOf(init: RequestInit | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  new Headers(init?.headers).forEach((v, k) => {
+    if (['authorization', 'idempotency-key', 'content-type', 'accept'].includes(k)) out[k] = v;
+  });
+  return out;
+}
+
+/** Runs one case against the reference. Returns the expectation and the measured waits. */
+export async function runClientCase(c: Omit<ClientCase, 'expect'>): Promise<{ expect: ClientCase['expect']; measured: number[] }> {
+  const recorded: Recorded[] = [];
+  const replies = [...c.replies];
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+    recorded.push({
+      method: (init?.method ?? 'GET').toUpperCase(),
+      path: url.pathname,
+      query: Object.fromEntries(url.searchParams),
+      headers: headersOf(init),
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : null,
+      at: performance.now(),
+    });
+    const r = replies.shift();
+    if (!r) throw new Error('no reply left');
+    if ('network_error' in r) throw new TypeError('fetch failed');
+    return new Response(r.text ?? JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json', ...r.headers } });
+  }) as typeof fetch;
+  const backend = new IsnapBackend({ apiKey: KEY, baseUrl: BASE_URL, events: 'stream', feedPollSeconds: 300, lineIds: [] }, { fetch: fetchImpl });
+  const [ns, fn] = c.call.method.includes('.') ? c.call.method.split('.') : [null, c.call.method];
+  const target = (ns ? (backend as unknown as Record<string, Record<string, (...a: unknown[]) => Promise<unknown>>>)[ns]! : (backend as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)) as Record<string, (...a: unknown[]) => Promise<unknown>>;
+  let outcome: ClientCase['expect']['outcome'];
+  try {
+    const result = await target[fn!]!.apply(target, c.call.args);
+    outcome = { result: result === undefined ? null : result };
+  } catch (err) {
+    if (!isBackendError(err)) throw err;
+    outcome = { error: { status: err.status, code: err.code, kind: err.kind, retry_after: err.retryAfter, issues: err.issues, trace_id: err.traceId, request_id: err.requestId } };
+  }
+  if (replies.length > 0) throw new Error(`${c.name}: ${replies.length} replies were not used`);
+  const keys = new Set(recorded.map((r) => r.headers['idempotency-key'] ?? null));
+  if (keys.size !== 1) throw new Error(`${c.name}: the key changed between attempts`);
+  const key = [...keys][0]!;
+  const given = c.call.args.find((a) => typeof a === 'string' && a.startsWith('kit-') && a.endsWith('key-0001'));
+  const measured = recorded.slice(1).map((r, i) => r.at - recorded[i]!.at);
+  const delays = measured.map((_, i) => {
+    const reply = c.replies[i]!;
+    const retryAfter = 'body' in reply && reply.body && typeof reply.body === 'object' ? ((reply.body as { error?: { retry_after?: number } }).error?.retry_after ?? null) : null;
+    return retryAfter ? { min_ms: retryAfter * 1000, max_ms: retryAfter * 1000 } : backoff(i);
+  });
+  return {
+    measured,
+    expect: {
+      requests: recorded.map(({ at: _at, headers, ...r }) => {
+        const { 'idempotency-key': _k, ...rest } = headers;
+        return { ...r, headers: rest };
+      }),
+      idempotency_key: key === null ? null : key === given ? key : 'any',
+      delays,
+      outcome,
+    },
+  };
+}
+
+export async function clientVectors() {
+  const cases: ClientCase[] = [];
+  for (const c of CASES) {
+    const { expect, measured } = await runClientCase(c);
+    measured.forEach((ms, i) => {
+      const d = expect.delays[i]!;
+      if (ms < d.min_ms - 5 || ms > d.max_ms + 400) throw new Error(`${c.name}: wait ${i} took ${ms} ms, outside ${d.min_ms}..${d.max_ms}`);
+    });
+    cases.push({ ...c, expect });
+  }
+  return {
+    note:
+      'Each case calls the reference iSnap backend with a fake transport that answers replies in order ({network_error: true} means the connection failed). requests lists what the client sent: method, path, query, body, and the headers that are part of the contract (authorization, accept, content-type); User-Agent is free (send imessage-inbox-<lang>/<version>). idempotency_key is the Idempotency-Key header, the same on every attempt of a call: the given value, "any" for one the client makes itself (every POST, PATCH and DELETE gets one), or null when none is sent (GET). delays are the waits between attempts, as bounds: 250 ms x 2^n plus up to 100 ms of jitter, or exactly retry_after seconds for a 429 that states one. outcome is the method result, or the error the server passes on: status (0 for a connection failure), code, kind, retry_after (seconds, as iSnap sent it), issues (path segments joined with "."), trace_id and request_id (from the envelope). iSnap\'s message is never kept. The base URL is ' + BASE_URL + ' and the key ' + KEY.slice(0, 15) + '... (64 zeros, fake).',
+    base_url: BASE_URL,
+    api_key: KEY,
+    cases,
+  };
+}

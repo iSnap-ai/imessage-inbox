@@ -1,0 +1,1598 @@
+{
+  "note": "Requests to the app server in demo mode (INBOX_MODE=demo DEMO_AUTOPLAY=false DEMO_SEED=1 DEMO_FAIL_RATE=0, no APP_PASSWORD), sent in order to a freshly reset demo (POST /api/demo {\"action\":\"reset\"}). In path and in JSON bodies, {{chat:<handle>}} and {{line:<phone>}} stand for the id of the demo chat with that contact_handle (the group chat for its group handle, otherwise the 1:1 chat) and of the line with that phone_number, read from GET /api/chats and GET /api/lines. body is {json} (sent as application/json), {text} (sent as is, as application/json), {multipart} (form fields with file bytes in base64) or null. headers come on top of Host: localhost (Origin values name that host). expect gives the status, the error code and issues of the JSON error body (null when the answer is not an error), and count for a JSON array answer.",
+  "cases": [
+    {
+      "name": "send: a body of 5,000 characters is accepted",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0001",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      },
+      "expect": {
+        "status": 202,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "send: a body of 5,001 characters is refused",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0002",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "body",
+            "code": "too_big"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: no key",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "key",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: a key of 7 characters",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "abcdefg",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "key",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: a key with a character outside A-Z a-z 0-9 _ -",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-key!",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "key",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: a key of 129 characters",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "key",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: neither chat_id nor line_id",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0003",
+          "to": "+12025550110",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "line_id",
+            "code": "required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: an unknown chat",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0004",
+          "chat_id": "chat_Unknown000000000000000001",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "code": "not_found",
+        "issues": []
+      }
+    },
+    {
+      "name": "send: an unknown line",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0005",
+          "line_id": "line_Unknown000000000000000001",
+          "to": "+12025550110",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "code": "not_found",
+        "issues": []
+      }
+    },
+    {
+      "name": "send: line_id without to",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0006",
+          "line_id": "{{line:+12025550100}}",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "bad_request",
+        "issues": []
+      }
+    },
+    {
+      "name": "send: to an email address",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0007",
+          "line_id": "{{line:+12025550100}}",
+          "to": "finley@example.com",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "bad_request",
+        "issues": []
+      }
+    },
+    {
+      "name": "send: to text that is not a number",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0008",
+          "line_id": "{{line:+12025550100}}",
+          "to": "not a number",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "bad_request",
+        "issues": []
+      }
+    },
+    {
+      "name": "send: into a group chat",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0009",
+          "chat_id": "{{chat:+12025550113}}",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "code": "group_read_only",
+        "issues": []
+      }
+    },
+    {
+      "name": "send: an empty body and no file",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0010",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": ""
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "body",
+            "code": "required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: a body of spaces only",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0011",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "   "
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "body",
+            "code": "required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: two attachments",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0012",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Two files",
+          "attachments": [
+            "att_A",
+            "att_B"
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "attachments",
+            "code": "one_file_per_message"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: a body that is not JSON",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "text": "{\"key\":"
+      },
+      "expect": {
+        "status": 400,
+        "code": "invalid_json",
+        "issues": []
+      }
+    },
+    {
+      "name": "send: an empty request body",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": null,
+      "expect": {
+        "status": 400,
+        "code": "invalid_json",
+        "issues": []
+      }
+    },
+    {
+      "name": "send: the same key with another payload",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0001",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Another text"
+        }
+      },
+      "expect": {
+        "status": 409,
+        "code": "idempotency_conflict",
+        "issues": []
+      }
+    },
+    {
+      "name": "send: the same key with the same payload again",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0001",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      },
+      "expect": {
+        "status": 202,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "line label: 40 characters",
+      "method": "PATCH",
+      "path": "/api/lines/{{line:+12025550100}}",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "label": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "line label: 41 characters",
+      "method": "PATCH",
+      "path": "/api/lines/{{line:+12025550100}}",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "label": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "label",
+            "code": "too_long"
+          }
+        ]
+      }
+    },
+    {
+      "name": "line label: 40 characters inside spaces (trimmed)",
+      "method": "PATCH",
+      "path": "/api/lines/{{line:+12025550100}}",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "label": "  LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL  "
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "line label: null removes it",
+      "method": "PATCH",
+      "path": "/api/lines/{{line:+12025550100}}",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "label": null
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "line owned_since: not a date",
+      "method": "PATCH",
+      "path": "/api/lines/{{line:+12025550100}}",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "owned_since": "last tuesday"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "owned_since",
+            "code": "invalid_date"
+          }
+        ]
+      }
+    },
+    {
+      "name": "line owned_since: a date is stored in UTC with milliseconds",
+      "method": "PATCH",
+      "path": "/api/lines/{{line:+12025550100}}",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "owned_since": "2026-11-30T09:00:00-05:00"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "line owned_since: null clears it",
+      "method": "PATCH",
+      "path": "/api/lines/{{line:+12025550100}}",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "owned_since": null
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "line patch: not JSON",
+      "method": "PATCH",
+      "path": "/api/lines/{{line:+12025550100}}",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "text": "label=x"
+      },
+      "expect": {
+        "status": 400,
+        "code": "invalid_json",
+        "issues": []
+      }
+    },
+    {
+      "name": "line: unknown id",
+      "method": "GET",
+      "path": "/api/lines/line_Unknown000000000000000001",
+      "headers": {},
+      "body": null,
+      "expect": {
+        "status": 404,
+        "code": "not_found",
+        "issues": []
+      }
+    },
+    {
+      "name": "line health: unknown id",
+      "method": "GET",
+      "path": "/api/lines/line_Unknown000000000000000001/health",
+      "headers": {},
+      "body": null,
+      "expect": {
+        "status": 404,
+        "code": "not_found",
+        "issues": []
+      }
+    },
+    {
+      "name": "lookup: a handle of 320 characters",
+      "method": "POST",
+      "path": "/api/lookup",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "lookup: a handle of 321 characters",
+      "method": "POST",
+      "path": "/api/lookup",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "handle",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lookup: no handle",
+      "method": "POST",
+      "path": "/api/lookup",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {}
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "handle",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lookup: an empty handle",
+      "method": "POST",
+      "path": "/api/lookup",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "handle": ""
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "handle",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lookup: a known demo contact",
+      "method": "POST",
+      "path": "/api/lookup",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "handle": "+12025550110"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "search: 1 character gives no results",
+      "method": "POST",
+      "path": "/api/search",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "terms": "P"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null,
+        "count": 0
+      }
+    },
+    {
+      "name": "search: 2 characters",
+      "method": "POST",
+      "path": "/api/search",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "terms": "PM"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null,
+        "count": 2
+      }
+    },
+    {
+      "name": "search: 2 characters inside spaces",
+      "method": "POST",
+      "path": "/api/search",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "terms": "  PM  "
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null,
+        "count": 2
+      }
+    },
+    {
+      "name": "search: 200 characters",
+      "method": "POST",
+      "path": "/api/search",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "terms": "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null,
+        "count": 0
+      }
+    },
+    {
+      "name": "search: 201 characters are cut to 200",
+      "method": "POST",
+      "path": "/api/search",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "terms": "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null,
+        "count": 0
+      }
+    },
+    {
+      "name": "search: no terms",
+      "method": "POST",
+      "path": "/api/search",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {}
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null,
+        "count": 0
+      }
+    },
+    {
+      "name": "search: not JSON",
+      "method": "POST",
+      "path": "/api/search",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "text": "terms"
+      },
+      "expect": {
+        "status": 400,
+        "code": "invalid_json",
+        "issues": []
+      }
+    },
+    {
+      "name": "reaction: an unknown type",
+      "method": "POST",
+      "path": "/api/messages/msg_Unknown0000000000000000001/reactions",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "type": "wink"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "type",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reaction: no type",
+      "method": "POST",
+      "path": "/api/messages/msg_Unknown0000000000000000001/reactions",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {}
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "type",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "reaction: a type that is a number",
+      "method": "POST",
+      "path": "/api/messages/msg_Unknown0000000000000000001/reactions",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "type": 1
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "type",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "contact card: no phone, email or organization",
+      "method": "POST",
+      "path": "/api/chats/{{chat:+12025550110}}/contact-card",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0013",
+          "card": {
+            "first_name": "Avery"
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "first_name",
+            "code": "needs_one_of_phone_email_organization"
+          }
+        ]
+      }
+    },
+    {
+      "name": "contact card: no first name",
+      "method": "POST",
+      "path": "/api/chats/{{chat:+12025550110}}/contact-card",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0014",
+          "card": {
+            "first_name": "  ",
+            "phone_numbers": [
+              "+12025550110"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "first_name",
+            "code": "needs_one_of_phone_email_organization"
+          }
+        ]
+      }
+    },
+    {
+      "name": "contact card: into a group",
+      "method": "POST",
+      "path": "/api/chats/{{chat:+12025550113}}/contact-card",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0015",
+          "card": {
+            "first_name": "Avery",
+            "phone_numbers": [
+              "+12025550110"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "code": "unsupported_handle",
+        "issues": []
+      }
+    },
+    {
+      "name": "contact card: to an email contact",
+      "method": "POST",
+      "path": "/api/chats/{{chat:finley@example.com}}/contact-card",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0016",
+          "card": {
+            "first_name": "Avery",
+            "phone_numbers": [
+              "+12025550110"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "code": "unsupported_handle",
+        "issues": []
+      }
+    },
+    {
+      "name": "upload: no file field",
+      "method": "POST",
+      "path": "/api/attachments",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "multipart": []
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "file",
+            "code": "required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "upload: an empty file",
+      "method": "POST",
+      "path": "/api/attachments",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "multipart": [
+          {
+            "name": "file",
+            "filename": "empty.txt",
+            "content_type": "text/plain",
+            "content_base64": ""
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "file",
+            "code": "empty"
+          }
+        ]
+      }
+    },
+    {
+      "name": "upload: a file name of 256 characters",
+      "method": "POST",
+      "path": "/api/attachments",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "multipart": [
+          {
+            "name": "file",
+            "filename": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt",
+            "content_type": "text/plain",
+            "content_base64": "eHh4"
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "filename",
+            "code": "length"
+          }
+        ]
+      }
+    },
+    {
+      "name": "upload: a small file",
+      "method": "POST",
+      "path": "/api/attachments",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "multipart": [
+          {
+            "name": "file",
+            "filename": "note.txt",
+            "content_type": "text/plain",
+            "content_base64": "eHh4"
+          }
+        ]
+      },
+      "expect": {
+        "status": 201,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "chats: a list request that is not JSON counts as {}",
+      "method": "POST",
+      "path": "/api/chats",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "text": "search=x"
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "chat: unknown id",
+      "method": "GET",
+      "path": "/api/chats/chat_Unknown000000000000000001",
+      "headers": {},
+      "body": null,
+      "expect": {
+        "status": 404,
+        "code": "not_found",
+        "issues": []
+      }
+    },
+    {
+      "name": "chat thread: unknown id",
+      "method": "GET",
+      "path": "/api/chats/chat_Unknown000000000000000001/messages",
+      "headers": {},
+      "body": null,
+      "expect": {
+        "status": 404,
+        "code": "not_found",
+        "issues": []
+      }
+    },
+    {
+      "name": "mark read: a body that is not JSON counts as {}",
+      "method": "POST",
+      "path": "/api/chats/{{chat:+12025550113}}/read",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "text": "manual"
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "typing: unknown chat",
+      "method": "POST",
+      "path": "/api/chats/chat_Unknown000000000000000001/typing",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": null,
+      "expect": {
+        "status": 404,
+        "code": "not_found",
+        "issues": []
+      }
+    },
+    {
+      "name": "webhook action: unknown action",
+      "method": "POST",
+      "path": "/api/settings/webhooks",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "action": "delete"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": []
+      }
+    },
+    {
+      "name": "webhook action: replay without a delivery id",
+      "method": "POST",
+      "path": "/api/settings/webhooks",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "action": "replay",
+          "id": "wh_DemoSubscription0000000001"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": []
+      }
+    },
+    {
+      "name": "demo: unknown action",
+      "method": "POST",
+      "path": "/api/demo",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "action": "explode"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": []
+      }
+    },
+    {
+      "name": "demo: inbound without chat_id",
+      "method": "POST",
+      "path": "/api/demo",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "action": "inbound"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": []
+      }
+    },
+    {
+      "name": "demo: inbound into an unknown chat answers null",
+      "method": "POST",
+      "path": "/api/demo",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "action": "inbound",
+          "chat_id": "chat_Unknown000000000000000001"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "login: without APP_PASSWORD any request is ok",
+      "method": "POST",
+      "path": "/api/login",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {
+          "password": "anything"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "origin: another host is refused",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "https://elsewhere.example.com"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0017",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "code": "bad_origin",
+        "issues": []
+      }
+    },
+    {
+      "name": "origin: the same host with another port is refused",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost:9999"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0018",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "code": "bad_origin",
+        "issues": []
+      }
+    },
+    {
+      "name": "origin: a value that is not a URL is refused",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "null"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0019",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "code": "bad_origin",
+        "issues": []
+      }
+    },
+    {
+      "name": "origin: X-Forwarded-Host is compared when present",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "https://inbox.example.com",
+        "x-forwarded-host": "inbox.example.com"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0020",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "x"
+        }
+      },
+      "expect": {
+        "status": 202,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "origin: X-Forwarded-Host wins over Host",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost",
+        "x-forwarded-host": "inbox.example.com"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0021",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "x"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "code": "bad_origin",
+        "issues": []
+      }
+    },
+    {
+      "name": "origin: none, Sec-Fetch-Site cross-site is refused",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "sec-fetch-site": "cross-site"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0022",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "x"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "code": "bad_origin",
+        "issues": []
+      }
+    },
+    {
+      "name": "origin: none, Sec-Fetch-Site same-origin passes",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {
+        "sec-fetch-site": "same-origin"
+      },
+      "body": {
+        "json": {
+          "key": "kit-http-0023",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "x"
+        }
+      },
+      "expect": {
+        "status": 202,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "origin: none and no Sec-Fetch-Site passes",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {},
+      "body": {
+        "json": {
+          "key": "kit-http-0024",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "x"
+        }
+      },
+      "expect": {
+        "status": 202,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "origin: a GET from another origin is not checked",
+      "method": "GET",
+      "path": "/api/lines",
+      "headers": {
+        "origin": "https://elsewhere.example.com"
+      },
+      "body": null,
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null,
+        "count": 6
+      }
+    },
+    {
+      "name": "origin: the webhook receiver is not checked (and refuses in demo mode)",
+      "method": "POST",
+      "path": "/api/webhooks/isnap",
+      "headers": {
+        "origin": "https://elsewhere.example.com"
+      },
+      "body": {
+        "text": "{}"
+      },
+      "expect": {
+        "status": 400,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "origin: DELETE from another origin is refused",
+      "method": "DELETE",
+      "path": "/api/chats/{{chat:+12025550110}}/read",
+      "headers": {
+        "origin": "https://elsewhere.example.com"
+      },
+      "body": null,
+      "expect": {
+        "status": 403,
+        "code": "bad_origin",
+        "issues": []
+      }
+    },
+    {
+      "name": "unknown /api path: GET",
+      "method": "GET",
+      "path": "/api/nothing-here",
+      "headers": {},
+      "body": null,
+      "expect": {
+        "status": 404,
+        "code": "not_found",
+        "issues": []
+      }
+    },
+    {
+      "name": "unknown /api path: POST",
+      "method": "POST",
+      "path": "/api/nothing/here",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {}
+      },
+      "expect": {
+        "status": 404,
+        "code": "not_found",
+        "issues": []
+      }
+    },
+    {
+      "name": "unknown /api path: DELETE under a known prefix",
+      "method": "DELETE",
+      "path": "/api/chats/{{chat:+12025550110}}/unknown",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": null,
+      "expect": {
+        "status": 404,
+        "code": "not_found",
+        "issues": []
+      }
+    },
+    {
+      "name": "unknown /api path: PUT",
+      "method": "PUT",
+      "path": "/api/nothing-here",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {}
+      },
+      "expect": {
+        "status": 404,
+        "code": "not_found",
+        "issues": []
+      }
+    },
+    {
+      "name": "unknown /api path from another origin: CSRF first",
+      "method": "POST",
+      "path": "/api/nothing-here",
+      "headers": {
+        "origin": "https://elsewhere.example.com"
+      },
+      "body": {
+        "json": {}
+      },
+      "expect": {
+        "status": 403,
+        "code": "bad_origin",
+        "issues": []
+      }
+    },
+    {
+      "name": "a known path with a method it does not handle: 405",
+      "method": "PUT",
+      "path": "/api/messages",
+      "headers": {
+        "origin": "http://localhost"
+      },
+      "body": {
+        "json": {}
+      },
+      "expect": {
+        "status": 405,
+        "code": null,
+        "issues": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "note": "Handles as the reference reads them with libphonenumber, default region US. normalized: E.164 for a number that is valid or possible, lowercase for an email, the trimmed input otherwise. is_phone: a number iSnap can send to (not an email; valid or possible). is_email: one @ with text on both sides and a dot after it, no spaces. is_demo: the normalized handle is in +1 202 555-0100 to 0199.",
+  "cases": [
+    {
+      "input": "+12025550110",
+      "normalized": "+12025550110",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "2025550110",
+      "normalized": "+12025550110",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "12025550110",
+      "normalized": "+12025550110",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "(202) 555-0110",
+      "normalized": "+12025550110",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "202-555-0110",
+      "normalized": "+12025550110",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "202.555.0110",
+      "normalized": "+12025550110",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "1 202 555 0110",
+      "normalized": "+12025550110",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "+1 (202) 555-0110",
+      "normalized": "+12025550110",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "  +12025550110  ",
+      "normalized": "+12025550110",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "+1-202-555-0199",
+      "normalized": "+12025550199",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "+12025550100",
+      "normalized": "+12025550100",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "+12025550200",
+      "normalized": "+12025550200",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": false
+    },
+    {
+      "input": "+1202555011",
+      "normalized": "+1202555011",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "+120255501100",
+      "normalized": "+120255501100",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "555-0110",
+      "normalized": "555-0110",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "5550110",
+      "normalized": "5550110",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "12345",
+      "normalized": "12345",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "+1",
+      "normalized": "+1",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "",
+      "normalized": "",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "   ",
+      "normalized": "",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "abc",
+      "normalized": "abc",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "tel:+12025550110",
+      "normalized": "+12025550110",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "+1 202 555 0110 ext. 12",
+      "normalized": "+12025550110",
+      "is_email": false,
+      "is_phone": true,
+      "is_demo": true
+    },
+    {
+      "input": "0012025550110",
+      "normalized": "0012025550110",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "finley@example.com",
+      "normalized": "finley@example.com",
+      "is_email": true,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "Finley@Example.COM",
+      "normalized": "finley@example.com",
+      "is_email": true,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "  finley@example.com  ",
+      "normalized": "finley@example.com",
+      "is_email": true,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "finley@example",
+      "normalized": "finley@example",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "finley at example.com",
+      "normalized": "finley at example.com",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    },
+    {
+      "input": "@example.com",
+      "normalized": "@example.com",
+      "is_email": false,
+      "is_phone": false,
+      "is_demo": false
+    }
+  ]
+}
