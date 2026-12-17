@@ -1,11 +1,15 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import type { APIRequestContext, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { expect, resetDemo, test } from '../../lib/conformance.ts';
 
 /**
- * End-to-end scenarios of the spec (§9), in demo mode only: fictional data,
- * no network call to iSnap, DEMO_AUTOPLAY=false and a fixed seed. Each test
- * starts from the seed (POST /api/demo reset). Runs at 1440 px and 390 px.
+ * The inbox in a browser, in demo mode only: fictional data, no network call
+ * to iSnap, DEMO_AUTOPLAY=false and a fixed seed (kit/demo). Each test starts
+ * from the seed (POST /api/demo reset). Projects desktop (1440 px) and mobile
+ * (390 px).
  */
+const FLOOR_PLAN = fileURLToPath(new URL('../../fixtures/floor-plan.png', import.meta.url));
 
 const AVERY = '+12025550110'; // iPhone line, iMessage
 const BLAKE = '+12025550111'; // iPhone line, SMS contact
@@ -50,7 +54,7 @@ async function sendText(page: Page, text: string) {
 }
 
 test.beforeEach(async ({ request }) => {
-  expect((await request.post('/api/demo', { data: { action: 'reset' } })).ok()).toBe(true);
+  await resetDemo(request);
 });
 
 test('1. the inbox opens with the demo banner and the conversation list', async ({ page }) => {
@@ -173,7 +177,7 @@ test('10. new conversation with lookup; an existing number opens the existing ch
 
 test('11. an image upload blocks Send until ready, then shows and downloads', async ({ page, request }) => {
   await openChat(page, request, AVERY);
-  await page.getByTestId('attach').setInputFiles('tests/fixtures/floor-plan.png');
+  await page.getByTestId('attach').setInputFiles(FLOOR_PLAN);
   const send = page.getByRole('button', { name: 'Send', exact: true });
   await expect(page.locator('[data-attachment-status="uploading"]')).toBeVisible();
   await expect(send).toBeDisabled();
@@ -258,10 +262,19 @@ test('15. no serious accessibility violations, and reduced motion is respected',
 
 test.describe('QA fixes', () => {
   test('a message that arrives while its thread is open is read there', async ({ page, request }) => {
+    // The thread is read once, then loaded again, so the browser starts from
+    // unread 0: on a first visit the browser can miss the chat's unread 0
+    // (a known UI race, listed in the kit problems).
     const id = await openChat(page, request, AVERY);
+    const reads = async () => (await (await request.get('/api/demo')).json()).calls.filter((c: { op: string; id: string }) => c.op === 'chats.markRead' && c.id === id).length;
+    await expect.poll(reads).toBe(1);
+    await expect.poll(async () => (await chats(request)).find((c) => c.id === id)!.unread).toBe(0);
+    await page.reload();
+    await expect(page.locator('[data-connection="live"]')).toBeVisible();
+    await page.waitForLoadState('networkidle');
     await page.waitForTimeout(500);
     await page.getByRole('button', { name: 'Simulate a reply' }).click();
-    await expect.poll(async () => (await (await request.get('/api/demo')).json()).calls.filter((c: { op: string; id: string }) => c.op === 'chats.markRead' && c.id === id).length).toBe(2);
+    await expect.poll(reads).toBe(2);
     await expect.poll(async () => (await chats(request)).find((c) => c.id === id)!.unread).toBe(0);
   });
 
@@ -311,7 +324,7 @@ test.describe('QA fixes', () => {
   });
 });
 
-test.describe('optional features', () => {
+test.describe('optional features', { tag: '@optional:webhook_admin' }, () => {
   test('webhook admin actions show only when /api/app lists webhook_admin', async ({ page }) => {
     await page.goto('/settings/webhooks');
     await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible();

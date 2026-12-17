@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { IsnapBackend } from '@/lib/backend/isnap/backend';
 import { DemoBackend } from '@/lib/backend/demo/backend';
 import type { InboxBackend } from '@/lib/backend/types';
-import { fail, fakeIsnap, fakeMessage, ok } from './fake-isnap';
+import { fail, fakeIsnap, fakeMessage, ok } from '@/kit/conformance/fake-isnap';
 
 const env = { apiKey: 'isnap_test_' + 'a'.repeat(64), baseUrl: 'http://localhost:9', events: 'stream' as const, feedPollSeconds: 300, lineIds: [] };
 

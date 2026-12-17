@@ -1,11 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, resetDemo, test } from '../../lib/conformance.ts';
 
 /** Server API in demo mode: fictional data, no key, no network call to iSnap. */
 test.describe('demo API', () => {
   test.skip(({ viewport }) => (viewport?.width ?? 0) < 800, 'API checks run once, on desktop');
 
   test.beforeEach(async ({ request }) => {
-    expect((await request.post('/api/demo', { data: { action: 'reset' } })).ok()).toBe(true);
+    await resetDemo(request);
   });
 
   test('starts in demo mode with six fictional lines', async ({ request }) => {
@@ -15,9 +15,11 @@ test.describe('demo API', () => {
     for (const line of app.lines) expect(line.phone_number === '' || /^\+120255501\d\d$/.test(line.phone_number)).toBe(true);
   });
 
-  test('lists every optional feature', async ({ request }) => {
+  test('lists its optional features by name', async ({ request }) => {
     const app = await (await request.get('/api/app')).json();
-    expect(app.app.features).toEqual(['archive', 'webhook_admin']);
+    expect(Array.isArray(app.app.features)).toBe(true);
+    for (const f of app.app.features) expect(typeof f).toBe('string');
+    expect(new Set(app.app.features).size).toBe(app.app.features.length);
   });
 
   test('refuses a mutating request from another origin', async ({ request }) => {

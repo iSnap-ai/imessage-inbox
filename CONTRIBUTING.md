@@ -14,9 +14,11 @@ Node.js 24 (`.nvmrc`); 22.12 or later works (better-sqlite3 and Vitest need it).
 ## Before you open a pull request
 
 ```sh
-npm run check      # lint, typecheck, unit and contract tests, coverage check, build, leak check
-npm run e2e        # end-to-end, demo mode, at 1440 px and 390 px
+npm run check      # lint, typecheck, unit and contract tests, coverage check, build, built UI, leak check
+npm run e2e        # end-to-end, demo mode, at 1440 px and 390 px (kit/conformance, after npm run build)
 ```
+
+`npm run conformance` runs the whole conformance suite that every version of the inbox passes (demo, sign-in, and live mode against a fake iSnap on 127.0.0.1); `npm run conformance:spa` runs it through `scripts/serve-spa.mjs`, which serves the built UI (`kit/ui`) the way the other versions do. After changing a component, run `npm run build:spa` and commit `kit/ui`.
 
 Both run in CI with no secrets. No test may reach the network: `tests/setup/no-network.ts` blocks every host but localhost, and the live adapter is tested through the SDK's `fetch` option with canned responses.
 

@@ -40,14 +40,17 @@ jobs:
         run: npm run build:spa && git diff --exit-code kit/ui
       - name: Leak check (no SDK, host or key prefix in browser bundles)
         run: npm run leak-check
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
-      - name: End-to-end (demo mode)
-        run: npm run e2e
-      - name: Upload Playwright report
+      - name: Conformance suite (kit/conformance) install and typecheck
+        run: |
+          npm ci --prefix kit/conformance
+          npm run typecheck --prefix kit/conformance
+          cd kit/conformance && npx playwright install --with-deps chromium
+      - name: End-to-end (demo mode, desktop and mobile, from kit/conformance)
+        run: npm run e2e -- --no-install
+      - name: Upload Playwright report and server logs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
-          path: playwright-report
+          name: conformance-results
+          path: kit/conformance/test-results
           retention-days: 7

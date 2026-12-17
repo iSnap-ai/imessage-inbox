@@ -1,0 +1,21 @@
+{
+  "name": "imessage-inbox-conformance",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The conformance suite every version of the iSnap iMessage inbox passes: Playwright, axe and ajv, run by run.mjs.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "ajv": "8.20.0",
+    "typescript": "6.0.3"
+  }
+}

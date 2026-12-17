@@ -9,7 +9,7 @@ Instructions for AI coding agents working on this repository. Humans: see [READM
 - **Add a data source:** implement the `InboxBackend` interface in `lib/backend/types.ts`. `DemoBackend` (`lib/backend/demo/`) and `IsnapBackend` (`lib/backend/isnap/`) are the two implementations.
 - **Add a feature:** add its event handling to the reducer (`lib/events/reducer.ts`) and its rule to the gates (`lib/gating.ts`), then the component.
 - **Find where an iSnap feature lives:** `docs/isnap-coverage.md` lists every route, SDK call and event with the file that uses it.
-- **Keep the kit in step:** `kit/` (the contract, demo data, schema and vectors) is copied into the other versions of this inbox. After changing a route, a view or behaviour the vectors pin, run `npm run kit:contract` and `npm run kit:vectors`; `kit/PORTING.md` states the rules in words.
+- **Keep the kit in step:** `kit/` (the contract, demo data, schema, vectors, the built UI in `kit/ui`, the conformance suite in `kit/conformance` and the README kit) is copied into the other versions of this inbox. After changing a route, a view or behaviour the vectors pin, run `npm run kit:contract` and `npm run kit:vectors`; after changing a component, run `npm run build:spa`. `kit/PORTING.md` states the rules in words.
 
 ## iSnap rules you must keep
 

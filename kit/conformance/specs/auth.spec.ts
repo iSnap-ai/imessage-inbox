@@ -1,0 +1,134 @@
+import { expect, test } from '../lib/conformance.ts';
+import { raw, type RawAnswer } from '../lib/contract.ts';
+
+/**
+ * Access with APP_PASSWORD set (kit/PORTING.md P-13 to P-21): the session
+ * cookie, the 401 and the 307 to /login, the CSRF check before the session
+ * check, the open paths, and the login page loading without a session.
+ * Runs only when CONFORMANCE_PASSWORD (the server's APP_PASSWORD) is set.
+ */
+const PASSWORD = process.env.CONFORMANCE_PASSWORD ?? '';
+const FOREIGN = 'https://elsewhere.example.com';
+
+const cookies = (a: RawAnswer): string[] => {
+  const v = a.headers['set-cookie'];
+  return v === undefined ? [] : Array.isArray(v) ? v : [v];
+};
+
+async function signIn(baseURL: string): Promise<{ answer: RawAnswer; cookie: string }> {
+  const answer = await raw(baseURL, 'POST', '/api/login', { 'content-type': 'application/json' }, JSON.stringify({ password: PASSWORD }));
+  const set = cookies(answer).find((c) => c.startsWith('inbox_session='));
+  return { answer, cookie: set ? set.split(';')[0]! : '' };
+}
+
+test.describe('auth', () => {
+  test.skip(!PASSWORD, 'needs CONFORMANCE_PASSWORD (the server must run with the same APP_PASSWORD)');
+
+  test('without a session, /api answers 401 not_signed_in', async ({ baseURL }) => {
+    for (const path of ['/api/app', '/api/chats', '/api/live', '/api/nothing-here']) {
+      const a = await raw(baseURL!, 'GET', path, {});
+      expect(a.status, path).toBe(401);
+      expect(JSON.parse(a.body.toString('utf8')).error, path).toMatchObject({ status: 401, code: 'not_signed_in', kind: 'app' });
+    }
+  });
+
+  test('without a session, pages answer 307 to /login?next=<path>, with no query', async ({ baseURL }) => {
+    for (const [path, next] of [
+      ['/inbox', '%2Finbox'],
+      ['/inbox/chat_x/y?view=all', '%2Finbox%2Fchat_x%2Fy'],
+      ['/settings/webhooks', '%2Fsettings%2Fwebhooks'],
+      ['/', '%2F'],
+    ] as const) {
+      const a = await raw(baseURL!, 'GET', path, {});
+      expect(a.status, path).toBe(307);
+      const to = new URL(String(a.headers.location), baseURL);
+      expect(to.origin, path).toBe(new URL(baseURL!).origin);
+      expect(to.pathname + to.search, path).toBe(`/login?next=${next}`);
+    }
+  });
+
+  test('the open paths need no session', async ({ baseURL }) => {
+    expect((await raw(baseURL!, 'GET', '/api/app-health', {})).status).toBe(200);
+    const hook = await raw(baseURL!, 'POST', '/api/webhooks/isnap', { 'content-type': 'application/json', origin: FOREIGN }, '{}');
+    expect([400, 204], 'the webhook receiver answers by its own rules, never 401 or 403').toContain(hook.status);
+  });
+
+  test('login: a wrong password is 401 wrong_password; the right one sets the session cookie', async ({ baseURL }) => {
+    const wrong = await raw(baseURL!, 'POST', '/api/login', { 'content-type': 'application/json' }, JSON.stringify({ password: `${PASSWORD}-not` }));
+    expect(wrong.status).toBe(401);
+    expect(JSON.parse(wrong.body.toString('utf8')).error.code).toBe('wrong_password');
+    expect(cookies(wrong)).toEqual([]);
+
+    const { answer, cookie } = await signIn(baseURL!);
+    expect(answer.status).toBe(200);
+    expect(JSON.parse(answer.body.toString('utf8'))).toEqual({ ok: true });
+    const set = cookies(answer);
+    expect(set, 'one cookie: inbox_session').toHaveLength(1);
+    const [pair, ...attrs] = set[0]!.split(';').map((s) => s.trim());
+    expect(pair).toMatch(/^inbox_session=\d+\.[A-Za-z0-9_-]+$/);
+    const expires = Number(pair!.split('=')[1]!.split('.')[0]);
+    expect(Math.abs(expires - (Date.now() + 43_200_000)), 'expires in 12 h').toBeLessThan(120_000);
+    const flags = new Map(attrs.map((a) => [a.split('=')[0]!.toLowerCase(), a.includes('=') ? a.slice(a.indexOf('=') + 1) : '']));
+    expect(flags.get('path')).toBe('/');
+    expect(flags.get('max-age')).toBe('43200');
+    expect(flags.has('httponly')).toBe(true);
+    expect(flags.get('samesite')?.toLowerCase()).toBe('lax');
+    expect(flags.has('expires')).toBe(true);
+    // Secure is set in production only (INBOX_ENV=production), so it is not checked here.
+
+    const app = await raw(baseURL!, 'GET', '/api/app', { cookie });
+    expect(app.status).toBe(200);
+    expect(cookies(app), 'no other cookie').toEqual([]);
+    const page = await raw(baseURL!, 'GET', '/inbox', { cookie });
+    expect(page.status).toBe(200);
+    expect(cookies(page).filter((c) => !c.startsWith('inbox_session=')), 'no other cookie').toEqual([]);
+  });
+
+  test('a session that is tampered with, expired or malformed is refused', async ({ baseURL }) => {
+    const { cookie } = await signIn(baseURL!);
+    const [expires, signature] = cookie.slice('inbox_session='.length).split('.');
+    const flip = signature!.slice(0, -1) + (signature!.endsWith('A') ? 'B' : 'A');
+    for (const bad of [`${expires}.${flip}`, `${Number(expires) + 1}.${signature}`, `${Date.now() - 1000}.${signature}`, `.${signature}`, `${expires}.`, `${expires}`, 'x.y']) {
+      const a = await raw(baseURL!, 'GET', '/api/app', { cookie: `inbox_session=${bad}` });
+      expect(a.status, bad).toBe(401);
+    }
+  });
+
+  test('logout deletes the cookie', async ({ baseURL }) => {
+    const { cookie } = await signIn(baseURL!);
+    const out = await raw(baseURL!, 'POST', '/api/logout', { cookie, 'content-type': 'application/json' });
+    expect(out.status).toBe(200);
+    const set = cookies(out).find((c) => c.startsWith('inbox_session='));
+    expect(set, 'logout sets inbox_session').toBeDefined();
+    expect(set!.split(';')[0]).toBe('inbox_session=');
+    expect(set!.toLowerCase()).toMatch(/expires=thu, 01 jan 1970 00:00:00 gmt|max-age=0/);
+  });
+
+  test('a foreign Origin gets 403 bad_origin, before the session check', async ({ baseURL }) => {
+    const { cookie } = await signIn(baseURL!);
+    const cases: Record<string, string>[] = [{ cookie, origin: FOREIGN }, { origin: FOREIGN }, { cookie, 'sec-fetch-site': 'cross-site' }];
+    for (const headers of cases) {
+      const a = await raw(baseURL!, 'POST', '/api/messages', { 'content-type': 'application/json', ...headers }, '{}');
+      expect(a.status, JSON.stringify(headers)).toBe(403);
+      expect(JSON.parse(a.body.toString('utf8')).error.code).toBe('bad_origin');
+    }
+    const login = await raw(baseURL!, 'POST', '/api/login', { 'content-type': 'application/json', origin: FOREIGN }, JSON.stringify({ password: PASSWORD }));
+    expect(login.status, 'the login route is checked too').toBe(403);
+  });
+
+  test('/login loads its script and styles with no session, and signing in opens the inbox', async ({ baseURL, page }) => {
+    const login = await raw(baseURL!, 'GET', '/login', {});
+    expect(login.status).toBe(200);
+    const html = login.body.toString('utf8');
+    const files = [...html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="(\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]!);
+    expect(files.length).toBeGreaterThan(0);
+    for (const f of files) expect((await raw(baseURL!, 'GET', f, {})).status, f).toBe(200);
+
+    await page.goto('/inbox');
+    await expect(page).toHaveURL(/\/login\?next=%2Finbox$/);
+    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/inbox$/);
+    await expect(page.getByRole('list', { name: 'Conversation list' })).toBeVisible();
+  });
+});

@@ -15,7 +15,7 @@ concurrency:
 jobs:
   kit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       INBOX_MODE: demo
       NEXT_TELEMETRY_DISABLED: '1'
@@ -34,6 +34,17 @@ jobs:
         run: npm run kit:vectors && git diff --exit-code kit/vectors
       - name: Vectors replay against the code
         run: npx vitest run tests/unit/kit-vectors.test.ts tests/unit/kit-http-cases.test.ts tests/unit/kit-contract.test.ts
+      - name: Build
+        run: npm run build
+      - name: Conformance suite (kit/conformance) install and typecheck
+        run: |
+          npm ci --prefix kit/conformance
+          npm run typecheck --prefix kit/conformance
+          cd kit/conformance && npx playwright install --with-deps chromium
+      - name: Conformance against the reference (demo, auth and live suites; not the ports' headers)
+        run: npm run conformance -- --no-install
+      - name: Conformance against the built UI (scripts/serve-spa.mjs, every project)
+        run: npm run conformance:spa -- --no-install
       - name: Export the kit and check it
         run: |
           scripts/export-kit.sh "$RUNNER_TEMP/kit"
@@ -41,3 +52,10 @@ jobs:
           shasum -a 256 -c --quiet SHA256SUMS
           diff <(find . -type f ! -path ./SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort) <(sed 's/^[0-9a-f]*  //' SHA256SUMS)
           test "$(cat KIT_VERSION)" = "$GITHUB_SHA"
+      - name: Upload Playwright report and server logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: conformance-results
+          path: kit/conformance/test-results
+          retention-days: 7
