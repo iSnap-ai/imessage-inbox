@@ -41,7 +41,7 @@ export interface InboxBackend {
   lineQueue(id: string, q: { status?: 'queued' | 'scheduled'; limit?: number; cursor?: string }): Promise<QueuePage>; // lines.queue
   lineReport(id: string): Promise<LineReportView>; // lines.healthReport(id)
   lineScoreHistory(id: string, since?: string): Promise<ScorePoint[]>; // lines.healthScore(id, { since })
-  setLineLabel(id: string, label: string | null): Promise<RemoteLine>; // lines.patch(id, { metadata }) (O18)
+  patchLineMetadata(id: string, metadata: Record<string, unknown> | null): Promise<RemoteLine>; // lines.patch(id, { metadata }) (O18)
   attention(): Promise<AttentionEntry[]>; // request('GET', '/v1/attention')
 
   // Chats and messages
@@ -70,7 +70,7 @@ export interface InboxBackend {
   fleet(): Promise<FleetView | null>; // fleet.health()
 
   // Events: one source per process. `sink` receives each event body exactly as delivered (a JSON string).
-  startEvents(sink: (raw: string) => Promise<void>, onStatus: (s: EventSourceStatus) => void): { stop(): void };
+  startEvents(sink: (raw: string) => Promise<void>, onStatus: (s: EventSourceStatus) => void, ctx?: EventSourceContext): { stop(): void };
 
   // Webhook subscriptions (I14). Demo returns fictional rows.
   webhooks: WebhookAdmin;
@@ -110,6 +110,13 @@ export interface FleetView {
   back_per_100: number | null;
   rated: number | null;
   one_way: number | null;
+}
+
+/** What an event source may read from the store: the feed skips events already seen. */
+export interface EventSourceContext {
+  isSeen(eventId: string): boolean;
+  getState(key: string): string | null;
+  setState(key: string, value: string): void;
 }
 
 export type EventSourceStatus =

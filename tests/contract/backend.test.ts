@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import { IsnapBackend } from '@/lib/backend/isnap/backend';
+import { DemoBackend } from '@/lib/backend/demo/backend';
+import type { InboxBackend } from '@/lib/backend/types';
+import { fail, fakeIsnap, fakeMessage, ok } from './fake-isnap';
+
+const env = { apiKey: 'isnap_test_' + 'a'.repeat(64), baseUrl: 'http://localhost:9', events: 'stream' as const, feedPollSeconds: 300, lineIds: [] };
+
+function live(handlers: Parameters<typeof fakeIsnap>[0], opts: { deadlineMs?: number; timeoutMs?: number } = {}) {
+  const fake = fakeIsnap(handlers);
+  const backend = new IsnapBackend(env, { fetch: fake.fetch, ...opts });
+  return { backend, requests: fake.requests };
+}
+
+/** Behaviour both implementations must share. */
+function sharedSuite(name: string, make: () => Promise<{ backend: InboxBackend; lineId: string; to: string }>) {
+  describe(`${name}: shared contract`, () => {
+    it('getMessage maps 404 to null', async () => {
+      const { backend } = await make();
+      expect(await backend.getMessage('msg_Missing00000000000000000001')).toBeNull();
+    });
+
+    it('getChat maps 404 to null', async () => {
+      const { backend } = await make();
+      expect(await backend.getChat('chat_Missing0000000000000000001')).toBeNull();
+    });
+
+    it('listLines returns lines with iSnap ids', async () => {
+      const { backend } = await make();
+      const lines = await backend.listLines();
+      expect(lines.length).toBeGreaterThan(0);
+      for (const l of lines) expect(l.id).toMatch(/^line_/);
+    });
+
+    it('send resolves with a queued or scheduled message', async () => {
+      const { backend, lineId, to } = await make();
+      const m = await backend.send({ line_id: lineId, to, body: 'Contract test' }, 'key-1', { inbox_send_id: 'key-1' });
+      expect(['queued', 'scheduled']).toContain(m.status);
+      expect(m.id).toMatch(/^msg_/);
+    });
+
+    it('a repeat with the same key and body returns the same message', async () => {
+      const { backend, lineId, to } = await make();
+      const a = await backend.send({ line_id: lineId, to, body: 'Same' }, 'key-1', { inbox_send_id: 'key-1' });
+      const b = await backend.send({ line_id: lineId, to, body: 'Same' }, 'key-1', { inbox_send_id: 'key-1' });
+      expect(b.id).toBe(a.id);
+    });
+  });
+}
+
+sharedSuite('DemoBackend', async () => {
+  const backend = new DemoBackend({ seed: 1, speed: 1000, autoplay: false, failRate: 0 });
+  const [line] = await backend.listLines();
+  return { backend, lineId: line!.id, to: '+12025550110' };
+});
+
+sharedSuite('IsnapBackend', async () => {
+  const { backend } = live([
+    (r) => (r.path === '/v1/lines/my' ? ok({ lines: [{ id: 'line_FakeLine000000000000000001', phone_number: '+12025550100', billing_tier: 'rental_iphone', byod: false, inbound_only: false, status: 'active', metadata: null, test_line: false, shared: false, created_at: '2026-01-01T00:00:00Z' }] }) : undefined),
+    (r) => (r.method === 'POST' && r.path === '/v1/messages' ? ok(fakeMessage(), 202) : undefined),
+  ]);
+  return { backend, lineId: 'line_FakeLine000000000000000001', to: '+12025550110' };
+});
+
+describe('IsnapBackend: requests', () => {
+  it('pages messages by hand with the same filters, contact and order', async () => {
+    const { backend, requests } = live([(r) => (r.path === '/v1/messages' ? ok({ items: [fakeMessage()], has_more: true, next_cursor: 'c2' }) : undefined)]);
+    const page = await backend.listMessages({ line_id: 'line_X', contact: '+12025550110', order: 'desc', limit: 50, cursor: 'c1' });
+    expect(page.next_cursor).toBe('c2');
+    expect(requests[0]).toMatchObject({ method: 'GET', path: '/v1/messages', query: { line_id: 'line_X', contact: '+12025550110', order: 'desc', limit: '50', cursor: 'c1' } });
+    expect(requests[0]!.query.kind).toBeUndefined(); // no kind filter: voice notes stay
+  });
+
+  it('lists chats with the health filter and sort for "Leaving next"', async () => {
+    const { backend, requests } = live([
+      (r) => (r.path === '/v1/chats' ? ok({ items: [], has_more: false, next_cursor: null }) : undefined),
+      (r) => (r.path === '/v1/messages' ? ok({ items: [], has_more: false, next_cursor: null }) : undefined),
+    ]);
+    await backend.listChats({ health: 'at_risk,critical,opted_out', limit: 100 });
+    await backend.listMessages({ line_id: 'line_X', sort: 'scheduled_for', order: 'asc' });
+    expect(requests[0]!.query).toMatchObject({ health: 'at_risk,critical,opted_out', limit: '100' });
+    expect(requests[1]!.query).toMatchObject({ sort: 'scheduled_for', order: 'asc' });
+  });
+
+  it('sends with the draft key as Idempotency-Key and only ids in metadata', async () => {
+    const { backend, requests } = live([() => ok(fakeMessage(), 202)]);
+    await backend.send({ line_id: 'line_X', to: '+12025550110', body: 'Hi' }, 'draft-key-123', { inbox_send_id: 'draft-key-123' });
+    expect(requests[0]!.headers['idempotency-key']).toBe('draft-key-123');
+    expect(requests[0]!.body).toMatchObject({ line_id: 'line_X', to: '+12025550110', body: 'Hi', metadata: { inbox_send_id: 'draft-key-123' } });
+  });
+
+  it('sends a new key with each reaction', async () => {
+    const { backend, requests } = live([() => ok({ id: 'rxn_1', parent_message_id: 'msg_1', type: 'love', direction: 'outbound', status: 'pending', created_at: '2026-12-01T10:00:00Z' }, 202)]);
+    await backend.addReaction('msg_1', 'love', 'reaction-key-1');
+    expect(requests[0]).toMatchObject({ method: 'POST', path: '/v1/messages/msg_1/reactions', body: { type: 'love' } });
+    expect(requests[0]!.headers['idempotency-key']).toBe('reaction-key-1');
+  });
+
+  it('retries a 500 at most twice on ordinary calls', async () => {
+    const { backend, requests } = live([() => fail(500, 'internal_error')]);
+    await expect(backend.send({ line_id: 'line_X', to: '+12025550110', body: 'Hi' }, 'k', {})).rejects.toMatchObject({ code: 'internal_error' });
+    expect(requests).toHaveLength(3);
+    expect(new Set(requests.map((r) => r.headers['idempotency-key']))).toEqual(new Set(['k'])); // the same key on every attempt
+  });
+
+  it('uses maxRetries 0 on shareContactCard and webhooks.replay', async () => {
+    const card = live([() => fail(500, 'internal_error')]);
+    await expect(card.backend.shareContactCard('chat_1', { first_name: 'Avery', phone_numbers: ['+12025550110'] }, 'card-key')).rejects.toMatchObject({ code: 'internal_error' });
+    expect(card.requests).toHaveLength(1);
+    expect(card.requests[0]!.headers['idempotency-key']).toBe('card-key');
+    const replay = live([() => fail(503, 'service_unavailable')]);
+    await expect(replay.backend.webhooks.replay('wh_1', 'dlv_1')).rejects.toMatchObject({ status: 503 });
+    expect(replay.requests).toHaveLength(1);
+    expect(replay.requests[0]!.path).toBe('/v1/webhooks/wh_1/deliveries/dlv_1/replay');
+  });
+
+  it('throws a 429 with a long retry_after at once (maxRetryDelayMs 5 000), keeping retryAfter', async () => {
+    const { backend, requests } = live([() => fail(429, 'minute_limit_exceeded', { retry_after: 60 })]);
+    const started = Date.now();
+    await expect(backend.send({ line_id: 'line_X', to: '+12025550110', body: 'Hi' }, 'k', {})).rejects.toMatchObject({ code: 'minute_limit_exceeded', retryAfter: 60, status: 429 });
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(requests).toHaveLength(1);
+  });
+
+  it('ends a call whose server never answers within the overall deadline', async () => {
+    const hang = (_r: unknown, init?: RequestInit) =>
+      new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+    const { backend } = live([hang], { deadlineMs: 300, timeoutMs: 100 });
+    const started = Date.now();
+    await expect(backend.send({ line_id: 'line_X', to: '+12025550110', body: 'Hi' }, 'k', {})).rejects.toMatchObject({ kind: 'connection' });
+    expect(Date.now() - started).toBeLessThan(2500);
+  });
+
+  it('reads line health in both shapes', async () => {
+    const notExposed = live([() => fail(403, 'rental_health_not_exposed')]);
+    expect(await notExposed.backend.lineHealth('line_X')).toEqual({ kind: 'not_exposed' });
+    const rental = live([() => ok({ line_id: 'line_X', byod: false, state: 'active' })]);
+    expect(await rental.backend.lineHealth('line_X')).toEqual({ kind: 'rental', state: 'active' });
+  });
+
+  it('calls /v1/attention and /participants through request()', async () => {
+    const { backend, requests } = live([
+      (r) => (r.path === '/v1/attention' ? ok({ entries: [{ line_id: 'line_X', phone_number: null, ownership: 'byod', since: null, reasons: ['offline'], detail_withheld: true }] }) : undefined),
+      (r) => (r.path.endsWith('/participants') ? ok({ items: [{ handle: '+12025550113', joined_at: '2026-11-01T00:00:00Z' }] }) : undefined),
+    ]);
+    expect((await backend.attention())[0]!.detail_withheld).toBe(true);
+    expect(await backend.participants('chat_G', '2026-12-01T00:00:00Z')).toHaveLength(1);
+    expect(requests[1]).toMatchObject({ path: '/v1/chats/chat_G/participants', query: { at: '2026-12-01T00:00:00Z' } });
+  });
+
+  it('never returns the upload or download URL', async () => {
+    const { backend } = live([
+      (r) => (r.method === 'POST' && r.path === '/v1/attachments' ? ok({ id: 'att_1', upload_url: 'http://localhost:9/upload-secret', upload_expires_at: '2026-12-01T10:15:00Z', required_headers: { 'content-type': 'image/png' }, status: 'pending', warnings: [] }, 201) : undefined),
+      (r) => (r.method === 'PUT' && r.path === '/upload-secret' ? new Response(null, { status: 200 }) : undefined),
+      (r) => (r.path === '/v1/attachments/att_1' ? ok({ id: 'att_1', filename: 'a.png', content_type: 'image/png', size_bytes: 3, status: 'ready', download_url: 'http://localhost:9/download-secret', download_expires_at: null, duration_ms: null, created_at: '', uploaded_at: null, expires_at: '2026-12-04T10:00:00Z', warnings: [] }) : undefined),
+    ]);
+    const up = await backend.upload({ filename: 'a.png', contentType: 'image/png' }, new Uint8Array([1, 2, 3]), 'upload-key');
+    expect(JSON.stringify(up)).not.toContain('secret');
+    expect(JSON.stringify(await backend.getAttachment('att_1'))).not.toContain('secret');
+  });
+});

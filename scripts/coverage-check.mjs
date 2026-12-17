@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 const CODE = 'lib/backend/isnap';
 const DOC = 'docs/isnap-coverage.md';
-const ROUTE = /\/v1\/[A-Za-z0-9_\-{}$./]+/g;
+const ROUTE = /\/v1(?:\/(?:\$\{[^}]*\}|\{[^}]*\}|[A-Za-z0-9_\-.]+))+/g;
 
 const normalize = (route) =>
   route

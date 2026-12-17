@@ -296,12 +296,9 @@ export class DemoBackend implements InboxBackend {
     });
   }
 
-  async setLineLabel(id: string, label: string | null): Promise<RemoteLine> {
+  async patchLineMetadata(id: string, metadata: Record<string, unknown> | null): Promise<RemoteLine> {
     const l = this.line(id);
-    const metadata = { ...(l.metadata ?? {}) };
-    if (label) metadata.inbox_label = label;
-    else delete metadata.inbox_label;
-    l.metadata = Object.keys(metadata).length > 0 ? metadata : null;
+    l.metadata = metadata && Object.keys(metadata).length > 0 ? { ...metadata } : null;
     this.record('lines.patch', id);
     return this.toLine(l);
   }

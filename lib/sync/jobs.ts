@@ -66,7 +66,11 @@ export function startJobs(rt: Runtime): void {
     if (stopped) return;
     source = rt.backend.startEvents(async (raw) => {
       await ingestRaw(raw, rt.deps).catch((e) => log.warn('ingest failed', { code: errCode(e) }));
-    }, onStatus);
+    }, onStatus, {
+      isSeen: (id) => rt.store.isSeen(id),
+      getState: (key) => rt.store.getState(key),
+      setState: (key, value) => rt.store.setState(key, value),
+    });
   })();
 
   every(5 * 60_000, 'lines', async () => {
