@@ -26,9 +26,12 @@ const PAGE = /^\/(inbox(\/.*)?|new|lines\/[^/]+|login|settings|settings\/webhook
 
 const free = () => new Promise((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 const nextPort = await free();
-const next = spawn(process.execPath, [join(import.meta.dirname, 'next.mjs'), 'start', '-p', String(nextPort), '-H', '127.0.0.1'], { stdio: 'inherit', env: { ...process.env, PORT: String(nextPort) } });
+// Its own process group, so stopping serve-spa stops Next and the wrapper's child too.
+const next = spawn(process.execPath, [join(import.meta.dirname, 'next.mjs'), 'start', '-p', String(nextPort), '-H', '127.0.0.1'], { stdio: 'inherit', detached: true, env: { ...process.env, PORT: String(nextPort) } });
+const stopNext = (sig) => { try { process.kill(-next.pid, sig); } catch { /* gone */ } };
 next.on('exit', (code) => process.exit(code ?? 1));
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { next.kill(sig); process.exit(0); });
+process.on('exit', () => stopNext('SIGTERM'));
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(0));
 
 function send(res, status, headers, body) {
   res.writeHead(status, { ...headers, ...SITE });

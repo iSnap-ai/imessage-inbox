@@ -87,7 +87,8 @@ test.describe('auth', () => {
   test('a session that is tampered with, expired or malformed is refused', async ({ baseURL }) => {
     const { cookie } = await signIn(baseURL!);
     const [expires, signature] = cookie.slice('inbox_session='.length).split('.');
-    const flip = signature!.slice(0, -1) + (signature!.endsWith('A') ? 'B' : 'A');
+    // Change the first character: the last one also carries 2 padding bits, so a change there may decode to the same bytes.
+    const flip = (signature!.startsWith('A') ? 'Q' : 'A') + signature!.slice(1);
     for (const bad of [`${expires}.${flip}`, `${Number(expires) + 1}.${signature}`, `${Date.now() - 1000}.${signature}`, `.${signature}`, `${expires}.`, `${expires}`, 'x.y']) {
       const a = await raw(baseURL!, 'GET', '/api/app', { cookie: `inbox_session=${bad}` });
       expect(a.status, bad).toBe(401);
