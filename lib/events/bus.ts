@@ -15,13 +15,15 @@ export type BusChange =
 export type BusEvent =
   | { type: 'change'; seq: number; change: BusChange }
   | { type: 'typing'; chatId: string; typing: boolean; handle: string | null }
-  | { type: 'status'; status: LiveStatus };
+  | { type: 'status'; status: LiveStatus }
+  | { type: 'resync' };
 
 type Listener = (e: BusEvent) => void;
 
 export class Bus {
   private listeners = new Set<Listener>();
   private status: LiveStatus = { state: 'reconnecting' };
+  private syncing = false;
 
   subscribe(fn: Listener): () => void {
     this.listeners.add(fn);
@@ -29,7 +31,10 @@ export class Bus {
   }
 
   publish(e: BusEvent): void {
-    if (e.type === 'status') this.status = e.status;
+    if (e.type === 'status') {
+      this.status = e.status;
+      if (this.syncing) return; // shown once the sync ends
+    }
     for (const fn of this.listeners) {
       try {
         fn(e);
@@ -39,7 +44,22 @@ export class Bus {
     }
   }
 
+  /** The connection status, or `syncing` while a reconcile runs. */
   currentStatus(): LiveStatus {
-    return this.status;
+    return this.syncing ? { state: 'syncing' } : this.status;
+  }
+
+  /** Reconcile sets this around its run; the underlying status is kept. */
+  setSyncing(on: boolean): void {
+    if (this.syncing === on) return;
+    this.syncing = on;
+    const status = this.currentStatus();
+    for (const fn of this.listeners) {
+      try {
+        fn({ type: 'status', status });
+      } catch {
+        // ignore
+      }
+    }
   }
 }

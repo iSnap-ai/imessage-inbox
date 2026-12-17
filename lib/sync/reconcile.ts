@@ -43,8 +43,7 @@ async function reconcileOnce(rt: Runtime, openChatIds: string[]): Promise<void> 
   const last = store.getState('last_synced_at');
   const firstRun = !last;
   const since = new Date((last ? Date.parse(last) : Date.now() - 72 * 3600_000) - 10 * 60_000).toISOString();
-  const previous = bus.currentStatus();
-  bus.publish({ type: 'status', status: { state: 'syncing' } });
+  bus.setSyncing(true);
   const started = Date.now();
   try {
     await rt.lines.refresh(true);
@@ -103,7 +102,7 @@ async function reconcileOnce(rt: Runtime, openChatIds: string[]): Promise<void> 
   } catch (e) {
     log.warn('reconcile failed', { code: typeof (e as { code?: unknown })?.code === 'string' ? (e as { code: string }).code : 'error' });
   } finally {
-    bus.publish({ type: 'status', status: previous.state === 'syncing' ? { state: 'live' } : previous });
+    bus.setSyncing(false);
   }
 }
 

@@ -168,6 +168,11 @@ export class Store {
     return changed;
   }
 
+  remoteLine(id: string): RemoteLine | null {
+    const row = this.db.prepare('SELECT data FROM lines WHERE id = ?').get(id) as Row | undefined;
+    return json<RemoteLine>(row?.data);
+  }
+
   saveLine(line: RemoteLine): void {
     this.db.prepare('UPDATE lines SET data = ? WHERE id = ?').run(JSON.stringify(line), line.id);
   }
@@ -256,7 +261,7 @@ export class Store {
   }
 
   lineViews(onlyIds?: string[]): LineView[] {
-    const rows = this.db.prepare('SELECT * FROM lines ORDER BY first_seen_at, id').all() as Row[];
+    const rows = this.db.prepare("SELECT * FROM lines ORDER BY json_extract(data, '$.created_at'), id").all() as Row[];
     return rows
       .filter((r) => !onlyIds || onlyIds.length === 0 || onlyIds.includes(String(r.id)))
       .map((r) => this.toLineView(r));
@@ -675,13 +680,14 @@ export class Store {
   }
 
   // ── pending_sends ─────────────────────────────────────────────────────────
-  recordPendingSend(key: string, lineId: string, to: string, bodyHash: string): { sameBody: boolean } {
+  /** Records a send by key. `retry`: the key was seen before (Try again). */
+  recordPendingSend(key: string, lineId: string, to: string, bodyHash: string): { sameBody: boolean; retry: boolean } {
     const row = this.db.prepare('SELECT body_hash FROM pending_sends WHERE idempotency_key = ?').get(key) as Row | undefined;
-    if (row) return { sameBody: row.body_hash === bodyHash };
+    if (row) return { sameBody: row.body_hash === bodyHash, retry: true };
     this.db
       .prepare('INSERT INTO pending_sends (idempotency_key, line_id, to_handle, body_hash, state, created_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(key, lineId, normalizeHandle(to), bodyHash, 'sending', new Date().toISOString());
-    return { sameBody: true };
+    return { sameBody: true, retry: false };
   }
 
   settlePendingSend(key: string, state: string, messageId: string | null): void {

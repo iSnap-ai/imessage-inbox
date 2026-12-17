@@ -31,7 +31,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: '/:path*',
+        // Every route except /api/files, which sets its own sandbox CSP.
+        source: '/((?!api/files/).*)',
         headers: [
           { key: 'Content-Security-Policy', value: csp },
           { key: 'Referrer-Policy', value: 'no-referrer' },

@@ -43,6 +43,15 @@ export class LineSync {
       const lines = await rt.backend.listLines();
       const shown = rt.env.lineIds.length > 0 ? lines.filter((l) => rt.env.lineIds.includes(l.id)) : lines;
       const changed = rt.store.tx(() => rt.store.saveLineList(shown));
+      // BYOD device features drive the gates: read them with the list.
+      for (const line of shown.filter((l) => l.byod)) {
+        const health = await rt.backend.lineHealth(line.id).catch(() => null);
+        if (health?.kind === 'byod') {
+          rt.store.setLineCapabilities(line.id, health.runtime_capabilities);
+          if (health.apple_id_flagged) rt.store.setAppleIdFlagged(line.id, true);
+          if (health.state === 'degraded' || health.state === 'offline') rt.store.setLineEvent(line.id, `line.${health.state}`, new Date().toISOString());
+        }
+      }
       rt.publish(changed.map((id) => ({ kind: 'line', id })));
     })().finally(() => {
       this.inflight = null;
