@@ -36,6 +36,22 @@ function int(value: string | undefined, fallback: number, name: string): number 
   return n;
 }
 
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/** ISNAP_BASE_URL: https, or http only for a loopback host (a local fake or proxy). Unset means the official API. */
+function baseUrl(value: string | undefined): string | undefined {
+  const raw = (value ?? '').trim();
+  if (!raw) return undefined;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new ConfigError('ISNAP_BASE_URL must be a URL.');
+  }
+  if (url.protocol === 'https:' || (url.protocol === 'http:' && LOOPBACK.has(url.hostname))) return raw;
+  throw new ConfigError('ISNAP_BASE_URL must use https://, or http:// only for 127.0.0.1, localhost or [::1].');
+}
+
 function list(value: string | undefined): string[] {
   return (value ?? '')
     .split(',')
@@ -72,7 +88,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
   return {
     mode,
     apiKey,
-    baseUrl: (source.ISNAP_BASE_URL ?? '').trim() || undefined,
+    baseUrl: baseUrl(source.ISNAP_BASE_URL),
     lineIds: list(source.ISNAP_LINE_IDS),
     events,
     webhookSecrets,
