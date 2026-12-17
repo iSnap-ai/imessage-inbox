@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - name: Contract in step with the code
         run: npm run kit:check
+      - name: Built UI in step with the components
+        run: npm run build:spa && git diff --exit-code kit/ui
       - name: Vectors in step with the code
         run: npm run kit:vectors && git diff --exit-code kit/vectors
       - name: Vectors replay against the code

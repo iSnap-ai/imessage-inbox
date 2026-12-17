@@ -36,6 +36,8 @@ jobs:
         run: npm run coverage-check
       - name: Build
         run: npm run build
+      - name: Built UI in step with the components (kit/ui)
+        run: npm run build:spa && git diff --exit-code kit/ui
       - name: Leak check (no SDK, host or key prefix in browser bundles)
         run: npm run leak-check
       - name: Install Playwright browser
