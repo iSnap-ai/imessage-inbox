@@ -17,11 +17,7 @@
 iSnap Inbox is an open-source (MIT) web inbox for iMessage, SMS and RCS, built with Next.js and TypeScript on the iSnap iMessage API ([`@isnap/sdk`](https://www.npmjs.com/package/@isnap/sdk) 2.4.0). You don't have to keep a Mac running: every message goes out from a line, a phone number on a real device that iSnap runs or on your own paired device. iSnap's dashboard manages your lines; this is the inbox for them. Fork it to add two-way texting to your CRM or support desk, or to give your AI agent a human inbox.
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/conversation-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/conversation-light.png">
-    <img src="docs/assets/readme/conversation-light.png" width="720" alt="Illustrated iMessage conversation: a blue bubble marked Delivered then Read, a heart tapback, and a dashed message waiting because the line spaces out its messages, with the time it leaves">
-  </picture>
+  <img src="docs/assets/readme/conversation-dark.png" width="720" alt="Illustrated iMessage conversation: a blue bubble marked Delivered then Read, a heart tapback, and a dashed message waiting because the line spaces out its messages, with the time it leaves">
   <br><sub>An illustration with a made-up contact.</sub>
 </p>
 
@@ -48,11 +44,7 @@ npm run dev
 Open http://localhost:3000. With no env file it opens in demo mode: made-up lines and contacts, no call to iSnap, nothing sent. **Simulate a reply** makes a contact answer. About one send in ten fails on purpose, to show failures (`DEMO_FAIL_RATE=0 npm run dev` turns that off).
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/inbox-demo-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/inbox-demo-light.png">
-    <img src="docs/assets/readme/inbox-demo-light.png" width="600" alt="iSnap Inbox in demo mode on a desktop: lines, the conversation list, an iMessage thread with two held messages, and the contact panel">
-  </picture>
+  <img src="docs/assets/readme/inbox-demo-dark.png" width="600" alt="iSnap Inbox in demo mode on a desktop: lines, the conversation list, an iMessage thread with two held messages, and the contact panel">
   <img src="docs/assets/readme/inbox-demo-phone.png" width="173" alt="iSnap Inbox in demo mode on a phone: one iMessage thread with held messages and the composer">
   <br><sub>Demo mode, made-up contacts. Nothing is sent until you add a key.</sub>
 </p>
@@ -75,11 +67,7 @@ Run one long-running Node process, for example with the included `Dockerfile`, w
 ## How it works
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/how-it-works-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/how-it-works-light.png">
-    <img src="docs/assets/readme/how-it-works-light.png" width="800" alt="How it works: browser, your Next.js server holding the API key and @isnap/sdk, the iSnap API, a real iPhone line sending iMessage, RCS or SMS, and the contact; events and live updates flow back; demo mode uses made-up data and sends nothing">
-  </picture>
+  <img src="docs/assets/readme/how-it-works-dark.png" width="800" alt="How it works: browser, your Next.js server holding the API key and @isnap/sdk, the iSnap API, a real iPhone line sending iMessage, RCS or SMS, and the contact; events and live updates flow back; demo mode uses made-up data and sends nothing">
 </p>
 
 1. **Someone texts your line.** The line is a real device that iSnap runs, or your own paired device.
