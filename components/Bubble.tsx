@@ -98,7 +98,7 @@ export function Bubble(props: BubbleProps) {
           <IconMore size={16} />
         </button>
       </div>
-      {menu && <Menu {...props} ours={ours?.type as TapbackType | undefined} close={closeMenu} />}
+      {menu && <Menu {...props} ours={ours?.type as TapbackType | undefined} close={closeMenu} opener={menuButton} />}
       {m.effect && <div className={styles.note}>sent with {m.effect.name.replace('_', ' ')}</div>}
       <Notes {...props} line={line} chat={chat} />
     </div>
@@ -212,8 +212,8 @@ function Stickers({ m, pending }: { m: MessageView; pending: TapbackType | null 
   );
 }
 
-function Menu(props: BubbleProps & { ours: TapbackType | undefined; close: () => void }) {
-  const { m, chat, line, close, ours } = props;
+function Menu(props: BubbleProps & { ours: TapbackType | undefined; close: () => void; opener: React.RefObject<HTMLButtonElement | null> }) {
+  const { m, chat, line, close, ours, opener } = props;
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const ctx = line ? { line, chat, refused: props.refused } : null;
@@ -223,17 +223,23 @@ function Menu(props: BubbleProps & { ours: TapbackType | undefined; close: () =>
 
   useEffect(() => {
     ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }, []);
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close();
       const n = Number(e.key);
       if (n >= 1 && n <= 6 && add.allowed) void react(TAPBACKS[n - 1]!); // keys 1–6
     };
-    const onClick = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && close();
+    // Outside the menu (and outside the button that toggles it) closes it.
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !opener.current?.contains(t)) close();
+    };
     window.addEventListener('keydown', onKey);
-    setTimeout(() => window.addEventListener('click', onClick), 0);
+    window.addEventListener('pointerdown', onDown);
     return () => {
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('click', onClick);
+      window.removeEventListener('pointerdown', onDown);
     };
   });
 

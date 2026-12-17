@@ -1,0 +1,253 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+/**
+ * End-to-end scenarios of the spec (§9), in demo mode only: fictional data,
+ * no network call to iSnap, DEMO_AUTOPLAY=false and a fixed seed. Each test
+ * starts from the seed (POST /api/demo reset). Runs at 1440 px and 390 px.
+ */
+
+const AVERY = '+12025550110'; // iPhone line, iMessage
+const BLAKE = '+12025550111'; // iPhone line, SMS contact
+const CASEY = '+12025550112'; // Android line
+const JORDAN = '+12025550115'; // held messages
+const RILEY = '+12025550117'; // failed message, files
+const GROUP = '+12025550113';
+const EMAIL = 'finley@example.com';
+
+type Chat = { id: string; contact_handle: string; is_group: boolean; line_id: string; unread: number };
+
+async function chats(request: APIRequestContext): Promise<Chat[]> {
+  return (await (await request.get('/api/chats')).json()).items;
+}
+
+async function chatId(request: APIRequestContext, handle: string, group = false): Promise<string> {
+  const c = (await chats(request)).find((x) => x.contact_handle === handle && x.is_group === group);
+  if (!c) throw new Error(`no chat for ${handle}`);
+  return c.id;
+}
+
+async function lineId(request: APIRequestContext, phone: string): Promise<string> {
+  const lines = (await (await request.get('/api/lines')).json()) as { id: string; phone_number: string }[];
+  return lines.find((l) => l.phone_number === phone)!.id;
+}
+
+async function openChat(page: Page, request: APIRequestContext, handle: string, group = false) {
+  const id = await chatId(request, handle, group);
+  await page.goto(`/inbox/${id}`);
+  await expect(page.locator('[data-message-id]').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  return id;
+}
+
+const bubble = (page: Page, text: string) => page.locator('[data-message-id]').filter({ hasText: text });
+const composer = (page: Page) => page.getByRole('textbox', { name: /^Message/ });
+
+/** Types and sends. On touch screens Enter adds a line, so the Send button is used everywhere. */
+async function sendText(page: Page, text: string) {
+  await composer(page).fill(text);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+}
+
+test.beforeEach(async ({ request }) => {
+  expect((await request.post('/api/demo', { data: { action: 'reset' } })).ok()).toBe(true);
+});
+
+test('1. the inbox opens with the demo banner and the conversation list', async ({ page }) => {
+  await page.goto('/inbox');
+  await expect(page.getByText('Demo mode: fictional data, nothing is sent.')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Conversation list' }).getByRole('link')).toHaveCount(14);
+  await expect(page.getByRole('link', { name: /Avery Example/ })).toBeVisible();
+});
+
+test('2. opening a chat clears local unread and sends one read receipt', async ({ page, request }) => {
+  const id = await chatId(request, AVERY);
+  expect((await chats(request)).find((c) => c.id === id)!.unread).toBe(1);
+  await openChat(page, request, AVERY);
+  await expect.poll(async () => (await chats(request)).find((c) => c.id === id)!.unread).toBe(0);
+  await page.waitForTimeout(500);
+  const calls = (await (await request.get('/api/demo')).json()).calls as { op: string; id: string }[];
+  expect(calls.filter((c) => c.op === 'chats.markRead' && c.id === id)).toHaveLength(1);
+});
+
+test('3. a sent message goes to Read with one receipt; an SMS chat stops at Sent with "Went as SMS"', async ({ page, request }) => {
+  await openChat(page, request, AVERY);
+  await sendText(page, 'Is 3:30 PM better for you?');
+  await expect(bubble(page, 'Is 3:30 PM better for you?')).toBeVisible();
+  await expect(page.locator('[data-receipt]')).toHaveText(/^Read /);
+  await expect(page.locator('[data-receipt]')).toHaveCount(1);
+
+  await openChat(page, request, BLAKE);
+  await sendText(page, 'Here is the parking code: 4321');
+  const sms = bubble(page, 'Here is the parking code: 4321');
+  await expect(sms.getByText('Went as SMS')).toBeVisible();
+  await expect(page.locator('[data-receipt]')).toHaveText('Sent');
+  await page.waitForTimeout(1500);
+  await expect(page.locator('[data-receipt]')).toHaveText('Sent');
+});
+
+test('4. an inbound reply appears live, with the contact name', async ({ page, request }) => {
+  await openChat(page, request, AVERY);
+  const before = await page.locator('[data-message-id]').count();
+  await page.getByRole('button', { name: 'Simulate a reply' }).click();
+  await expect.poll(() => page.locator('[data-message-id]').count()).toBe(before + 1);
+  await expect(page.locator('header').getByRole('heading', { name: 'Avery Example' })).toBeVisible();
+});
+
+test('5. tapbacks: add, change, remove; disabled on an SMS message', async ({ page, request }) => {
+  await openChat(page, request, AVERY);
+  const target = bubble(page, 'Thanks! Quick question about parking.');
+  await target.getByRole('button', { name: 'Message actions' }).click();
+  await page.getByRole('menuitemcheckbox', { name: /^Love/ }).click();
+  await expect(target.locator('[title="You: Love"]')).toBeVisible();
+  await target.getByRole('button', { name: 'Message actions' }).click();
+  await page.getByRole('menuitemcheckbox', { name: /^Laugh/ }).click();
+  await expect(target.locator('[title="You: Laugh"]')).toBeVisible();
+  await target.getByRole('button', { name: 'Message actions' }).click();
+  await page.getByRole('menuitem', { name: 'Remove reaction' }).click();
+  await expect(target.locator('[title^="You:"]')).toHaveCount(0);
+
+  await openChat(page, request, BLAKE);
+  const sms = bubble(page, 'Can you text me the address?');
+  await sms.getByRole('button', { name: 'Message actions' }).click();
+  await expect(page.getByRole('menuitemcheckbox', { name: /^Love/ })).toBeDisabled();
+  await expect(page.getByRole('menu').getByText('Reactions work only on iMessage messages.')).toBeVisible();
+});
+
+test('6. held messages: the quiet-hours sentence, Cancel returns the words; followup_backoff waits for a reply', async ({ page, request }) => {
+  await openChat(page, request, JORDAN);
+  const held = bubble(page, 'Are you still interested in the spring dates?');
+  await expect(held.getByText("Held for quiet hours in the recipient's time.")).toBeVisible();
+  await expect(bubble(page, 'One last note from us').getByText('Waits for the contact to reply.')).toBeVisible();
+  await held.getByRole('button', { name: 'Cancel' }).click();
+  await expect(held.getByText('Cancelled')).toBeVisible();
+  await expect(composer(page)).toHaveValue('Are you still interested in the spring dates?');
+});
+
+test('7. a failed message shows its reason, and Send again creates a new message', async ({ page, request }) => {
+  await openChat(page, request, RILEY);
+  const failed = bubble(page, 'Got it, thank you! I will review it tonight.');
+  const firstId = await failed.getAttribute('data-message-id');
+  await failed.getByRole('button', { name: 'Not delivered' }).click();
+  await expect(failed.getByText('Unknown: the device took it and never reported. It may have been delivered.')).toBeVisible();
+  await failed.getByRole('button', { name: 'Send again' }).click();
+  await expect(failed.getByText('Send it again anyway?')).toBeVisible();
+  await failed.getByRole('button', { name: 'Send again' }).click();
+  await expect(bubble(page, 'Got it, thank you! I will review it tonight.')).toHaveCount(2);
+  const ids = await bubble(page, 'Got it, thank you! I will review it tonight.').evaluateAll((els) => els.map((e) => e.getAttribute('data-message-id')));
+  expect(new Set(ids).size).toBe(2);
+  expect(ids).toContain(firstId);
+});
+
+test('8. group and email-handle chats are read-only, with a reason', async ({ page, request }) => {
+  await openChat(page, request, GROUP, true);
+  await expect(page.locator('[data-read-only]')).toHaveText('iSnap does not send to group chats.');
+  await openChat(page, request, EMAIL);
+  await expect(page.locator('[data-read-only]')).toHaveText('iSnap can only send to phone numbers.');
+});
+
+test('9. inbound-only line: the "write first" note, then the 403 sentence with Edit and Discard', async ({ page, request }) => {
+  const inbound = await lineId(request, '+12025550104');
+  await page.goto(`/new?line=${inbound}`);
+  await page.getByLabel('To', { exact: true }).fill('(202) 555-0150');
+  await expect(page.getByText('This line can only answer people who wrote to it first. iSnap refuses the send if this person never wrote.')).toBeVisible();
+  await sendText(page, 'Hello! Following up on your inquiry.');
+  const alert = page.locator('[data-pending="failed"]').getByRole('alert');
+  await expect(alert).toContainText('This line can only answer people who wrote to it first.');
+  await expect(alert.getByRole('button', { name: 'Edit' })).toBeVisible();
+  await expect(alert.getByRole('button', { name: 'Discard' })).toBeVisible();
+  await expect(alert.getByRole('button', { name: /Try again/ })).toHaveCount(0);
+});
+
+test('10. new conversation with lookup; an existing number opens the existing chat', async ({ page, request }) => {
+  await page.goto('/new');
+  await page.getByLabel('To', { exact: true }).fill('202 555 0150');
+  await expect(page.locator('[data-lookup]')).toHaveText('Can receive iMessage');
+  await page.getByLabel('To', { exact: true }).fill('202 555 0110');
+  await expect(page).toHaveURL(new RegExp(`/inbox/${await chatId(request, AVERY)}`));
+});
+
+test('11. an image upload blocks Send until ready, then shows and downloads', async ({ page, request }) => {
+  await openChat(page, request, AVERY);
+  await page.getByTestId('attach').setInputFiles('tests/fixtures/floor-plan.png');
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  await expect(page.locator('[data-attachment-status="uploading"]')).toBeVisible();
+  await expect(send).toBeDisabled();
+  await expect(page.locator('[data-attachment-status="ready"]')).toBeVisible({ timeout: 20_000 });
+  await expect(send).toBeEnabled();
+  await send.click();
+  const img = page.locator('[data-message-id] img[alt="floor-plan.png"]');
+  await expect(img).toBeVisible();
+  const src = await img.getAttribute('src');
+  const file = await request.get(src!);
+  expect(file.status()).toBe(200);
+  expect(file.headers()['content-type']).toBe('image/png');
+});
+
+test('12. typing dots appear on the Android line only', async ({ page, request }) => {
+  await openChat(page, request, CASEY);
+  await page.getByRole('button', { name: 'Simulate a reply' }).click();
+  await expect(page.getByRole('status', { name: 'Typing' })).toBeVisible();
+  await openChat(page, request, AVERY);
+  const before = await page.locator('[data-message-id]').count();
+  await page.getByRole('button', { name: 'Simulate a reply' }).click();
+  await expect.poll(() => page.locator('[data-message-id]').count()).toBe(before + 1);
+  await expect(page.getByRole('status', { name: 'Typing' })).toHaveCount(0);
+});
+
+test('13. line switcher and line panel: health, inbound notes, attention, queue with cancel, quota', async ({ page, request }, info) => {
+  const iphone = await lineId(request, '+12025550100');
+  await page.goto('/inbox');
+  if (info.project.name === 'mobile') await page.getByRole('combobox', { name: 'Line' }).selectOption(iphone);
+  else await page.getByRole('navigation', { name: 'Lines' }).getByRole('link', { name: /\(202\) 555-0100/ }).first().click();
+  await expect(page).toHaveURL(new RegExp(`line=${iphone}`));
+  await expect(page.getByRole('list', { name: 'Conversation list' }).getByRole('link')).toHaveCount(7);
+
+  await page.goto(`/lines/${await lineId(request, '+12025550103')}`);
+  await expect(page.getByText("Contacts' read receipts do not reach this line.")).toBeVisible();
+  await expect(page.getByText("Contacts' typing does not reach this line.")).toBeVisible();
+  await expect(page.getByText(/^Ends /)).toBeVisible();
+
+  await page.goto(`/lines/${await lineId(request, '+12025550102')}`);
+  await expect(page.getByText(/Needs attention: device degraded/)).toBeVisible();
+
+  await page.goto(`/lines/${iphone}`);
+  await expect(page.getByText('New contacts (24 h)')).toBeVisible();
+  const row = page.locator('[data-queue-item]').filter({ hasText: 'Are you still interested' });
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Cancelled.' })).toBeVisible();
+  await expect(page.locator('[data-queue-item]').filter({ hasText: 'Are you still interested' })).toHaveCount(0);
+});
+
+test('14. dropping the live channel shows "Reconnecting", then resyncs with no duplicate bubbles', async ({ page, request }) => {
+  await openChat(page, request, AVERY);
+  await expect(page.locator('[data-connection="live"]')).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __inboxDropLive: () => void }).__inboxDropLive());
+  await expect(page.locator('[data-connection="reconnecting"]')).toBeVisible();
+  // A reply lands while the channel is down.
+  await request.post('/api/demo', { data: { action: 'inbound', chat_id: await chatId(request, AVERY) } });
+  await expect(page.locator('[data-connection="live"]')).toBeVisible({ timeout: 15_000 });
+  await sendText(page, 'Back online check');
+  await expect(page.locator('[data-receipt]')).toHaveText(/^Read /);
+  const ids = await page.locator('[data-message-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-message-id')));
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(ids.length).toBe(8);
+});
+
+test('15. no serious accessibility violations, and reduced motion is respected', async ({ page, request }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const path of ['/inbox', `/inbox/${await chatId(request, AVERY)}`, '/new', `/lines/${await lineId(request, '+12025550102')}`]) {
+    await page.goto(path);
+    await page.waitForTimeout(800);
+    const results = await new AxeBuilder({ page }).analyze();
+    const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(serious.map((v) => `${path}: ${v.id} at ${v.nodes.map((n) => `${n.target.join(' ')} [${n.any[0]?.message ?? ''}]`).join(' | ')}`)).toEqual([]);
+  }
+  await openChat(page, request, CASEY);
+  await page.getByRole('button', { name: 'Simulate a reply' }).click();
+  const dots = page.getByRole('status', { name: 'Typing' });
+  await expect(dots).toBeVisible();
+  const duration = await dots.locator('span').first().evaluate((el) => getComputedStyle(el).animationDuration);
+  expect(parseFloat(duration)).toBeLessThan(0.01);
+});

@@ -40,6 +40,7 @@
 .out .imessage { background: var(--bubble-imessage); color: var(--bubble-imessage-text); }
 .out .sms { background: var(--bubble-sms); color: var(--bubble-sms-text); }
 .out .imessage a, .out .sms a { color: inherit; }
+.out .imessage .quote, .out .sms .quote { opacity: 1; }
 .tailOut { border-bottom-right-radius: 6px; }
 .tailIn { border-bottom-left-radius: 6px; }
 .held { background: transparent !important; color: var(--text) !important; border: 1.5px dashed var(--border-strong); }

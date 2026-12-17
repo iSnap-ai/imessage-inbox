@@ -1,6 +1,6 @@
-# iSnap Inbox
+# imessage-inbox
 
-A forkable inbox for iMessage, RCS and SMS, built on the [iSnap SDK](https://www.npmjs.com/package/@isnap/sdk) (`@isnap/sdk` 2.4.0). It is for developers, and the AI agents they work with, who want a correct starting point for an inbox on iSnap lines: three panes (lines, conversations, thread), live updates, and every iSnap inbox feature used the way the [iSnap docs](https://docs.isnap.ai) prescribe. With no API key it runs in demo mode: made-up data, no network call to iSnap, and no message sent to anyone. The design is plain on purpose: one CSS file of variables restyles it.
+An open-source iMessage inbox, with RCS and SMS, to fork and restyle. It is built on the [iSnap SDK](https://www.npmjs.com/package/@isnap/sdk) (`@isnap/sdk` 2.4.0). It is for developers, and the AI agents they work with, who want a correct starting point for an inbox on iSnap lines: three panes (lines, conversations, thread), live updates, and every iSnap inbox feature used the way the [iSnap docs](https://docs.isnap.ai) prescribe. With no API key it runs in demo mode: made-up data, no network call to iSnap, and no message sent to anyone. The design is plain on purpose: one CSS file of variables restyles it.
 
 ## Status
 
@@ -73,8 +73,8 @@ Work in progress, built step by step on `main`. The boxes below are ticked only 
 You need Node.js 24 (the version in `.nvmrc`; 20.9 or later works).
 
 ```sh
-git clone https://github.com/iSnap-ai/inbox.git
-cd inbox
+git clone https://github.com/iSnap-ai/imessage-inbox.git
+cd imessage-inbox
 npm install
 npm run dev
 ```

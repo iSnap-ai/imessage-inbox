@@ -1,6 +1,7 @@
 import { getRuntime, resetRuntime } from '@/lib/runtime';
 import { startJobs } from '@/lib/sync/jobs';
 import { DemoBackend } from '@/lib/backend/demo/backend';
+import { resetInboxState } from '@/lib/inbox';
 import { AppError, handle, json, readJson } from '@/lib/http';
 
 export const runtime = 'nodejs';
@@ -20,6 +21,7 @@ export const POST = handle(async (req: Request) => {
   demo();
   const body = await readJson<{ action: 'reset' | 'inbound'; chat_id?: string }>(req);
   if (body.action === 'reset') {
+    resetInboxState();
     const rt = resetRuntime();
     startJobs(rt);
     for (let i = 0; i < 100 && !rt.store.getState('last_synced_at'); i += 1) await new Promise((r) => setTimeout(r, 30));

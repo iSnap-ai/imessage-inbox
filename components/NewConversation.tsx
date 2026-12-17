@@ -9,6 +9,7 @@ import { lineLabel } from '@/client/format';
 import { canStartConversation, capActive, isImessageLine } from '@/lib/gating';
 import { SEND_WARNINGS } from '@/lib/copy/receipts';
 import { Composer } from './Composer';
+import { PendingBubble } from './Thread';
 import { useNow } from '@/client/useNow';
 import { LookupBadge } from './LookupBadge';
 import { IconBack } from './Icons';
@@ -40,6 +41,7 @@ export function NewConversation({ defaultLine }: { defaultLine: string | null })
   const [lookupFor, setLookupFor] = useState<{ handle: string; result: LookupView | null } | null>(null);
   const now = useNow();
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [restore, setRestore] = useState<{ text: string; n: number } | null>(null);
 
   const line: LineView | undefined = live.lines.find((l) => l.id === lineId) ?? live.lines.find((l) => canStartConversation({ line: l, chat: null }).allowed);
 
@@ -116,11 +118,11 @@ export function NewConversation({ defaultLine }: { defaultLine: string | null })
         <p className={`${ui.muted} ${ui.small}`} style={{ margin: 0 }}>
           {SEND_WARNINGS.realPerson} No typing indicator shows before a first message to a new contact.
         </p>
-        {pending.map((p) => (
-          <div key={p.key} className={`${ui.notice} ${p.state === 'failed' ? ui.noticeDanger : ''}`} data-pending={p.state}>
-            {p.body} · {p.state === 'sending' ? 'Sending…' : 'Not sent. Open the conversation list to try again.'}
-          </div>
-        ))}
+        <div className={thread.messages} style={{ padding: 0 }}>
+          {pending.map((p) => (
+            <PendingBubble key={p.key} p={p} onEdit={(text) => setRestore({ text, n: Date.now() })} />
+          ))}
+        </div>
         {sentTo && <p className={ui.muted}>Sent. The conversation opens when iSnap reports it.</p>}
       </div>
       {line && gate?.allowed && e164 && !existing && (
@@ -129,6 +131,7 @@ export function NewConversation({ defaultLine }: { defaultLine: string | null })
           to={e164}
           line={line}
           gateNotes={gate.notes}
+          restore={restore}
           onSent={(r) => {
             if (r?.chatId) router.replace(`/inbox/${r.chatId}`);
             else if (r) setSentTo(e164);

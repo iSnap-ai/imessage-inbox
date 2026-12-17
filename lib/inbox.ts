@@ -425,3 +425,9 @@ export function chatOrThrow(rt: Runtime, id: string): ChatView {
 }
 
 export { BackendError };
+
+/** Demo reset: forget the per-chat throttles (mark-read repeats, typing starts). */
+export function resetInboxState(): void {
+  lastMarkRead.clear();
+  lastTypingStart.clear();
+}

@@ -1,8 +1,12 @@
 {
-  "name": "isnap-inbox",
+  "name": "imessage-inbox",
   "version": "0.1.0",
   "private": true,
   "description": "Forkable reference inbox for iSnap lines: iMessage, SMS and RCS. Runs in demo mode with no key.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iSnap-ai/imessage-inbox.git"
+  },
   "license": "MIT",
   "type": "module",
   "engines": {

@@ -269,7 +269,7 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
 }
 
 /** An optimistic bubble (§4.8): "sending", or failed with Try again (same key) or Edit and Discard. */
-function PendingBubble({ p, onEdit }: { p: PendingSend; onEdit: (text: string) => void }) {
+export function PendingBubble({ p, onEdit }: { p: PendingSend; onEdit: (text: string) => void }) {
   const [quota, setQuota] = useState<QuotaView | null>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

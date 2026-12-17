@@ -49,15 +49,15 @@
   --border-strong: #c9ced6;
   --text: #16181d;
   --text-muted: #5f6672;
-  --text-faint: #8a919c;
+  --text-faint: #5c6370;
   --focus: #2f6fed;
   --overlay: rgb(15 18 24 / 40%);
   --shadow: 0 6px 24px rgb(15 18 24 / 14%);
 
   /* Bubbles */
-  --bubble-imessage: #1f7aff;
+  --bubble-imessage: #0b6bf0;
   --bubble-imessage-text: #ffffff;
-  --bubble-sms: #2fb350;
+  --bubble-sms: #1b8a3a;
   --bubble-sms-text: #ffffff;
   --bubble-pending: #dfe3ea;
   --bubble-pending-text: #16181d;
@@ -68,9 +68,9 @@
   /* States */
   --accent: #1f6feb;
   --accent-text: #ffffff;
-  --danger: #d1242f;
+  --danger: #b91c25;
   --danger-bg: #fdecee;
-  --warning: #9a6700;
+  --warning: #8a5a00;
   --warning-bg: #fff6dd;
   --success: #1a7f37;
   --success-bg: #e6f6ea;
@@ -96,8 +96,8 @@
     --overlay: rgb(0 0 0 / 55%);
     --shadow: 0 6px 24px rgb(0 0 0 / 45%);
 
-    --bubble-imessage: #2f7cf6;
-    --bubble-sms: #2a9d46;
+    --bubble-imessage: #1f68d8;
+    --bubble-sms: #1d7c36;
     --bubble-pending: #2c3139;
     --bubble-pending-text: #e8eaee;
     --bubble-inbound: #262a31;
