@@ -47,6 +47,11 @@ export function errorBody(err: unknown): { body: ApiErrorBody; status: number } 
   return { status: 500, body: { error: { status: 500, code: 'app_error', kind: 'app', trace_id: null, request_id: null, retry_after: null, issues: [] } } };
 }
 
+/** 404 not_found in the JSON error shape: an unknown /api path, whatever the method. */
+export function notFound(): Response {
+  return json(errorBody(new AppError(404, 'not_found')).body, 404);
+}
+
 /** Wraps a handler: any thrown error becomes the JSON error shape; only its code is logged. */
 export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response>): (...args: A) => Promise<Response> {
   return async (...args: A) => {
