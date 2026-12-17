@@ -122,6 +122,10 @@ test('6. held messages: the quiet-hours sentence, Cancel returns the words; foll
   await held.getByRole('button', { name: 'Cancel' }).click();
   await expect(held.getByText('Cancelled')).toBeVisible();
   await expect(composer(page)).toHaveValue('Are you still interested in the spring dates?');
+  // Words returned by Cancel are not typing: no typing indicator goes out.
+  await page.waitForTimeout(500);
+  const calls = (await (await request.get('/api/demo')).json()).calls as { op: string }[];
+  expect(calls.filter((c) => c.op === 'chats.typingStart')).toHaveLength(0);
 });
 
 test('7. a failed message shows its reason, and Send again creates a new message', async ({ page, request }) => {
@@ -250,4 +254,59 @@ test('15. no serious accessibility violations, and reduced motion is respected',
   await expect(dots).toBeVisible();
   const duration = await dots.locator('span').first().evaluate((el) => getComputedStyle(el).animationDuration);
   expect(parseFloat(duration)).toBeLessThan(0.01);
+});
+
+test.describe('QA fixes', () => {
+  test('a message that arrives while its thread is open is read there', async ({ page, request }) => {
+    const id = await openChat(page, request, AVERY);
+    await page.waitForTimeout(500);
+    await page.getByRole('button', { name: 'Simulate a reply' }).click();
+    await expect.poll(async () => (await (await request.get('/api/demo')).json()).calls.filter((c: { op: string; id: string }) => c.op === 'chats.markRead' && c.id === id).length).toBe(2);
+    await expect.poll(async () => (await chats(request)).find((c) => c.id === id)!.unread).toBe(0);
+  });
+
+  test('message search shows stored messages even when no chat name matches', async ({ page }) => {
+    await page.goto('/inbox');
+    await page.getByRole('searchbox', { name: 'Search conversations' }).fill('parking');
+    await expect(page.locator('[data-search-hit]').filter({ hasText: 'Quick question about parking' })).toBeVisible();
+    await expect(page.getByText('No conversation matches', { exact: true })).toHaveCount(0);
+  });
+
+  test('new conversation: demo wording, and one warning for an email address', async ({ page }) => {
+    await page.goto('/new');
+    await expect(page.getByText(/^Demo mode: nothing is sent\./)).toBeVisible();
+    await page.getByLabel('To', { exact: true }).fill(EMAIL);
+    await expect(page.getByText('iSnap can only send to phone numbers.')).toHaveCount(1);
+  });
+
+  test('line panel: quiet hours across midnight, queue positions in words', async ({ page, request }) => {
+    await page.goto(`/lines/${await lineId(request, '+12025550100')}`);
+    await expect(page.getByText(/^22:00 to 7:00 \(9 hours with no sending\)/)).toBeVisible();
+    await expect(page.locator('[data-queue-item]').first()).toBeVisible();
+    await expect(page.locator('[data-queue-item]').filter({ hasText: '· #0' })).toHaveCount(0);
+  });
+
+  test('shared line: a released number is not shown as the current one', async ({ page, request }) => {
+    await openChat(page, request, '+12025550122');
+    await expect(page.locator('header').getByText('Number released: the next message gets a number')).toBeVisible();
+    await expect(page.locator('header').getByText(/^via /)).toHaveCount(0);
+  });
+
+  test('phone: the line panel is reachable, and a thread opens at its newest message', async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'mobile', 'phone layout');
+    const iphone = await lineId(request, '+12025550100');
+    await page.goto('/inbox');
+    await page.getByRole('combobox', { name: 'Line' }).selectOption(iphone);
+    await page.getByRole('link', { name: 'Line details' }).click();
+    await expect(page).toHaveURL(new RegExp(`/lines/${iphone}`));
+    await expect(page.getByText('New contacts (24 h)')).toBeVisible();
+
+    await openChat(page, request, RILEY);
+    await page.waitForTimeout(800);
+    const gap = await page.getByLabel('Messages').evaluate((el) => {
+      const s = el.parentElement!;
+      return s.scrollHeight - s.scrollTop - s.clientHeight;
+    });
+    expect(gap).toBeLessThan(4);
+  });
 });

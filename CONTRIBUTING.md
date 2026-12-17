@@ -9,7 +9,7 @@ npm install
 npm run dev        # demo mode: fictional data, no key, no network call to iSnap
 ```
 
-Node.js 24 (`.nvmrc`); 20.9 or later works.
+Node.js 24 (`.nvmrc`); 22.12 or later works (better-sqlite3 and Vitest need it).
 
 ## Before you open a pull request
 

@@ -57,3 +57,22 @@ export function clockIn(iso: string, timeZone: string): string | null {
     return null;
   }
 }
+
+/**
+ * Quiet hours from a line's activity curve: the hours with weight 0, as
+ * ranges that may cross midnight ("22:00 to 7:00"). The line's clock; iSnap
+ * applies them in the recipient's time.
+ */
+export function quietHoursText(curve: { hour: number; weight: number }[]): string {
+  const quiet = new Set(curve.filter((c) => c.weight === 0).map((c) => ((c.hour % 24) + 24) % 24));
+  if (quiet.size === 0) return 'None';
+  if (quiet.size >= 24) return 'All day';
+  const ranges: string[] = [];
+  for (let h = 0; h < 24; h += 1) {
+    if (!quiet.has(h) || quiet.has((h + 23) % 24)) continue; // h starts a run
+    let end = h;
+    while (quiet.has(end % 24)) end += 1;
+    ranges.push(`${h}:00 to ${end % 24}:00`);
+  }
+  return `${ranges.join(', ')} (${quiet.size} hours with no sending)`;
+}

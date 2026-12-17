@@ -516,6 +516,16 @@ export class Store {
     return row ? (json<MessageView>(row.data) as MessageView) : null;
   }
 
+  /** The id of the newest inbound message of a chat (mark-read repeat guard). */
+  newestInboundId(chatId: string): string | null {
+    const where = this.threadWhere(chatId);
+    if (!where) return null;
+    const row = this.db
+      .prepare(`SELECT id FROM messages WHERE ${where.sql} AND direction = 'inbound' ORDER BY created_at DESC, id DESC LIMIT 1`)
+      .get(where.params) as Row | undefined;
+    return str(row?.id);
+  }
+
   /** One page of a thread, oldest first, ending before `before` (a created_at). */
   thread(chatId: string, opts: { before?: string | null; limit?: number } = {}): { items: MessageView[]; hasMore: boolean } {
     const where = this.threadWhere(chatId);

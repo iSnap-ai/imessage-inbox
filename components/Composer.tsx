@@ -70,6 +70,8 @@ export function Composer({
   const field = useRef<HTMLTextAreaElement>(null);
   const typingSent = useRef(0);
   const typingOn = useRef(false);
+  /** Typing indicators follow the person's own keystrokes only: never a restored draft or the words of a cancelled message. */
+  const userTyped = useRef(false);
 
   const ctx = { line, chat, to, refused, trialKey: app?.key_kind === 'trial' };
   const typingGate = chat ? canType(ctx) : { allowed: false, notes: [], reason: 'No typing indicator before a first message.' };
@@ -81,12 +83,14 @@ export function Composer({
 
   // Draft per chat.
   useEffect(() => {
+    userTyped.current = false;
     setText(loadDraft(draftKey));
     setUploads([]);
     setEffect(null);
   }, [draftKey]);
   useEffect(() => {
     if (restore) {
+      userTyped.current = false;
       setText(restore.text);
       field.current?.focus();
     }
@@ -120,7 +124,7 @@ export function Composer({
       return;
     }
     const tick = () => {
-      if (document.activeElement !== field.current || Date.now() - typingSent.current < 10_000) return;
+      if (!userTyped.current || document.activeElement !== field.current || Date.now() - typingSent.current < 10_000) return;
       typingSent.current = Date.now();
       typingOn.current = true;
       void api.typing(chat.id, true).catch((err) => {
@@ -198,6 +202,7 @@ export function Composer({
       options: { ...options, ...(effect && effectGate.allowed ? { effect } : {}) },
     });
     stopTyping();
+    userTyped.current = false;
     setText('');
     setUploads([]);
     setEffect(null);
@@ -349,7 +354,10 @@ export function Composer({
           placeholder={placeholder}
           aria-label={`Message ${chat ? chatName(chat) : ''}`.trim()}
           aria-describedby="composer-hint"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            userTyped.current = true;
+            setText(e.target.value);
+          }}
           onKeyDown={onKeyDown}
           onBlur={stopTyping}
         />

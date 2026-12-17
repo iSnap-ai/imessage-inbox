@@ -147,13 +147,15 @@ async function refreshOpenMessages(rt: Runtime, items: MessageView[]): Promise<v
   }
 }
 
-const lastMarkRead = new Map<string, number>();
+const lastMarkRead = new Map<string, { at: number; newest: string | null }>();
 
 /**
  * C9. Opening a chat clears the local unread count. In `open` mode it also
  * sends read receipts with POST /v1/chats/{chat_id}/read: at most once per
  * open, never on hover or preview, and a repeat within 10 s is dropped (the
- * call is not idempotent). `manual` mode sends them only from the button.
+ * call is not idempotent) unless a new message arrived since: a message that
+ * arrives while its thread is open is read there too. `manual` mode sends
+ * receipts only from the button.
  */
 export async function openChat(rt: Runtime, chatId: string, opts: { manual?: boolean } = {}): Promise<{ marked: boolean; refused: string | null; here_only: boolean }> {
   const chat = chatOr404(rt, chatId);
@@ -167,9 +169,10 @@ export async function openChat(rt: Runtime, chatId: string, opts: { manual?: boo
   if (!wantsReceipts) return { marked: false, refused: null, here_only: false };
   const gate = canMarkRead({ line, chat });
   if (!gate.allowed) return { marked: false, refused: null, here_only: false };
-  const last = lastMarkRead.get(chatId) ?? 0;
-  if (Date.now() - last < 10_000) return { marked: false, refused: null, here_only: false };
-  lastMarkRead.set(chatId, Date.now());
+  const newest = rt.store.newestInboundId(chatId);
+  const last = lastMarkRead.get(chatId);
+  if (last && last.newest === newest && Date.now() - last.at < 10_000) return { marked: false, refused: null, here_only: false };
+  lastMarkRead.set(chatId, { at: Date.now(), newest });
   try {
     await rt.backend.markRead(chatId);
     return { marked: true, refused: null, here_only: gate.notes.length > 0 };

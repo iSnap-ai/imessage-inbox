@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api } from '@/client/api';
 import { numbered, upsertChats, useLive } from '@/client/live';
-import { lineLabel } from '@/client/format';
+import { chatName, lineLabel } from '@/client/format';
 import type { ChatView, MessageView } from '@/lib/view';
 import { ChatRow } from './ChatRow';
 import { EmptyState } from './EmptyState';
@@ -118,6 +118,8 @@ export function ChatList({ line, selectedChat }: { line: string | null; selected
   }, []);
 
   const lineName = line ? live.lines.find((l) => l.id === line) : null;
+  // O19: message hits show even when no chat name or number matches.
+  const hits = search.trim() ? messageHits.filter((m) => m.chat_id) : [];
 
   return (
     <>
@@ -128,7 +130,8 @@ export function ChatList({ line, selectedChat }: { line: string | null; selected
             <IconPlus />
           </Link>
         </div>
-        <label className={styles.lineSelect}>
+        <div className={styles.lineSelect}>
+          <label style={{ flex: 1 }}>
           <span className="visually-hidden">Line</span>
           <select className={ui.input} value={line ?? ''} onChange={(e) => router.push(`/inbox${e.target.value ? `?line=${e.target.value}` : ''}`)}>
             <option value="">All lines</option>
@@ -139,7 +142,13 @@ export function ChatList({ line, selectedChat }: { line: string | null; selected
               </option>
             ))}
           </select>
-        </label>
+          </label>
+          {line && (
+            <Link href={`/lines/${line}`} className={ui.button}>
+              Line details
+            </Link>
+          )}
+        </div>
         <div className={styles.search}>
           <IconSearch />
           <input
@@ -169,10 +178,11 @@ export function ChatList({ line, selectedChat }: { line: string | null; selected
         </div>
       ) : state === 'error' && rows.length === 0 ? (
         <EmptyState title="Couldn't load the conversations" action={{ label: 'Try again', onClick: () => void load(null) }} />
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && hits.length === 0 ? (
         <EmptyState title={search || filter !== 'all' ? 'No conversation matches' : 'No conversations yet'} />
       ) : (
         <ul className={styles.rows} ref={listRef} aria-label="Conversation list">
+          {rows.length === 0 && <li className={`${styles.listFoot} ${ui.muted} ${ui.small}`}>No conversation name or number matches.</li>}
           {rows.map((chat) => (
             <ChatRow key={chat.id} chat={chat} href={`/inbox/${chat.id}${q({})}`} selected={chat.id === selectedChat} notDelivered={failedChats.has(chat.id)} />
           ))}
@@ -183,16 +193,18 @@ export function ChatList({ line, selectedChat }: { line: string | null; selected
               </button>
             </li>
           )}
-          {search.trim() && messageHits.length > 0 && (
-            <li className={styles.results}>
+          {hits.length > 0 && (
+            <li className={styles.results} aria-label="Messages found">
               <div className={styles.resultsTitle}>Messages stored by this inbox</div>
-              {messageHits.map((m) =>
-                m.chat_id ? (
-                  <Link key={m.id} className={styles.result} href={`/inbox/${m.chat_id}${q({})}`}>
+              {hits.map((m) => {
+                const c = live.chats[m.chat_id!];
+                return (
+                  <Link key={m.id} className={styles.result} href={`/inbox/${m.chat_id}${q({})}`} data-search-hit>
+                    {c && <span className={`${ui.xs} ${ui.muted}`} style={{ display: 'block' }}>{chatName(c)}</span>}
                     {m.body}
                   </Link>
-                ) : null,
-              )}
+                );
+              })}
             </li>
           )}
         </ul>

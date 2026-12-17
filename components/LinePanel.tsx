@@ -7,7 +7,7 @@ import { setLines, useLive } from '@/client/live';
 import { bytes, formatHandle, lineBadge, lineDot, lineLabel, shortDate } from '@/client/format';
 import { holdSentence } from '@/lib/copy/holds';
 import { refusalSentence } from '@/lib/copy/errors';
-import { clock, clockIn, when } from '@/lib/copy/time';
+import { clock, clockIn, quietHoursText, when } from '@/lib/copy/time';
 import { IconBack } from './Icons';
 import styles from './Panel.module.css';
 import thread from './Thread.module.css';
@@ -212,7 +212,7 @@ export function LinePanel({ lineId }: { lineId: string }) {
                       <td>
                         {i.body || <span className={ui.muted}>No text</span>}
                         <div className={`${ui.xs} ${ui.muted}`}>
-                          {i.status === 'scheduled' ? holdSentence(i.schedule_reason) : 'Queued'} · #{i.queue_position}
+                          {i.status === 'scheduled' ? holdSentence(i.schedule_reason) : 'Queued'} · {i.queue_position > 0 ? `#${i.queue_position} in line` : 'next to leave'}
                           {i.is_new_contact ? ' · new contact' : ''}
                         </div>
                       </td>
@@ -250,7 +250,7 @@ export function LinePanel({ lineId }: { lineId: string }) {
             <dt>Time zone</dt>
             <dd>{config.timezone}</dd>
             <dt>Quiet hours</dt>
-            <dd>{quietHours(config.activity_curve)}</dd>
+            <dd>{quietHoursText(config.activity_curve)}, by the line&apos;s clock; applied in the recipient&apos;s time</dd>
             <dt>Typing before a message</dt>
             <dd>{config.default_use_typing_indicator ? 'On by default' : 'Off by default'}</dd>
             {config.reply_window_hours !== null && (
@@ -347,12 +347,6 @@ function Health({ health }: { health: LineHealthView | null }) {
       </ul>
     </>
   );
-}
-
-function quietHours(curve: { hour: number; weight: number }[]): string {
-  const quiet = curve.filter((c) => c.weight === 0).map((c) => c.hour);
-  if (quiet.length === 0) return 'None';
-  return `${quiet.length} hours with no sending (${quiet[0]}:00 to ${(quiet.at(-1)! + 1) % 24}:00 by the line's clock, applied in the recipient's time)`;
 }
 
 function Sparkline({ points }: { points: ScorePoint[] }) {

@@ -45,7 +45,6 @@ export function NewConversation({ defaultLine }: { defaultLine: string | null })
 
   const line: LineView | undefined = live.lines.find((l) => l.id === lineId) ?? live.lines.find((l) => canStartConversation({ line: l, chat: null }).allowed);
 
-  const isEmail = to.includes('@');
   const e164 = quickE164(to);
   const lookup = lookupFor && lookupFor.handle === e164 ? lookupFor.result : null;
   const existing = useMemo(() => (line && e164 ? Object.values(live.chats).find((c) => c.line_id === line.id && !c.is_group && c.contact_handle === e164) : undefined), [live.chats, line, e164]);
@@ -91,7 +90,6 @@ export function NewConversation({ defaultLine }: { defaultLine: string | null })
           To
           <input className={ui.input} type="tel" inputMode="tel" autoComplete="off" placeholder="Phone number" value={to} onChange={(e) => setTo(e.target.value)} />
         </label>
-        {isEmail && <div className={`${ui.notice} ${ui.noticeWarning}`}>iSnap can only send to phone numbers.</div>}
         {line && e164 && (
           <div className={styles.formRow}>
             <LookupBadge key={`${line.id}:${e164}`} handle={e164} lineId={line.id} noSmsLine={noSmsLine} onResult={(result) => setLookupFor({ handle: e164, result })} />
@@ -116,7 +114,7 @@ export function NewConversation({ defaultLine }: { defaultLine: string | null })
       </div>
       <div className={styles.draftBody}>
         <p className={`${ui.muted} ${ui.small}`} style={{ margin: 0 }}>
-          {SEND_WARNINGS.realPerson} No typing indicator shows before a first message to a new contact.
+          {live.app?.mode === 'demo' ? 'Demo mode: nothing is sent. With a real key, every send reaches a real person.' : SEND_WARNINGS.realPerson} No typing indicator shows before a first message to a new contact.
         </p>
         <div className={thread.messages} style={{ padding: 0 }}>
           {pending.map((p) => (

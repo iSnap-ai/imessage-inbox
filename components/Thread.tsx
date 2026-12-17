@@ -41,7 +41,11 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
   const [readNote, setReadNote] = useState<string | null>(null);
   const [zones, setZones] = useState<Record<string, string>>({});
   const scroller = useRef<HTMLDivElement>(null);
+  const messagesBox = useRef<HTMLDivElement>(null);
   const nearEnd = useRef(true);
+  const scrolledOnce = useRef<string | null>(null);
+  const openDone = useRef(false);
+  const [visible, setVisible] = useState(true);
   const opened = useRef<string | null>(null);
 
   // Load the chat and its first page; reload on resync.
@@ -72,6 +76,8 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
   useEffect(() => {
     if (opened.current === chatId) return;
     opened.current = chatId;
+    openDone.current = false;
+    nearEnd.current = true;
     setReplyTo(null);
     setReadNote(null);
     void api
@@ -80,8 +86,29 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
         if (r.refused) setRefused((s) => new Set([...s, r.refused!]));
         if (r.here_only) setReadNote('Marked read here only: no receipt reaches the contact on this line.');
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => (openDone.current = true));
   }, [chatId]);
+
+  // A message that arrives while the thread is open and on screen is read
+  // here: open the chat again (local unread to 0, and a read receipt in
+  // `open` mode). A hidden tab waits until it is shown.
+  useEffect(() => {
+    const onVisibility = () => setVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+  const unreadNow = chat?.unread ?? 0;
+  useEffect(() => {
+    if (!openDone.current || unreadNow === 0 || !visible) return;
+    const t = setTimeout(() => {
+      void api
+        .open(chatId)
+        .then((r) => r.refused && setRefused((s) => new Set([...s, r.refused!])))
+        .catch(() => undefined);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [unreadNow, visible, chatId]);
 
   const messages = useMemo(
     () =>
@@ -121,15 +148,30 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
   }, [byId]);
 
   const typingNow = live.typing[chatId];
-  // Scroll: open at the newest; glide only when near the end.
+  // Scroll: open at the newest message; glide to a new one only when the
+  // reader is near the end.
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (!el) return;
-    if (nearEnd.current) {
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      el.scrollTo({ top: el.scrollHeight, behavior: meta?.loaded && !reduce ? 'smooth' : 'auto' });
-    }
-  }, [messages.length, pending.length, meta?.loaded, typingNow]);
+    if (!el || !nearEnd.current) return;
+    const first = scrolledOnce.current !== chatId;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ top: el.scrollHeight, behavior: first || reduce ? 'auto' : 'smooth' });
+    if (meta?.loaded) scrolledOnce.current = chatId;
+  }, [messages.length, pending.length, meta?.loaded, typingNow, chatId]);
+
+  const hasChat = Boolean(chat);
+  // Images, players and notes change the height after the first paint: stay
+  // pinned to the newest message while the reader has not scrolled up.
+  useEffect(() => {
+    const box = messagesBox.current;
+    const el = scroller.current;
+    if (!box || !el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (nearEnd.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [chatId, hasChat]);
 
   if (!chat) {
     return error ? <EmptyState title="Couldn't load this conversation" action={{ label: 'Try again', onClick: () => void loadPage(null) }} /> : <EmptyState title="Loading…" />;
@@ -232,7 +274,15 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
             {chat.contact_name && <span>{formatHandle(chat.contact_handle)}</span>}
             {line && <span>on {lineLabel(line)}</span>}
             {chat.last_service && <span className={ui.chip}>{chat.last_service}</span>}
-            {line?.shared && <span>{chat.outbound_number ? `via ${formatHandle(chat.outbound_number)}` : 'The next message gets a number'}</span>}
+            {line?.shared && (
+              <span>
+                {chat.binding_released_at
+                  ? 'Number released: the next message gets a number'
+                  : chat.outbound_number
+                    ? `via ${formatHandle(chat.outbound_number)}`
+                    : 'The next message gets a number'}
+              </span>
+            )}
             {chat.is_group && <span>Group · {chat.member_count ?? '?'}</span>}
           </div>
         </div>
@@ -248,7 +298,7 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
           nearEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
         }}
       >
-        <div className={styles.messages} aria-label="Messages">
+        <div className={styles.messages} aria-label="Messages" ref={messagesBox}>
           {meta?.hasMore && (
             <button type="button" className={`${ui.button} ${styles.loadEarlier}`} onClick={() => void loadPage(messages[0]?.created_at ?? null)}>
               Load earlier messages

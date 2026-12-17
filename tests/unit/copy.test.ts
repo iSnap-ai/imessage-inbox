@@ -3,6 +3,7 @@ import { GENERIC_HOLD, HOLD_SENTENCES, holdDetail, holdNote, holdSentence, LONG_
 import { failureCopy } from '@/lib/copy/failures';
 import { NO_ANSWER, refusalSentence, retryAt, sendRecovery, type ApiError } from '@/lib/copy/errors';
 import { fallbackNote, queueNote, receiptText, composerPlaceholder } from '@/lib/copy/receipts';
+import { quietHoursText } from '@/lib/copy/time';
 import { messageFromRemote } from '@/lib/events/map';
 import { message } from '../helpers/runtime';
 import type { QuotaView } from '@/lib/view';
@@ -55,6 +56,19 @@ describe('hold details (O9, [M])', () => {
     expect(holdDetail({ ...base, reason_detail: { recipients: 300 } })).toBe('300 recipients');
     expect(holdDetail({ ...base, reason_detail: null, held_at: '2026-12-01T10:01:00Z' })).toBe('Held for a while');
     expect(holdDetail(base)).toBeNull();
+  });
+});
+
+describe('quiet hours (I10)', () => {
+  const curve = (quiet: number[]) => Array.from({ length: 24 }, (_, hour) => ({ hour, weight: quiet.includes(hour) ? 0 : 1 }));
+  it('reads a range that crosses midnight as one range', () => {
+    expect(quietHoursText(curve([22, 23, 0, 1, 2, 3, 4, 5, 6]))).toBe('22:00 to 7:00 (9 hours with no sending)');
+  });
+  it('reads ranges inside a day, several ranges, none and all', () => {
+    expect(quietHoursText(curve([1, 2, 3]))).toBe('1:00 to 4:00 (3 hours with no sending)');
+    expect(quietHoursText(curve([0, 1, 12, 13]))).toBe('0:00 to 2:00, 12:00 to 14:00 (4 hours with no sending)');
+    expect(quietHoursText(curve([]))).toBe('None');
+    expect(quietHoursText(curve(Array.from({ length: 24 }, (_, h) => h)))).toBe('All day');
   });
 });
 

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import type { CardInput, LookupView, Participant } from '@/lib/view';
 import { api, ApiFailure } from '@/client/api';
 import { upsertChats, useLive } from '@/client/live';
@@ -65,7 +66,9 @@ export function ContactPanel({ chatId, onClose }: { chatId: string; onClose: () 
         <dt>Handle</dt>
         <dd>{formatHandle(chat.contact_handle)}</dd>
         <dt>Line</dt>
-        <dd>{lineLabel(line)}</dd>
+        <dd>
+          <Link href={`/lines/${line.id}`}>{lineLabel(line)}</Link>
+        </dd>
         {chat.last_service && (
           <>
             <dt>Service</dt>
