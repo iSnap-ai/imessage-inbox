@@ -55,8 +55,8 @@ function chatOr404(rt: Runtime, id: string): ChatView {
 export async function updateLine(rt: Runtime, id: string, patch: { owned_since?: string | null; label?: string | null }): Promise<LineView> {
   const line = lineOr404(rt, id);
   if (patch.owned_since !== undefined) {
-    const iso = patch.owned_since ? new Date(patch.owned_since).toISOString() : null;
     if (patch.owned_since && Number.isNaN(Date.parse(patch.owned_since))) throw new AppError(400, 'validation_failed', [{ path: 'owned_since', code: 'invalid_date' }]);
+    const iso = patch.owned_since ? new Date(patch.owned_since).toISOString() : null;
     rt.store.setOwnedSince(id, iso);
   }
   if (patch.label !== undefined) {
