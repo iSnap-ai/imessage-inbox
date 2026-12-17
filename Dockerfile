@@ -21,6 +21,7 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
 COPY --from=build /app/kit/schema.sql ./kit/schema.sql
+COPY --from=build /app/kit/demo ./kit/demo
 USER inbox
 VOLUME ["/data"]
 EXPOSE 3000

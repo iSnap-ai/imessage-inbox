@@ -32,7 +32,7 @@ import type {
 } from '@/lib/view';
 import { isDemoNumber, isEmail, normalizeHandle } from '@/lib/phone';
 import { createRng, IdMaker, type Rng } from './ids';
-import { buildSeed, NIGHT_ZONE, nextLocalHour, type DemoChat, type DemoContact, type DemoFile as SeedFile, type DemoLine, type DemoMessage, type DemoSeed } from './seed';
+import { buildSeed, resolveTime, type DemoChat, type DemoContact, type DemoFile as SeedFile, type DemoLine, type DemoMessage, type DemoSeed } from './seed';
 import { Simulator } from './simulator';
 import { vcard } from './assets';
 
@@ -57,17 +57,6 @@ export interface DemoOptions {
   autoplay: boolean;
   failRate: number;
 }
-
-const REPLIES = [
-  'Sounds good, thank you!',
-  'Can we move it to 4 PM?',
-  'Perfect. See you then.',
-  'Got it.',
-  'Could you send the details again?',
-  'Thanks for the quick reply!',
-  'On my way.',
-  'Is there parking nearby?',
-];
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -127,13 +116,28 @@ export class DemoBackend implements InboxBackend {
     return this.seed.ref;
   }
 
+  /** The fixture constants (kit/demo/fixtures.json). */
+  private get k() {
+    return this.seed.constants;
+  }
+
+  /** A fixture time that counts from now (health, score history, webhooks, participants). */
+  private fromNow(t: Parameters<typeof resolveTime>[0]): string | null {
+    return resolveTime(t, Date.now());
+  }
+
+  /** The next quiet-hours slot of the demo's "night" contact. */
+  private quietSlot(): string {
+    return resolveTime({ next_local_hour: this.k.quietHours.until_hour, time_zone: this.k.quietHours.time_zone }, Date.now())!;
+  }
+
   private record(op: string, id: string): void {
     this.calls.push({ op, id, at: new Date().toISOString() });
   }
 
   // ── shapes ────────────────────────────────────────────────────────────────
   private toLine(l: DemoLine): RemoteLine {
-    const { health: _h, limits: _l, used: _u, timezone: _t, ...line } = l;
+    const { health: _h, limits: _l, used: _u, timezone: _t, extra: _x, ...line } = l;
     return structuredClone(line);
   }
 
@@ -180,54 +184,49 @@ export class DemoBackend implements InboxBackend {
     const l = this.line(id);
     if (l.health.kind === 'not_exposed') return { kind: 'not_exposed' };
     if (l.health.kind === 'rental') return { kind: 'rental', state: l.health.state };
+    const x = l.extra.byod!;
     return {
       kind: 'byod',
       state: l.health.state,
-      last_heartbeat_at: new Date(Date.now() - 20_000).toISOString(),
-      last_offline_at: l.health.state === 'degraded' ? new Date(Date.now() - 95 * 60_000).toISOString() : null,
+      last_heartbeat_at: this.fromNow(x.last_heartbeat_at),
+      last_offline_at: this.fromNow(x.last_offline_at),
       apple_id_flagged: l.health.apple_id_flagged,
-      bridge_version: '4.2.0',
+      bridge_version: x.bridge_version,
       device_state: l.health.device_state,
       runtime_capabilities: { ...l.health.caps },
-      storage_free_bytes: 48_000_000_000,
+      storage_free_bytes: x.storage_free_bytes,
       daily_quota_remaining: l.limits.total - l.used.total,
-      last_error: l.health.state === 'degraded' ? 'Messages app did not answer the last two checks.' : null,
-      warnings: l.health.state === 'degraded' ? ['device_features_degraded'] : [],
+      last_error: x.last_error,
+      warnings: [...x.warnings],
     };
   }
 
   async lineQuota(id: string): Promise<QuotaView> {
     const l = this.line(id);
-    const meter = (used: number, limit: number, window: number) => ({
+    const q = this.k.quota;
+    const meter = (used: number, limit: number, windowS: number) => ({
       used,
       limit,
-      frees_at: used >= limit ? new Date(Date.now() + window).toISOString() : null,
-      warning: used >= limit * 0.8,
+      frees_at: used >= limit ? new Date(Date.now() + windowS * 1000).toISOString() : null,
+      warning: used >= limit * q.warning_ratio,
     });
     return {
       line_id: id,
-      new_contacts: meter(l.used.new, l.limits.new, 5 * 3600_000),
-      known_contacts: meter(l.used.known, l.limits.known, 5 * 3600_000),
-      messages: meter(l.used.total, l.limits.total, 3 * 3600_000),
-      hourly: meter(l.used.hourly, l.limits.hourly, 20 * 60_000),
-      minute: meter(l.used.minute, l.limits.minute, 40_000),
+      new_contacts: meter(l.used.new, l.limits.new, q.frees_in_s.new_contacts),
+      known_contacts: meter(l.used.known, l.limits.known, q.frees_in_s.known_contacts),
+      messages: meter(l.used.total, l.limits.total, q.frees_in_s.messages),
+      hourly: meter(l.used.hourly, l.limits.hourly, q.frees_in_s.hourly),
+      minute: meter(l.used.minute, l.limits.minute, q.frees_in_s.minute),
       replies: { used: l.used.replies, limit: l.limits.replies, frees_at: null },
-      priority: { used: 0, limit: 3, remaining: 3 },
-      cold_contacts: { used: 2, limit: 20, remaining: 18 },
-      warming: { stage: 'warm', active_days: 41, active_days_until_warm: null },
+      priority: { ...q.priority },
+      cold_contacts: { ...q.cold_contacts },
+      warming: { ...q.warming },
     };
   }
 
   async lineConfig(id: string): Promise<LineConfigView> {
     const l = this.line(id);
-    const curve = Array.from({ length: 24 }, (_, hour) => ({ hour, weight: hour >= 9 && hour <= 19 ? 1 : hour >= 7 && hour <= 21 ? 0.4 : 0 }));
-    return {
-      quota_overflow_behavior: l.id === this.seed.ref.lines.byodMac ? 'drop' : 'queue',
-      timezone: l.timezone,
-      default_use_typing_indicator: !this.isAndroid(l),
-      reply_window_hours: 24,
-      activity_curve: curve,
-    };
+    return { ...l.extra.config, timezone: l.timezone, activity_curve: this.k.activityCurve.map((p) => ({ ...p })) };
   }
 
   async lineQueue(id: string, q: { status?: 'queued' | 'scheduled'; limit?: number; cursor?: string }): Promise<QueuePage> {
@@ -247,8 +246,8 @@ export class DemoBackend implements InboxBackend {
         schedule_reason: m.schedule_reason,
         queue_position: i,
         is_new_contact: false,
-        target_activity_hour: m.schedule_reason === 'quiet_hours' ? 9 : null,
-        timezone: m.schedule_reason === 'quiet_hours' ? NIGHT_ZONE : l.timezone,
+        target_activity_hour: m.schedule_reason === 'quiet_hours' ? this.k.quietHours.until_hour : null,
+        timezone: m.schedule_reason === 'quiet_hours' ? this.k.quietHours.time_zone : l.timezone,
         created_at: m.created_at,
         cancellable: false,
       }));
@@ -273,28 +272,13 @@ export class DemoBackend implements InboxBackend {
 
   async lineReport(id: string): Promise<LineReportView> {
     const l = this.line(id);
-    const score = l.health_score?.score ?? null;
-    if (l.id === this.seed.ref.lines.byodMac) {
-      return {
-        score,
-        band: 'medium',
-        summary: 'Some device features are not working reliably.',
-        items: [
-          { factor_id: 'private_api_attention', explanation: 'Reactions, read receipts and effects failed on the Mac in the last hour.', action: 'Restart Messages on the Mac and check it is signed in.' },
-          { factor_id: 'quota_headroom', explanation: 'The line used 83% of its daily messages.', action: 'Spread sends over the day.' },
-        ],
-      };
-    }
-    return { score, band: l.health_score?.band ?? 'unknown', summary: 'Nothing needs attention.', items: [] };
+    return { score: l.health_score?.score ?? null, ...structuredClone(l.extra.report) };
   }
 
   async lineScoreHistory(id: string): Promise<ScorePoint[]> {
     const l = this.line(id);
-    const base = l.health_score?.score ?? 20;
-    return Array.from({ length: 30 }, (_, i) => {
-      const score = Math.max(0, Math.min(100, Math.round(base - 8 + ((i * 7) % 13) + (i > 24 ? 6 : 0))));
-      return { hour: new Date(Date.now() - (29 - i) * 24 * 3600_000).toISOString(), score, band: score >= 70 ? 'high' : score >= 40 ? 'medium' : 'low' };
-    });
+    const points = l.extra.scoreHistory;
+    return points.map((p, i) => ({ hour: new Date(Date.now() - (points.length - 1 - i) * 24 * 3600_000).toISOString(), score: p.score, band: p.band }));
   }
 
   async patchLineMetadata(id: string, metadata: Record<string, unknown> | null): Promise<RemoteLine> {
@@ -331,7 +315,7 @@ export class DemoBackend implements InboxBackend {
   async participants(chatId: string): Promise<Participant[]> {
     const c = this.chats.get(chatId);
     if (!c) throw err(404, 'not_found');
-    const joined = new Date(Date.now() - 14 * 24 * 3600_000).toISOString();
+    const joined = this.fromNow(this.k.participantsJoinedAt)!;
     return c.members.map((handle) => ({ handle, joined_at: joined }));
   }
 
@@ -404,7 +388,7 @@ export class DemoBackend implements InboxBackend {
         contact_handle: to,
         is_group: false,
         member_count: null,
-        outbound_number: l.shared ? '+12025550191' : null,
+        outbound_number: l.shared ? l.extra.newChatOutboundNumber : null,
         last_message_at: now,
         health: { status: 'healthy', reason: null, unanswered_outbound: 0, last_inbound_at: null, last_outbound_at: null },
         members: [to],
@@ -434,7 +418,7 @@ export class DemoBackend implements InboxBackend {
       system: false,
       attachments: files.map((f) => ({ id: f.id, content_type: f.content_type, filename: f.filename, size_bytes: f.size_bytes, duration_ms: f.duration_ms })),
       reactions: [],
-      scheduled_for: held ? nextLocalHour(9, NIGHT_ZONE) : now,
+      scheduled_for: held ? this.quietSlot() : now,
       schedule_reason: held ? 'quiet_hours' : null,
       reply_lane: replyLane,
       priority: Boolean(input.priority),
@@ -453,8 +437,8 @@ export class DemoBackend implements InboxBackend {
         daily_replies_used: l.used.replies,
         daily_reply_limit: l.limits.replies,
         messages_ahead_in_queue: held ? 1 : 0,
-        target_activity_hour: held ? 9 : undefined,
-        next_slot_available_at: held ? nextLocalHour(9, NIGHT_ZONE) : now,
+        target_activity_hour: held ? this.k.quietHours.until_hour : undefined,
+        next_slot_available_at: held ? this.quietSlot() : now,
       },
       created_at: now,
       queued_at: now,
@@ -776,11 +760,11 @@ export class DemoBackend implements InboxBackend {
 
   // ── status ────────────────────────────────────────────────────────────────
   async apiStatus(): Promise<{ status: string; version: string | null }> {
-    return { status: 'ok', version: 'demo' };
+    return { ...this.k.apiStatus };
   }
 
   async fleet(): Promise<FleetView | null> {
-    return { median: 23, lowest_tenth: 6, back_per_100: 31, rated: 1180, one_way: 140 };
+    return { ...this.k.fleet };
   }
 
   // ── events ────────────────────────────────────────────────────────────────
@@ -814,7 +798,8 @@ export class DemoBackend implements InboxBackend {
    * device, and a released shared-line binding.
    */
   private async replaySeed(): Promise<void> {
-    const unreadChats = new Set(['+12025550110', '+12025550113', '+12025550121', '+12025550119'].map(normalizeHandle));
+    const boot = this.k.boot;
+    const unreadChats = new Set(boot.unread_chats.map((ref) => this.seed.ref.chats[ref]));
     const newestInbound = new Map<string, DemoMessage>();
     for (const m of this.messages.values()) {
       if (m.direction !== 'inbound' || !m.chat_id) continue;
@@ -831,19 +816,20 @@ export class DemoBackend implements InboxBackend {
 
     for (const [chatId, m] of newestInbound) {
       const chat = this.chats.get(chatId);
-      if (!chat || unreadChats.has(normalizeHandle(chat.contact_handle))) continue;
+      if (!chat || unreadChats.has(chat.id)) continue;
       m.read_at = m.created_at;
       await this.emitMessage('message.read', m, { chat_id: chatId });
     }
 
-    const quinn = [...this.chats.values()].find((c) => c.contact_handle === '+12025550118');
+    // A message typed on the line's own device (the device-copy path).
+    const quinn = this.chats.get(this.seed.ref.chats[boot.device_message.chat] ?? '');
     if (quinn) {
       const l = this.line(quinn.line_id);
-      const created = new Date(Date.now() - 3 * 60 * 60_000).toISOString();
+      const created = resolveTime(boot.device_message.created_at, Date.now())!;
       const typed: DemoMessage = {
         ...structuredClone([...this.messages.values()].find((m) => m.chat_id === quinn.id && m.direction === 'outbound')!),
         id: this.ids.id('msg'),
-        body: 'Typed on the Mac: running a few minutes behind.',
+        body: boot.device_message.body,
         status: 'delivered',
         origin: 'device',
         created_at: created,
@@ -898,7 +884,7 @@ export class DemoBackend implements InboxBackend {
       kind: 'message',
       to: c.outbound_number ?? l.phone_number,
       from,
-      body: REPLIES[Math.floor(this.rng() * REPLIES.length)]!,
+      body: this.k.replies[Math.floor(this.rng() * this.k.replies.length)]!,
       channel: 'auto',
       service,
       status: 'delivered',
@@ -962,28 +948,15 @@ export class DemoBackend implements InboxBackend {
 
   // ── webhook subscriptions (fictional rows) ────────────────────────────────
   readonly webhooks: WebhookAdmin = {
-    list: async (): Promise<WebhookView[]> => [
-      {
-        id: 'wh_DemoSubscription0000000001',
-        url: 'https://inbox.example.com/api/webhooks/isnap',
-        events: ['message.*', 'reaction.*', 'typing_indicator.*', 'line.*', 'binding.released', 'pre_order.fulfilled', 'pool.member_added'],
-        active: true,
-        failure_count: 0,
-        last_success_at: new Date(Date.now() - 4 * 60_000).toISOString(),
-        last_failure_at: new Date(Date.now() - 26 * 3600_000).toISOString(),
-      },
-    ],
-    deliveries: async (): Promise<DeliveryView[]> => [
-      {
-        id: 'dlv_DemoDelivery00000000000001',
-        event_type: 'message.received',
-        status: 'failed',
-        response_status: 503,
-        attempt_number: 6,
-        created_at: new Date(Date.now() - 26 * 3600_000).toISOString(),
-        next_retry_at: null,
-      },
-    ],
+    list: async (): Promise<WebhookView[]> =>
+      this.k.webhooks.map(({ deliveries: _d, ...w }) => ({
+        ...(w as unknown as WebhookView),
+        events: [...(w.events as string[])],
+        last_success_at: this.fromNow(w.last_success_at),
+        last_failure_at: this.fromNow(w.last_failure_at),
+      })),
+    deliveries: async (id: string): Promise<DeliveryView[]> =>
+      (this.k.webhooks.find((w) => w.id === id)?.deliveries ?? []).map((d) => ({ ...(d as unknown as DeliveryView), created_at: this.fromNow(d.created_at)! })),
     replay: async (_id: string, deliveryId: string) => {
       this.record('webhooks.replay', deliveryId);
     },
