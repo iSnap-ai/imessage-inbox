@@ -39,6 +39,7 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
   const [restore, setRestore] = useState<{ text: string; n: number } | null>(null);
   const [details, setDetails] = useState<MessageView | null>(null);
   const [readNote, setReadNote] = useState<string | null>(null);
+  const [zones, setZones] = useState<Record<string, string>>({});
   const scroller = useRef<HTMLDivElement>(null);
   const nearEnd = useRef(true);
   const opened = useRef<string | null>(null);
@@ -90,6 +91,17 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
     [live.messages, chatId],
   );
   const pending = useMemo(() => Object.values(live.pending).filter((p) => p.chatId === chatId), [live.pending, chatId]);
+
+  // C7: the recipient's time zone, when known, comes from the line queue (QueueItem.timezone).
+  const heldCount = messages.filter((m) => m.status === 'scheduled').length;
+  const heldLine = chat?.line_id;
+  useEffect(() => {
+    if (!heldLine || heldCount === 0) return;
+    void api
+      .lineQueue(heldLine, 'scheduled')
+      .then((q) => setZones(Object.fromEntries(q.items.filter((i) => i.timezone).map((i) => [i.id, i.timezone!]))))
+      .catch(() => undefined);
+  }, [heldLine, heldCount]);
   const byId = live.messages;
 
   // Clear a pending reaction once the server's reactions say ours changed.
@@ -190,6 +202,7 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
         earlierPending={m.status === 'scheduled' && messages.some((x) => x.direction === 'outbound' && x.created_at < m.created_at && (x.status === 'queued' || x.status === 'scheduled'))}
         pendingReaction={m.id in pendingReactions ? pendingReactions[m.id] : undefined}
         refused={refused}
+        timezone={zones[m.id] ?? null}
         onReply={setReplyTo}
         onDetails={setDetails}
         onRestore={(text) => setRestore({ text, n: Date.now() })}

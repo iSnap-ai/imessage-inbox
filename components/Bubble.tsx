@@ -35,6 +35,8 @@ export interface BubbleProps {
   earlierPending: boolean;
   pendingReaction: TapbackType | null | undefined;
   refused: ReadonlySet<string>;
+  /** The recipient's time zone, when the line queue gave it. */
+  timezone?: string | null;
   onReply: (m: MessageView) => void;
   onDetails: (m: MessageView) => void;
   onRestore: (body: string) => void;
@@ -300,8 +302,8 @@ function Notes(props: BubbleProps) {
   );
 }
 
-function HoldNote({ m, earlierPending, onRestore }: BubbleProps) {
-  const note = holdNote(m, { earlierPending });
+function HoldNote({ m, earlierPending, onRestore, timezone }: BubbleProps) {
+  const note = holdNote(m, { earlierPending, timezone });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function cancel() {

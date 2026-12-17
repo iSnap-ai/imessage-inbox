@@ -40,9 +40,10 @@ describe('hold copy (C7)', () => {
         attachments: [{ id: 'att_1', content_type: 'image/png', filename: 'a.png', size_bytes: 1, duration_ms: null, expires_at: '2026-12-02T00:00:00Z' }],
       }),
     );
-    const note = holdNote(m, { earlierPending: true, timezone: 'America/Los_Angeles' });
+    const note = holdNote(m, { earlierPending: true, timezone: 'America/Los_Angeles', viewerZone: 'Europe/Paris' });
     expect(note.warnings).toEqual([LONG_HOLD, FILE_EXPIRES_FIRST, BEHIND_EARLIER]);
-    expect(note.leaves).toMatch(/^Leaves .* \(their time 10:00 PM\)$/);
+    expect(note.leaves).toMatch(/^Leaves 10:00 PM their time \(.* yours\)$/);
+    expect(holdNote(m, { timezone: 'Europe/Paris', viewerZone: 'Europe/Paris' }).leaves).not.toContain('their time');
   });
 });
 

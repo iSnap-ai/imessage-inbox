@@ -70,6 +70,19 @@ export interface DemoSeed {
   ref: { lines: Record<'iphone' | 'android' | 'byodMac' | 'byodNoSms' | 'inbound' | 'shared', string>; releasedContact: string };
 }
 
+/** The demo's "night" contact lives here: quiet-hours holds are counted in their time. */
+export const NIGHT_ZONE = 'America/Los_Angeles';
+
+/** The next whole hour `hour`:00 in a time zone, as an ISO time. */
+export function nextLocalHour(hour: number, timeZone: string, from = Date.now()): string {
+  const start = Math.ceil(from / 3600_000) * 3600_000;
+  for (let t = start; t < start + 48 * 3600_000; t += 3600_000) {
+    const h = Number(new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(t));
+    if (h === hour) return new Date(t).toISOString();
+  }
+  return new Date(start + 8 * 3600_000).toISOString();
+}
+
 const ACTIVE_FOUR = ['reactions_out', 'reaction_remove_out', 'mark_read_out', 'effects'] as const;
 
 function byodCaps(four: CapabilityState, overrides: Partial<Record<string, CapabilityState>>): Record<string, CapabilityState> {
@@ -321,7 +334,7 @@ export function buildSeed(ids: IdMaker, now: number): DemoSeed {
   msg(jordan, 'outbound', 2 * 24 * 60 - 120, 'Just checking in again. Happy to answer questions.', { status: 'delivered' });
   msg(jordan, 'outbound', 10, 'Are you still interested in the spring dates?', {
     status: 'scheduled',
-    scheduled_for: later(7 * 60),
+    scheduled_for: nextLocalHour(9, NIGHT_ZONE, now),
     schedule_reason: 'quiet_hours',
     sent_at: null,
     delivered_at: null,

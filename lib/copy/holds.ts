@@ -42,7 +42,7 @@ export function holdSentence(reason: string | null | undefined): string {
 
 export interface HoldNote {
   sentence: string;
-  /** "Leaves Thu 9:00 AM (their time 9:00 AM)", or "Waits for the contact to reply." */
+  /** "Leaves 9:00 AM their time (Thu 6:00 PM yours)", or "Waits for the contact to reply." */
   leaves: string;
   warnings: string[];
 }
@@ -53,13 +53,14 @@ export interface HoldNote {
  * predecessor's reason). `timezone`: the recipient's zone when known (line
  * queue item).
  */
-export function holdNote(m: MessageView, opts: { earlierPending?: boolean; timezone?: string | null; now?: Date } = {}): HoldNote {
+export function holdNote(m: MessageView, opts: { earlierPending?: boolean; timezone?: string | null; viewerZone?: string; now?: Date } = {}): HoldNote {
   const warnings: string[] = [];
   let leaves = WAITS_FOR_REPLY;
   if (m.scheduled_for) {
-    leaves = `Leaves ${when(m.scheduled_for, opts.now)}`;
-    const theirs = opts.timezone ? clockIn(m.scheduled_for, opts.timezone) : null;
-    if (theirs) leaves += ` (their time ${theirs})`;
+    // Quiet hours are counted in the recipient's time: show it first when the zones differ.
+    const viewerZone = opts.viewerZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const theirs = opts.timezone && opts.timezone !== viewerZone ? clockIn(m.scheduled_for, opts.timezone) : null;
+    leaves = theirs ? `Leaves ${theirs} their time (${when(m.scheduled_for, opts.now)} yours)` : `Leaves ${when(m.scheduled_for, opts.now)}`;
     // A 202 whose hold ends more than 48 h later describes a message that can fail before it leaves.
     if (Date.parse(m.scheduled_for) - Date.parse(m.created_at) > 48 * 3600_000) warnings.push(LONG_HOLD);
     // A file that expires before the message leaves is left out.

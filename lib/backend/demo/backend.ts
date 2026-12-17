@@ -32,7 +32,7 @@ import type {
 } from '@/lib/view';
 import { isDemoNumber, isEmail, normalizeHandle } from '@/lib/phone';
 import { createRng, IdMaker, type Rng } from './ids';
-import { buildSeed, type DemoChat, type DemoContact, type DemoFile as SeedFile, type DemoLine, type DemoMessage, type DemoSeed } from './seed';
+import { buildSeed, NIGHT_ZONE, nextLocalHour, type DemoChat, type DemoContact, type DemoFile as SeedFile, type DemoLine, type DemoMessage, type DemoSeed } from './seed';
 import { Simulator } from './simulator';
 import { vcard } from './assets';
 
@@ -70,6 +70,7 @@ const REPLIES = [
 ];
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+
 
 function err(status: number, code: string, extra: Partial<{ retryAfter: number; issues: { path: string; code: string }[] }> = {}): BackendError {
   return new BackendError({ status, code, traceId: 'demo', requestId: 'demo', ...extra });
@@ -247,7 +248,7 @@ export class DemoBackend implements InboxBackend {
         queue_position: i,
         is_new_contact: false,
         target_activity_hour: m.schedule_reason === 'quiet_hours' ? 9 : null,
-        timezone: m.schedule_reason === 'quiet_hours' ? 'America/Los_Angeles' : l.timezone,
+        timezone: m.schedule_reason === 'quiet_hours' ? NIGHT_ZONE : l.timezone,
         created_at: m.created_at,
         cancellable: false,
       }));
@@ -433,7 +434,7 @@ export class DemoBackend implements InboxBackend {
       system: false,
       attachments: files.map((f) => ({ id: f.id, content_type: f.content_type, filename: f.filename, size_bytes: f.size_bytes, duration_ms: f.duration_ms })),
       reactions: [],
-      scheduled_for: held ? new Date(Date.now() + 7 * 3600_000).toISOString() : now,
+      scheduled_for: held ? nextLocalHour(9, NIGHT_ZONE) : now,
       schedule_reason: held ? 'quiet_hours' : null,
       reply_lane: replyLane,
       priority: Boolean(input.priority),
@@ -453,7 +454,7 @@ export class DemoBackend implements InboxBackend {
         daily_reply_limit: l.limits.replies,
         messages_ahead_in_queue: held ? 1 : 0,
         target_activity_hour: held ? 9 : undefined,
-        next_slot_available_at: held ? new Date(Date.now() + 7 * 3600_000).toISOString() : now,
+        next_slot_available_at: held ? nextLocalHour(9, NIGHT_ZONE) : now,
       },
       created_at: now,
       queued_at: now,
