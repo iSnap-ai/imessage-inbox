@@ -1,6 +1,9 @@
 import 'server-only';
 import type {
   AttachmentStatusView,
+  DeliveryView,
+  FleetView,
+  WebhookView,
   AttentionEntry,
   CardInput,
   KeyCheck,
@@ -15,6 +18,8 @@ import type {
   SendInput,
   TapbackType,
 } from '@/lib/view';
+
+export type { DeliveryView, FleetView, WebhookView };
 
 /**
  * The one data interface (spec §4.2). Route handlers and jobs reach iSnap only
@@ -83,34 +88,7 @@ export interface WebhookAdmin {
   setActive(id: string, active: true): Promise<void>; // webhooks.update(id, { active: true }): ends the Inactive state only
 }
 
-export interface WebhookView {
-  id: string;
-  url: string;
-  events: string[];
-  active: boolean;
-  failure_count: number | null;
-  last_success_at: string | null;
-  last_failure_at: string | null;
-}
 
-/** Never carries request_body_snippet: it holds personal data. */
-export interface DeliveryView {
-  id: string;
-  event_type: string | null;
-  status: string;
-  response_status: number | null;
-  attempt_number: number;
-  created_at: string;
-  next_retry_at: string | null;
-}
-
-export interface FleetView {
-  median: number | null;
-  lowest_tenth: number | null;
-  back_per_100: number | null;
-  rated: number | null;
-  one_way: number | null;
-}
 
 /** What an event source may read from the store: the feed skips events already seen. */
 export interface EventSourceContext {

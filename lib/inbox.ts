@@ -13,7 +13,7 @@ import { canMarkRead, lookupFromLine } from '@/lib/gating';
 import { keyKind } from '@/lib/env';
 import { log } from '@/lib/log';
 import type { ChatFilter } from '@/lib/store/queries';
-import { FEATURES, type AppInfo, type CardInput, type ChatView, type Effect, type LineView, type MessageView, type Page, type QueuePage, type SendInput, type TapbackType } from '@/lib/view';
+import { FEATURES, type SendRequest, type AppInfo, type CardInput, type ChatView, type LineView, type MessageView, type Page, type QueuePage, type SendInput, type TapbackType } from '@/lib/view';
 
 /**
  * The inbox service: what route handlers call. It combines the local store
@@ -209,21 +209,7 @@ export async function typing(rt: Runtime, chatId: string, on: boolean): Promise<
 
 // ── sends (§4.8) ────────────────────────────────────────────────────────────
 
-export interface SendRequest {
-  key: string;
-  chat_id?: string;
-  line_id?: string;
-  to?: string;
-  body?: string;
-  attachments?: string[];
-  reply_to_message_id?: string;
-  effect?: Effect;
-  use_typing_indicator?: boolean;
-  ignore_quiet_hours?: boolean;
-  priority?: boolean;
-  cancel_on_reply?: boolean;
-  contact_origin?: 'inbound' | 'opted_in' | 'cold';
-}
+export type { SendRequest };
 
 const chains = new Map<string, Promise<unknown>>();
 

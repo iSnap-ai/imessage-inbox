@@ -1,6 +1,7 @@
 import { getRuntime } from '@/lib/runtime';
 import { reconcile } from '@/lib/sync/reconcile';
 import { AppError, handle, json, readJson } from '@/lib/http';
+import type { WebhookActionRequest } from '@/lib/view';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,7 @@ export const GET = handle(async () => {
 /** Replay a delivery, or turn an Inactive subscription on. Both behind a confirmation in the UI. */
 export const POST = handle(async (req: Request) => {
   const rt = getRuntime();
-  const body = await readJson<{ action: 'replay' | 'activate' | 'reconcile'; id?: string; delivery_id?: string }>(req);
+  const body = await readJson<WebhookActionRequest>(req);
   if (body.action === 'replay' && body.id && body.delivery_id) await rt.backend.webhooks.replay(body.id, body.delivery_id);
   else if (body.action === 'activate' && body.id) await rt.backend.webhooks.setActive(body.id, true);
   else if (body.action === 'reconcile') await reconcile(rt);

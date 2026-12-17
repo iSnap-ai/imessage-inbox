@@ -2,6 +2,7 @@ import { getRuntime } from '@/lib/runtime';
 import { listChats } from '@/lib/inbox';
 import { handle, json } from '@/lib/http';
 import type { ChatFilter } from '@/lib/store/queries';
+import type { ChatListRequest } from '@/lib/view';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,6 @@ export const GET = handle(async (req: Request) => {
 
 /** The same list with a local search by name or number (terms in the body). */
 export const POST = handle(async (req: Request) => {
-  const body = (await req.json().catch(() => ({}))) as { line?: string; filter?: ChatFilter; search?: string; cursor?: string };
+  const body = (await req.json().catch(() => ({}))) as ChatListRequest;
   return json(listChats(getRuntime(), { line: body.line ?? null, filter: body.filter, search: body.search, cursor: body.cursor ?? null }));
 });

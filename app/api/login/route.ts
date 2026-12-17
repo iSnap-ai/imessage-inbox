@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { SESSION_COOKIE, SESSION_TTL_MS, createSession, samePassword, sessionSecret } from '@/lib/auth';
 import { AppError, handle, json, readJson } from '@/lib/http';
+import type { LoginRequest } from '@/lib/view';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export const POST = handle(async (req: Request) => {
   const password = (process.env.APP_PASSWORD ?? '').trim();
   if (!password) return json({ ok: true });
-  const body = await readJson<{ password?: string }>(req);
+  const body = await readJson<Partial<LoginRequest>>(req);
   if (!(await samePassword(String(body.password ?? ''), password))) throw new AppError(401, 'wrong_password');
   const token = await createSession(await sessionSecret(password, process.env.APP_SESSION_SECRET));
   (await cookies()).set(SESSION_COOKIE, token, {

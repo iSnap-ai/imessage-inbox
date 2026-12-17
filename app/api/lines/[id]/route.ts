@@ -1,6 +1,7 @@
 import { getRuntime } from '@/lib/runtime';
 import { lines, updateLine } from '@/lib/inbox';
 import { AppError, handle, json, readJson, type Ctx } from '@/lib/http';
+import type { LinePatchRequest } from '@/lib/view';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,6 @@ export const GET = handle(async (_req: Request, { params }: Ctx<{ id: string }>)
 /** owned_since (I13, local) and the line label (O18, PATCH /v1/lines/{id} metadata). */
 export const PATCH = handle(async (req: Request, { params }: Ctx<{ id: string }>) => {
   const { id } = await params;
-  const body = await readJson<{ owned_since?: string | null; label?: string | null }>(req);
+  const body = await readJson<LinePatchRequest>(req);
   return json(await updateLine(getRuntime(), id, body));
 });

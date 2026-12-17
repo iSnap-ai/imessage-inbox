@@ -1,0 +1,2943 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "view.schema.json",
+  "title": "iSnap iMessage inbox: the views and bodies of the app server API",
+  "description": "Generated from lib/view.ts in the reference repository (npm run kit:contract). Response shapes are strict: every field listed in required is always present, a field whose type includes null is null when empty, and no other field is sent. A field that is not in required (a `?:` field) is left out when absent. Request shapes are open: a server ignores fields it does not know. Every *_at field is UTC with milliseconds (PORTING.md).",
+  "definitions": {
+    "ApiErrorBody": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "number"
+            },
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "api",
+                "connection",
+                "app"
+              ]
+            },
+            "trace_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "request_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retry_after": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "issues": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "code",
+            "kind",
+            "trace_id",
+            "request_id",
+            "retry_after",
+            "issues"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "additionalProperties": false,
+      "description": "The error shape every /api route returns. Never carries iSnap's `message`."
+    },
+    "AppInfo": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "demo",
+            "live"
+          ]
+        },
+        "key_kind": {
+          "type": "string",
+          "enum": [
+            "api_live",
+            "api_test",
+            "trial",
+            "unknown",
+            "demo"
+          ]
+        },
+        "read_receipts": {
+          "type": "string",
+          "enum": [
+            "open",
+            "manual"
+          ]
+        },
+        "max_upload_bytes": {
+          "type": "number"
+        },
+        "archive_attachments": {
+          "type": "boolean"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "mode",
+        "key_kind",
+        "read_receipts",
+        "max_upload_bytes",
+        "archive_attachments",
+        "features"
+      ],
+      "additionalProperties": false
+    },
+    "AppResponse": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "$ref": "#/definitions/AppInfo"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/LineView"
+          }
+        },
+        "status": {
+          "$ref": "#/definitions/LiveStatus"
+        }
+      },
+      "required": [
+        "app",
+        "lines",
+        "status"
+      ],
+      "additionalProperties": false,
+      "description": "GET /api/app"
+    },
+    "AttachmentRef": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "content_type": {
+          "type": "string"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "number"
+        },
+        "duration_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "content_type",
+        "filename",
+        "size_bytes",
+        "duration_ms",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "AttachmentStatusView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "content_type": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "number"
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uploaded_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "filename",
+        "content_type",
+        "size_bytes",
+        "expires_at",
+        "uploaded_at",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "AttentionEntry": {
+      "type": "object",
+      "properties": {
+        "line_id": {
+          "type": "string"
+        },
+        "phone_number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ownership": {
+          "type": "string"
+        },
+        "since": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "detail_withheld": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "line_id",
+        "phone_number",
+        "ownership",
+        "since",
+        "reasons",
+        "detail_withheld"
+      ],
+      "additionalProperties": false
+    },
+    "CapabilityState": {
+      "type": "string",
+      "enum": [
+        "active",
+        "degraded",
+        "disabled"
+      ]
+    },
+    "CardInput": {
+      "type": "object",
+      "properties": {
+        "first_name": {
+          "type": "string"
+        },
+        "last_name": {
+          "type": "string"
+        },
+        "phone_numbers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "emails": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "organization": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "ignore_quiet_hours": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "first_name"
+      ],
+      "additionalProperties": true
+    },
+    "ChatHealth": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/definitions/ChatHealthStatus"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unanswered_outbound": {
+          "type": "number"
+        },
+        "last_inbound_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_outbound_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "reason",
+        "unanswered_outbound",
+        "last_inbound_at",
+        "last_outbound_at"
+      ],
+      "additionalProperties": false
+    },
+    "ChatHealthStatus": {
+      "type": "string",
+      "enum": [
+        "healthy",
+        "at_risk",
+        "critical",
+        "opted_out"
+      ]
+    },
+    "ChatListRequest": {
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "string"
+        },
+        "filter": {
+          "type": "string",
+          "enum": [
+            "all",
+            "unread",
+            "health"
+          ]
+        },
+        "search": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true,
+      "description": "POST /api/chats: the conversation list with a search (terms never in a URL)."
+    },
+    "ChatPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ChatView"
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false,
+      "description": "A page of the conversation list (Page<ChatView>, named for the schema)."
+    },
+    "ChatPreview": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "inbound",
+            "outbound"
+          ]
+        },
+        "has_attachment": {
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/definitions/MessageStatus"
+        },
+        "service": {
+          "$ref": "#/definitions/Service"
+        },
+        "system": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "body",
+        "direction",
+        "has_attachment",
+        "status",
+        "service",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    "ChatView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "line_id": {
+          "type": "string"
+        },
+        "contact_handle": {
+          "type": "string"
+        },
+        "is_group": {
+          "type": "boolean"
+        },
+        "member_count": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "outbound_number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_message_at": {
+          "type": "string"
+        },
+        "health": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ChatHealth"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unread": {
+          "type": "number"
+        },
+        "last_read_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "contact_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "preview": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ChatPreview"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_service": {
+          "$ref": "#/definitions/Service"
+        },
+        "binding_released_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hidden_by_owned_since": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "line_id",
+        "contact_handle",
+        "is_group",
+        "member_count",
+        "outbound_number",
+        "last_message_at",
+        "health",
+        "unread",
+        "last_read_at",
+        "contact_name",
+        "preview",
+        "last_service",
+        "binding_released_at",
+        "hidden_by_owned_since"
+      ],
+      "additionalProperties": false,
+      "description": "A chat as `GET /v1/chats` returns it, plus local state."
+    },
+    "ContactCardRequest": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "card": {
+          "$ref": "#/definitions/CardInput"
+        }
+      },
+      "required": [
+        "key",
+        "card"
+      ],
+      "additionalProperties": true,
+      "description": "POST /api/chats/{id}/contact-card"
+    },
+    "ContactCardResult": {
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "messageId"
+      ],
+      "additionalProperties": false,
+      "description": "202 of POST /api/chats/{id}/contact-card"
+    },
+    "DeliveryView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "event_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "response_status": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "attempt_number": {
+          "type": "number"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "next_retry_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "event_type",
+        "status",
+        "response_status",
+        "attempt_number",
+        "created_at",
+        "next_retry_at"
+      ],
+      "additionalProperties": false,
+      "description": "A webhook delivery. Never carries request_body_snippet: it holds personal data."
+    },
+    "DemoActionResult": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/OkResponse"
+        },
+        {
+          "$ref": "#/definitions/ContactCardResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "POST /api/demo: `{ok: true}` after a reset; `{messageId}`, or null for an unknown chat, after `inbound`."
+    },
+    "DemoCalls": {
+      "type": "object",
+      "properties": {
+        "calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "at"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "calls"
+      ],
+      "additionalProperties": false,
+      "description": "GET /api/demo: the demo backend's write log."
+    },
+    "DemoRequest": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "reset",
+            "inbound"
+          ]
+        },
+        "chat_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": true,
+      "description": "POST /api/demo"
+    },
+    "Effect": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "bubble"
+            },
+            "name": {
+              "type": "string",
+              "enum": [
+                "slam",
+                "loud",
+                "gentle",
+                "invisible"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "screen"
+            },
+            "name": {
+              "type": "string",
+              "enum": [
+                "confetti",
+                "balloons",
+                "love",
+                "lasers",
+                "fireworks",
+                "celebration",
+                "shooting_star",
+                "echo",
+                "spotlight"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "name"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "discriminator": {
+        "propertyName": "type"
+      }
+    },
+    "EmptyObject": {
+      "type": "object",
+      "additionalProperties": {
+        "not": {}
+      },
+      "description": "An empty JSON object (a reaction was requested: 202)."
+    },
+    "FleetView": {
+      "type": "object",
+      "properties": {
+        "median": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lowest_tenth": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "back_per_100": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rated": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "one_way": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "median",
+        "lowest_tenth",
+        "back_per_100",
+        "rated",
+        "one_way"
+      ],
+      "additionalProperties": false,
+      "description": "Fleet figures (GET /v1/fleet/health): every line on iSnap, anonymous."
+    },
+    "KeyCheck": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "api_live",
+            "api_test",
+            "trial",
+            "unknown",
+            "demo"
+          ]
+        },
+        "lines": {
+          "type": "number"
+        },
+        "code": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "kind",
+        "lines"
+      ],
+      "additionalProperties": false
+    },
+    "LineConfigView": {
+      "type": "object",
+      "properties": {
+        "quota_overflow_behavior": {
+          "type": "string"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "default_use_typing_indicator": {
+          "type": "boolean"
+        },
+        "reply_window_hours": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "activity_curve": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "hour": {
+                "type": "number"
+              },
+              "weight": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "hour",
+              "weight"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "quota_overflow_behavior",
+        "timezone",
+        "default_use_typing_indicator",
+        "reply_window_hours",
+        "activity_curve"
+      ],
+      "additionalProperties": false
+    },
+    "LineHealthView": {
+      "description": "Line health: the BYOD shape, or one of the two shapes of other lines.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "byod"
+            },
+            "state": {
+              "type": "string"
+            },
+            "last_heartbeat_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "last_offline_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "apple_id_flagged": {
+              "type": "boolean"
+            },
+            "bridge_version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "device_state": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "runtime_capabilities": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/definitions/CapabilityState"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "storage_free_bytes": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "daily_quota_remaining": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "last_error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "state",
+            "last_heartbeat_at",
+            "last_offline_at",
+            "apple_id_flagged",
+            "bridge_version",
+            "device_state",
+            "runtime_capabilities",
+            "storage_free_bytes",
+            "daily_quota_remaining",
+            "last_error",
+            "warnings"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "rental"
+            },
+            "state": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "state"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "not_exposed"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "discriminator": {
+        "propertyName": "kind"
+      }
+    },
+    "LinePatchRequest": {
+      "type": "object",
+      "properties": {
+        "owned_since": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "description": "PATCH /api/lines/{id}: `owned_since` (local) and the line label."
+    },
+    "LineReportView": {
+      "type": "object",
+      "properties": {
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "band": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "factor_id": {
+                "type": "string"
+              },
+              "explanation": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "factor_id",
+              "explanation",
+              "action"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "score",
+        "band",
+        "summary",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "LineView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "phone_number": {
+          "type": "string"
+        },
+        "billing_tier": {
+          "type": "string"
+        },
+        "byod": {
+          "type": "boolean"
+        },
+        "shared": {
+          "type": "boolean"
+        },
+        "test_line": {
+          "type": "boolean"
+        },
+        "inbound_only": {
+          "type": "boolean"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "type": "string"
+        },
+        "cancel_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pending_variant": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "inbound_only": {
+                  "type": "boolean"
+                },
+                "effective_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "inbound_only",
+                "effective_at"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "health_score": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "band": {
+                  "type": "string"
+                },
+                "top_factors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "score",
+                "band",
+                "top_factors"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "protection": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "still_sending": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "changed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "state",
+                "reason",
+                "still_sending",
+                "changed_at"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "in_list": {
+          "type": "boolean"
+        },
+        "ended": {
+          "type": "boolean"
+        },
+        "owned_since": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "apple_id_flagged": {
+          "type": "boolean"
+        },
+        "last_line_event": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runtime_capabilities": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/definitions/CapabilityState"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "in_attention": {
+          "type": "boolean"
+        },
+        "unread": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "phone_number",
+        "billing_tier",
+        "byod",
+        "shared",
+        "test_line",
+        "inbound_only",
+        "capabilities",
+        "status",
+        "cancel_at",
+        "pending_variant",
+        "label",
+        "health_score",
+        "protection",
+        "in_list",
+        "ended",
+        "owned_since",
+        "apple_id_flagged",
+        "last_line_event",
+        "runtime_capabilities",
+        "in_attention",
+        "unread"
+      ],
+      "additionalProperties": false,
+      "description": "A line as `GET /v1/lines/my` returns it, plus local state."
+    },
+    "LivePatch": {
+      "description": "Patches on the browser live channel (GET /api/live).",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "message.upsert"
+            },
+            "message": {
+              "$ref": "#/definitions/MessageView"
+            }
+          },
+          "required": [
+            "type",
+            "message"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "chat.upsert"
+            },
+            "chat": {
+              "$ref": "#/definitions/ChatView"
+            }
+          },
+          "required": [
+            "type",
+            "chat"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "reactions"
+            },
+            "message_id": {
+              "type": "string"
+            },
+            "reactions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ReactionView"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "message_id",
+            "reactions"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "typing"
+            },
+            "chat_id": {
+              "type": "string"
+            },
+            "typing": {
+              "type": "boolean"
+            },
+            "handle": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "chat_id",
+            "typing",
+            "handle"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "line.status"
+            },
+            "line": {
+              "$ref": "#/definitions/LineView"
+            }
+          },
+          "required": [
+            "type",
+            "line"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "quota.invalidate"
+            },
+            "line_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "line_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "connection"
+            },
+            "status": {
+              "$ref": "#/definitions/LiveStatus"
+            }
+          },
+          "required": [
+            "type",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "resync"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "discriminator": {
+        "propertyName": "type"
+      }
+    },
+    "LiveState": {
+      "type": "string",
+      "enum": [
+        "live",
+        "reconnecting",
+        "syncing",
+        "auth_error",
+        "stream_limit",
+        "webhooks",
+        "demo"
+      ]
+    },
+    "LiveStatus": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "#/definitions/LiveState"
+        },
+        "retry_after_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "last_event_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "LoginRequest": {
+      "type": "object",
+      "properties": {
+        "password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "password"
+      ],
+      "additionalProperties": true,
+      "description": "POST /api/login"
+    },
+    "LookupRequest": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string"
+        },
+        "line_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "handle"
+      ],
+      "additionalProperties": true,
+      "description": "POST /api/lookup"
+    },
+    "LookupView": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string"
+        },
+        "imessage": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "retry_after": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "handle",
+        "imessage",
+        "pending",
+        "retry_after"
+      ],
+      "additionalProperties": false
+    },
+    "MessageStatus": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "scheduled",
+        "sent",
+        "delivered",
+        "read",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "MessageView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "line_id": {
+          "type": "string"
+        },
+        "chat_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "inbound",
+            "outbound"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "message",
+            "voice",
+            "reaction"
+          ]
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "body": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/definitions/MessageStatus"
+        },
+        "service": {
+          "$ref": "#/definitions/Service"
+        },
+        "effect": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Effect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reply_to_message_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "use_typing_indicator": {
+          "type": "boolean"
+        },
+        "system": {
+          "type": "boolean"
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AttachmentRef"
+          }
+        },
+        "reactions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ReactionView"
+          }
+        },
+        "scheduled_for": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schedule_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reply_lane": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": "boolean"
+        },
+        "cancel_on_reply": {
+          "type": "boolean"
+        },
+        "ignore_quiet_hours": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "queued_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sent_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "delivered_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "read_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failed_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cancelled_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error_message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "content_retained": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "reason_detail": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ReasonDetail"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sender_in_contacts": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "inbox_send_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "queue_info": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/QueueInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "api",
+            "device",
+            null
+          ]
+        },
+        "fallback": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "service": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "service",
+                "at"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "held_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sender_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "line_id",
+        "chat_id",
+        "direction",
+        "kind",
+        "from",
+        "to",
+        "body",
+        "status",
+        "service",
+        "effect",
+        "reply_to_message_id",
+        "use_typing_indicator",
+        "system",
+        "attachments",
+        "reactions",
+        "scheduled_for",
+        "schedule_reason",
+        "reply_lane",
+        "priority",
+        "cancel_on_reply",
+        "ignore_quiet_hours",
+        "created_at",
+        "queued_at",
+        "sent_at",
+        "delivered_at",
+        "read_at",
+        "failed_at",
+        "cancelled_at",
+        "error_code",
+        "error_message",
+        "content_retained",
+        "reason_detail",
+        "sender_in_contacts",
+        "inbox_send_id",
+        "queue_info",
+        "origin",
+        "fallback",
+        "held_at",
+        "sender_name"
+      ],
+      "additionalProperties": false,
+      "description": "A message as `GET /v1/messages/{id}` returns it (merged by the status rules), plus local state."
+    },
+    "OkResponse": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "ok"
+      ],
+      "additionalProperties": false,
+      "description": "`{ok: true}`: health, login, logout, demo reset and webhook actions."
+    },
+    "Participant": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string"
+        },
+        "joined_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "handle",
+        "joined_at"
+      ],
+      "additionalProperties": false
+    },
+    "QueueInfo": {
+      "type": "object",
+      "properties": {
+        "queue_position": {
+          "type": "number"
+        },
+        "is_new_contact": {
+          "type": "boolean"
+        },
+        "messages_ahead_in_queue": {
+          "type": "number"
+        },
+        "daily_slot_of": {
+          "type": "string"
+        },
+        "target_activity_hour": {
+          "type": "number"
+        },
+        "next_slot_available_at": {
+          "type": "string"
+        },
+        "reply_lane": {
+          "type": "boolean"
+        },
+        "daily_replies_used": {
+          "type": "number"
+        },
+        "daily_reply_limit": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "queue_position",
+        "is_new_contact"
+      ],
+      "additionalProperties": false
+    },
+    "QueueItemView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "body": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "scheduled_for": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schedule_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "queue_position": {
+          "type": "number"
+        },
+        "is_new_contact": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "target_activity_hour": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "timezone": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "cancellable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "to",
+        "body",
+        "status",
+        "scheduled_for",
+        "schedule_reason",
+        "queue_position",
+        "is_new_contact",
+        "target_activity_hour",
+        "timezone",
+        "created_at",
+        "cancellable"
+      ],
+      "additionalProperties": false
+    },
+    "QueuePage": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "object",
+          "properties": {
+            "total_queued": {
+              "type": "number"
+            },
+            "total_scheduled": {
+              "type": "number"
+            },
+            "total_delivered_to_device": {
+              "type": "number"
+            },
+            "next_scheduled_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "last_scheduled_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "timezone": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "waiting_by_reason": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "total_queued",
+            "total_scheduled",
+            "total_delivered_to_device",
+            "next_scheduled_at",
+            "last_scheduled_at",
+            "timezone",
+            "waiting_by_reason"
+          ],
+          "additionalProperties": false
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/QueueItemView"
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "summary",
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "QuotaView": {
+      "type": "object",
+      "properties": {
+        "line_id": {
+          "type": "string"
+        },
+        "new_contacts": {
+          "type": "object",
+          "properties": {
+            "used": {
+              "type": "number"
+            },
+            "limit": {
+              "type": "number"
+            },
+            "frees_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "warning": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "used",
+            "limit",
+            "frees_at",
+            "warning"
+          ],
+          "additionalProperties": false
+        },
+        "known_contacts": {
+          "type": "object",
+          "properties": {
+            "used": {
+              "type": "number"
+            },
+            "limit": {
+              "type": "number"
+            },
+            "frees_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "warning": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "used",
+            "limit",
+            "frees_at",
+            "warning"
+          ],
+          "additionalProperties": false
+        },
+        "messages": {
+          "type": "object",
+          "properties": {
+            "used": {
+              "type": "number"
+            },
+            "limit": {
+              "type": "number"
+            },
+            "frees_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "warning": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "used",
+            "limit",
+            "frees_at",
+            "warning"
+          ],
+          "additionalProperties": false
+        },
+        "hourly": {
+          "type": "object",
+          "properties": {
+            "used": {
+              "type": "number"
+            },
+            "limit": {
+              "type": "number"
+            },
+            "frees_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "warning": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "used",
+            "limit",
+            "frees_at",
+            "warning"
+          ],
+          "additionalProperties": false
+        },
+        "minute": {
+          "type": "object",
+          "properties": {
+            "used": {
+              "type": "number"
+            },
+            "limit": {
+              "type": "number"
+            },
+            "frees_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "warning": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "used",
+            "limit",
+            "frees_at",
+            "warning"
+          ],
+          "additionalProperties": false
+        },
+        "replies": {
+          "type": "object",
+          "properties": {
+            "used": {
+              "type": "number"
+            },
+            "limit": {
+              "type": "number"
+            },
+            "frees_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "used",
+            "limit",
+            "frees_at"
+          ],
+          "additionalProperties": false
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "used": {
+                  "type": "number"
+                },
+                "limit": {
+                  "type": "number"
+                },
+                "remaining": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "used",
+                "limit",
+                "remaining"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cold_contacts": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "used": {
+                  "type": "number"
+                },
+                "limit": {
+                  "type": "number"
+                },
+                "remaining": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "used",
+                "limit",
+                "remaining"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "warming": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "stage": {
+                  "type": "string"
+                },
+                "active_days": {
+                  "type": "number"
+                },
+                "active_days_until_warm": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "stage",
+                "active_days",
+                "active_days_until_warm"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "line_id",
+        "new_contacts",
+        "known_contacts",
+        "messages",
+        "hourly",
+        "minute",
+        "replies",
+        "priority",
+        "cold_contacts",
+        "warming"
+      ],
+      "additionalProperties": false
+    },
+    "ReactionKind": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/TapbackType"
+        },
+        {
+          "type": "string",
+          "const": "custom"
+        }
+      ]
+    },
+    "ReactionRemoved": {
+      "type": "object",
+      "properties": {
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "removed"
+      ],
+      "additionalProperties": false,
+      "description": "DELETE /api/messages/{id}/reactions"
+    },
+    "ReactionRequest": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/TapbackType"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true,
+      "description": "POST /api/messages/{id}/reactions"
+    },
+    "ReactionView": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/ReactionKind"
+        },
+        "emoji": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "inbound",
+            "outbound"
+          ]
+        },
+        "handle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "emoji",
+        "direction",
+        "handle",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "ReadRequest": {
+      "type": "object",
+      "properties": {
+        "manual": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true,
+      "description": "POST /api/chats/{id}/read (the body is optional)."
+    },
+    "ReadResult": {
+      "type": "object",
+      "properties": {
+        "marked": {
+          "type": "boolean"
+        },
+        "refused": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "here_only": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "marked",
+        "refused",
+        "here_only"
+      ],
+      "additionalProperties": false,
+      "description": "POST /api/chats/{id}/read"
+    },
+    "ReasonDetail": {
+      "type": "object",
+      "properties": {
+        "used": {
+          "type": "number"
+        },
+        "limit": {
+          "type": "number"
+        },
+        "resets_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "next_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "replied": {
+          "type": "number"
+        },
+        "of": {
+          "type": "number"
+        },
+        "recipients": {
+          "type": "number"
+        },
+        "spread_until": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "description": "Hold details, read defensively. Unknown keys are ignored."
+    },
+    "ScorePoint": {
+      "type": "object",
+      "properties": {
+        "hour": {
+          "type": "string"
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "band": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hour",
+        "score",
+        "band"
+      ],
+      "additionalProperties": false
+    },
+    "SearchRequest": {
+      "type": "object",
+      "properties": {
+        "terms": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "terms"
+      ],
+      "additionalProperties": true,
+      "description": "POST /api/search"
+    },
+    "SendInput": {
+      "type": "object",
+      "properties": {
+        "line_id": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reply_to_message_id": {
+          "type": "string"
+        },
+        "effect": {
+          "$ref": "#/definitions/Effect"
+        },
+        "use_typing_indicator": {
+          "type": "boolean"
+        },
+        "ignore_quiet_hours": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": "boolean"
+        },
+        "cancel_on_reply": {
+          "type": "boolean"
+        },
+        "contact_origin": {
+          "type": "string",
+          "enum": [
+            "inbound",
+            "opted_in",
+            "cold"
+          ]
+        }
+      },
+      "required": [
+        "line_id",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "SendRequest": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "chat_id": {
+          "type": "string"
+        },
+        "line_id": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reply_to_message_id": {
+          "type": "string"
+        },
+        "effect": {
+          "$ref": "#/definitions/Effect"
+        },
+        "use_typing_indicator": {
+          "type": "boolean"
+        },
+        "ignore_quiet_hours": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": "boolean"
+        },
+        "cancel_on_reply": {
+          "type": "boolean"
+        },
+        "contact_origin": {
+          "type": "string",
+          "enum": [
+            "inbound",
+            "opted_in",
+            "cold"
+          ]
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": true,
+      "description": "POST /api/messages: the client's idempotency key, and `chat_id` or `line_id` + `to`."
+    },
+    "SendResponse": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "$ref": "#/definitions/MessageView"
+        },
+        "chat_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "message",
+        "chat_id"
+      ],
+      "additionalProperties": false,
+      "description": "202 of POST /api/messages"
+    },
+    "SendResult": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "$ref": "#/definitions/MessageView"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "Service": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "iMessage",
+        "SMS",
+        "RCS",
+        null
+      ],
+      "description": "Browser-safe view types. Route handlers return these shapes and client components render them. They keep iSnap's field names (snake_case) so the source of each field is obvious; fields marked \"local\" exist only in this inbox's store.\n\nNothing here may import server code or the SDK."
+    },
+    "StatusResponse": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "$ref": "#/definitions/LiveStatus"
+        },
+        "api": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string"
+            },
+            "version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "fleet": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/FleetView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "connection",
+        "api",
+        "fleet"
+      ],
+      "additionalProperties": false,
+      "description": "GET /api/status"
+    },
+    "TapbackType": {
+      "type": "string",
+      "enum": [
+        "love",
+        "like",
+        "dislike",
+        "laugh",
+        "emphasize",
+        "question"
+      ]
+    },
+    "ThreadPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/MessageView"
+          }
+        },
+        "has_more": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items",
+        "has_more"
+      ],
+      "additionalProperties": false,
+      "description": "GET /api/chats/{id}/messages: oldest first."
+    },
+    "TypingResult": {
+      "type": "object",
+      "properties": {
+        "sent": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "sent"
+      ],
+      "additionalProperties": false,
+      "description": "POST and DELETE /api/chats/{id}/typing"
+    },
+    "UploadResult": {
+      "type": "object",
+      "properties": {
+        "attachmentId": {
+          "type": "string"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "attachmentId",
+        "warnings"
+      ],
+      "additionalProperties": false,
+      "description": "201 of POST /api/attachments"
+    },
+    "WebhookActionRequest": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "replay",
+            "activate",
+            "reconcile"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "delivery_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": true,
+      "description": "POST /api/settings/webhooks (the optional `webhook_admin` feature)."
+    },
+    "WebhooksResponse": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "stream",
+            "webhook"
+          ]
+        },
+        "subscriptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "failed": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/DeliveryView"
+                }
+              },
+              "id": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "events": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "failure_count": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "last_success_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "last_failure_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "active",
+              "events",
+              "failed",
+              "failure_count",
+              "id",
+              "last_failure_at",
+              "last_success_at",
+              "url"
+            ]
+          }
+        }
+      },
+      "required": [
+        "mode",
+        "subscriptions"
+      ],
+      "additionalProperties": false,
+      "description": "GET /api/settings/webhooks: subscriptions with their failed deliveries."
+    },
+    "WebhookView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "failure_count": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "last_success_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_failure_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "events",
+        "active",
+        "failure_count",
+        "last_success_at",
+        "last_failure_at"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

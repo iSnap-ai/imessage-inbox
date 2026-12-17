@@ -1,0 +1,1159 @@
+{
+  "$comment": "Generated from scripts/kit/routes.ts in the reference repository (npm run kit:contract). PORTING.md gives the rules this file cannot express.",
+  "title": "iSnap iMessage inbox: the app server API",
+  "schemas": "../schemas/view.schema.json",
+  "conventions": {
+    "json": "Every JSON response has Content-Type application/json (a charset parameter is allowed) and Cache-Control: no-store, except GET /api/app-health (no Cache-Control required).",
+    "errors": {
+      "$ref": "../schemas/view.schema.json#/definitions/ApiErrorBody"
+    },
+    "auth": "auth: needs the inbox_session cookie when APP_PASSWORD is set (401 not_signed_in on /api). csrf: a mutating request from another origin gets 403 bad_origin. open: skips the 503, CSRF and session checks.",
+    "isnap_errors": "isnap_errors: iSnap refusals pass through with their status and code (an open set); a connection failure is 504 with body status 0.",
+    "common_errors": [
+      "app_error",
+      "not_signed_in",
+      "bad_origin",
+      "app_password_required"
+    ]
+  },
+  "operations": [
+    {
+      "id": "appHealth",
+      "method": "GET",
+      "path": "/api/app-health",
+      "summary": "Liveness. Makes no iSnap call.",
+      "auth": false,
+      "csrf": false,
+      "open": true,
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/OkResponse"
+        }
+      },
+      "errors": [],
+      "isnap_errors": false
+    },
+    {
+      "id": "getApp",
+      "method": "GET",
+      "path": "/api/app",
+      "summary": "What the browser needs at start: the mode, the features, the lines and the connection status.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/AppResponse"
+        }
+      },
+      "errors": [],
+      "isnap_errors": false
+    },
+    {
+      "id": "getStatus",
+      "method": "GET",
+      "path": "/api/status",
+      "summary": "iSnap API status, and the fleet figures with fleet=1.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "query": {
+        "fleet": {
+          "schema": {
+            "enum": [
+              "1"
+            ]
+          },
+          "note": "Only \"1\" asks for the fleet figures; otherwise fleet is null."
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/StatusResponse"
+        }
+      },
+      "errors": [],
+      "isnap_errors": false,
+      "notes": [
+        "A failing iSnap status call gives api {status: \"unknown\", version: null}; a failing fleet call gives fleet null."
+      ]
+    },
+    {
+      "id": "listLines",
+      "method": "GET",
+      "path": "/api/lines",
+      "summary": "The lines, filtered by ISNAP_LINE_IDS.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "request": null,
+      "responses": {
+        "200": {
+          "type": "array",
+          "items": {
+            "$ref": "../schemas/view.schema.json#/definitions/LineView"
+          }
+        }
+      },
+      "errors": [],
+      "isnap_errors": false
+    },
+    {
+      "id": "getLine",
+      "method": "GET",
+      "path": "/api/lines/{id}",
+      "summary": "One line.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/LineView"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": false
+    },
+    {
+      "id": "patchLine",
+      "method": "PATCH",
+      "path": "/api/lines/{id}",
+      "summary": "owned_since (local) and the line label (written to iSnap as metadata.inbox_label).",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": {
+        "json": {
+          "$ref": "../schemas/view.schema.json#/definitions/LinePatchRequest"
+        },
+        "optional": false
+      },
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/LineView"
+        }
+      },
+      "errors": [
+        "invalid_json",
+        "not_found",
+        "validation_failed"
+      ],
+      "isnap_errors": true,
+      "notes": [
+        "validation_failed issues: owned_since/invalid_date, label/too_long (over 40 characters after trimming).",
+        "A label is trimmed; an empty label removes it."
+      ]
+    },
+    {
+      "id": "lineHealth",
+      "method": "GET",
+      "path": "/api/lines/{id}/health",
+      "summary": "Line health: byod, rental or not_exposed.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/LineHealthView"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "lineQuota",
+      "method": "GET",
+      "path": "/api/lines/{id}/quota",
+      "summary": "Sending limits.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/QuotaView"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "lineConfig",
+      "method": "GET",
+      "path": "/api/lines/{id}/config",
+      "summary": "Line config, read only.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/LineConfigView"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "lineQueue",
+      "method": "GET",
+      "path": "/api/lines/{id}/queue",
+      "summary": "Held and queued items; cancellable only on items known to be messages.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "query": {
+        "status": {
+          "schema": {
+            "enum": [
+              "queued",
+              "scheduled"
+            ]
+          },
+          "note": "Any other value means both."
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/QueuePage"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "lineReport",
+      "method": "GET",
+      "path": "/api/lines/{id}/report",
+      "summary": "Risk report: a higher score means more risk.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/LineReportView"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "lineScore",
+      "method": "GET",
+      "path": "/api/lines/{id}/score",
+      "summary": "Risk score history (29 days back).",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "type": "array",
+          "items": {
+            "$ref": "../schemas/view.schema.json#/definitions/ScorePoint"
+          }
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "listAttention",
+      "method": "GET",
+      "path": "/api/attention",
+      "summary": "The stored GET /v1/attention answer.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "request": null,
+      "responses": {
+        "200": {
+          "type": "array",
+          "items": {
+            "$ref": "../schemas/view.schema.json#/definitions/AttentionEntry"
+          }
+        }
+      },
+      "errors": [],
+      "isnap_errors": false
+    },
+    {
+      "id": "listChats",
+      "method": "GET",
+      "path": "/api/chats",
+      "summary": "The conversation list from the local store, 50 per page.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "query": {
+        "line": {
+          "schema": {
+            "type": "string"
+          },
+          "note": "One line id; default: every line in ISNAP_LINE_IDS, or all."
+        },
+        "filter": {
+          "schema": {
+            "enum": [
+              "all",
+              "unread",
+              "health"
+            ]
+          },
+          "note": "Any other value means all."
+        },
+        "cursor": {
+          "schema": {
+            "type": "string"
+          },
+          "note": "next_cursor of the previous page; a malformed cursor starts at page 1."
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/ChatPage"
+        }
+      },
+      "errors": [],
+      "isnap_errors": false
+    },
+    {
+      "id": "searchChats",
+      "method": "POST",
+      "path": "/api/chats",
+      "summary": "The same list with a local search by name or number: the terms go in the body, never in a URL.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "request": {
+        "json": {
+          "$ref": "../schemas/view.schema.json#/definitions/ChatListRequest"
+        },
+        "optional": true,
+        "note": "A body that is not JSON counts as {}."
+      },
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/ChatPage"
+        }
+      },
+      "errors": [],
+      "isnap_errors": false
+    },
+    {
+      "id": "getChat",
+      "method": "GET",
+      "path": "/api/chats/{id}",
+      "summary": "One chat.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/ChatView"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": false
+    },
+    {
+      "id": "chatMessages",
+      "method": "GET",
+      "path": "/api/chats/{id}/messages",
+      "summary": "One page of a thread, oldest first, ending before `before`.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "query": {
+        "before": {
+          "schema": {
+            "type": "string"
+          },
+          "note": "A message created_at."
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/ThreadPage"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": false,
+      "notes": [
+        "For a 1:1 chat the server fills from iSnap history when the store holds fewer than 50; a failure there is logged, not answered."
+      ]
+    },
+    {
+      "id": "chatParticipants",
+      "method": "GET",
+      "path": "/api/chats/{id}/participants",
+      "summary": "Group members; a 1:1 chat returns its one contact.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "type": "array",
+          "items": {
+            "$ref": "../schemas/view.schema.json#/definitions/Participant"
+          }
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "markRead",
+      "method": "POST",
+      "path": "/api/chats/{id}/read",
+      "summary": "The chat was opened, or \"Send read receipt\" in manual mode.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": {
+        "json": {
+          "$ref": "../schemas/view.schema.json#/definitions/ReadRequest"
+        },
+        "optional": true,
+        "note": "A body that is not JSON counts as {}."
+      },
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/ReadResult"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true,
+      "notes": [
+        "An iSnap 422 comes back as refused (status 200), not as an error."
+      ]
+    },
+    {
+      "id": "markUnread",
+      "method": "DELETE",
+      "path": "/api/chats/{id}/read",
+      "summary": "\"Mark unread\": local only.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/ChatView"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": false
+    },
+    {
+      "id": "typingStart",
+      "method": "POST",
+      "path": "/api/chats/{id}/typing",
+      "summary": "Outgoing typing indicator: at most one start per chat per 10 s.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/TypingResult"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "typingStop",
+      "method": "DELETE",
+      "path": "/api/chats/{id}/typing",
+      "summary": "Stop the outgoing typing indicator.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/TypingResult"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "shareContactCard",
+      "method": "POST",
+      "path": "/api/chats/{id}/contact-card",
+      "summary": "Share a contact card.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": {
+        "json": {
+          "$ref": "../schemas/view.schema.json#/definitions/ContactCardRequest"
+        },
+        "optional": false
+      },
+      "responses": {
+        "202": {
+          "$ref": "../schemas/view.schema.json#/definitions/ContactCardResult"
+        }
+      },
+      "errors": [
+        "invalid_json",
+        "not_found",
+        "unsupported_handle",
+        "validation_failed",
+        "idempotency_conflict"
+      ],
+      "isnap_errors": true,
+      "notes": [
+        "unsupported_handle (422): a group, or a contact handle that is not a phone number.",
+        "validation_failed issue: first_name/needs_one_of_phone_email_organization."
+      ]
+    },
+    {
+      "id": "send",
+      "method": "POST",
+      "path": "/api/messages",
+      "summary": "Send. The body carries the client idempotency key.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "request": {
+        "json": {
+          "$ref": "../schemas/view.schema.json#/definitions/SendRequest"
+        },
+        "optional": false
+      },
+      "responses": {
+        "202": {
+          "$ref": "../schemas/view.schema.json#/definitions/SendResponse"
+        }
+      },
+      "errors": [
+        "invalid_json",
+        "validation_failed",
+        "not_found",
+        "group_read_only",
+        "bad_request",
+        "idempotency_conflict"
+      ],
+      "isnap_errors": true,
+      "notes": [
+        "validation_failed issues: key/invalid, line_id/required, body/too_big, body/required, attachments/one_file_per_message.",
+        "bad_request: the recipient is missing, an email, or not a phone number.",
+        "idempotency_conflict (409): the same key with another payload."
+      ]
+    },
+    {
+      "id": "getMessage",
+      "method": "GET",
+      "path": "/api/messages/{id}",
+      "summary": "Re-read one message from iSnap; falls back to the stored copy.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/MessageView"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "cancelMessage",
+      "method": "DELETE",
+      "path": "/api/messages/{id}",
+      "summary": "Cancel a queued or held message.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/MessageView"
+        }
+      },
+      "errors": [
+        "too_late_to_cancel",
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "addReaction",
+      "method": "POST",
+      "path": "/api/messages/{id}/reactions",
+      "summary": "A tapback. 202 means requested: reaction.added confirms it.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": {
+        "json": {
+          "$ref": "../schemas/view.schema.json#/definitions/ReactionRequest"
+        },
+        "optional": false
+      },
+      "responses": {
+        "202": {
+          "$ref": "../schemas/view.schema.json#/definitions/EmptyObject"
+        }
+      },
+      "errors": [
+        "invalid_json",
+        "validation_failed"
+      ],
+      "isnap_errors": true,
+      "notes": [
+        "validation_failed issue: type/invalid."
+      ]
+    },
+    {
+      "id": "removeReaction",
+      "method": "DELETE",
+      "path": "/api/messages/{id}/reactions",
+      "summary": "Remove our tapback.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/ReactionRemoved"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "lookup",
+      "method": "POST",
+      "path": "/api/lookup",
+      "summary": "iMessage lookup; a pending answer is repeated after retry_after.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "request": {
+        "json": {
+          "$ref": "../schemas/view.schema.json#/definitions/LookupRequest"
+        },
+        "optional": false
+      },
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/LookupView"
+        }
+      },
+      "errors": [
+        "invalid_json",
+        "validation_failed"
+      ],
+      "isnap_errors": true,
+      "notes": [
+        "validation_failed issue: handle/invalid (missing, empty or over 320 characters)."
+      ]
+    },
+    {
+      "id": "upload",
+      "method": "POST",
+      "path": "/api/attachments",
+      "summary": "Upload a file; the browser then polls its status.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "request": {
+        "multipart": {
+          "file": "the file (its name and type are used)"
+        }
+      },
+      "responses": {
+        "201": {
+          "$ref": "../schemas/view.schema.json#/definitions/UploadResult"
+        }
+      },
+      "errors": [
+        "file_too_large",
+        "audio_too_large",
+        "validation_failed",
+        "upload_failed"
+      ],
+      "isnap_errors": true,
+      "notes": [
+        "file_too_large (413): Content-Length over INBOX_MAX_UPLOAD_BYTES + 1,000,000, or the file over INBOX_MAX_UPLOAD_BYTES.",
+        "audio_too_large (413): an audio/* file over 52,428,800 bytes.",
+        "validation_failed issues: file/required, file/empty, filename/length (1 to 255 characters after trimming)."
+      ]
+    },
+    {
+      "id": "attachmentStatus",
+      "method": "GET",
+      "path": "/api/attachments/{id}",
+      "summary": "Upload status; never a download URL.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/AttachmentStatusView"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": true
+    },
+    {
+      "id": "downloadFile",
+      "method": "GET",
+      "path": "/api/files/{id}",
+      "summary": "File bytes, streamed through the server.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "binary": true,
+          "headers": {
+            "Content-Type": "the file type",
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox",
+            "Content-Disposition": "inline or attachment; filename*=UTF-8''<RFC 5987>",
+            "Content-Length": "when the size is known"
+          }
+        }
+      },
+      "errors": [
+        "not_found",
+        "attachment_expired",
+        "download_failed",
+        "file_not_ready"
+      ],
+      "isnap_errors": true,
+      "notes": [
+        "The site headers are not sent on this route.",
+        "With the archive on, an archived copy is served."
+      ]
+    },
+    {
+      "id": "search",
+      "method": "POST",
+      "path": "/api/search",
+      "summary": "Local message search: stored bodies only.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "request": {
+        "json": {
+          "$ref": "../schemas/view.schema.json#/definitions/SearchRequest"
+        },
+        "optional": false
+      },
+      "responses": {
+        "200": {
+          "type": "array",
+          "items": {
+            "$ref": "../schemas/view.schema.json#/definitions/MessageView"
+          }
+        }
+      },
+      "errors": [
+        "invalid_json"
+      ],
+      "isnap_errors": false,
+      "notes": [
+        "Terms are trimmed; fewer than 2 characters give []; terms are cut at 200 characters; at most 50 results, newest first."
+      ]
+    },
+    {
+      "id": "live",
+      "method": "GET",
+      "path": "/api/live",
+      "summary": "The browser live channel: view-model patches as Server-Sent Events.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "query": {
+        "since": {
+          "schema": {
+            "type": "string",
+            "pattern": "^\\d+$"
+          },
+          "note": "Like Last-Event-ID; the header wins."
+        }
+      },
+      "request": null,
+      "responses": {
+        "200": {
+          "event_stream": {
+            "item": {
+              "$ref": "../schemas/view.schema.json#/definitions/LivePatch"
+            }
+          }
+        }
+      },
+      "errors": [],
+      "isnap_errors": false
+    },
+    {
+      "id": "listWebhooks",
+      "method": "GET",
+      "path": "/api/settings/webhooks",
+      "summary": "Subscriptions and their failed deliveries.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/WebhooksResponse"
+        }
+      },
+      "errors": [],
+      "isnap_errors": true
+    },
+    {
+      "id": "webhookAction",
+      "method": "POST",
+      "path": "/api/settings/webhooks",
+      "summary": "Replay a delivery, turn a subscription on, or catch up now.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "request": {
+        "json": {
+          "$ref": "../schemas/view.schema.json#/definitions/WebhookActionRequest"
+        },
+        "optional": false
+      },
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/OkResponse"
+        }
+      },
+      "errors": [
+        "invalid_json",
+        "validation_failed"
+      ],
+      "isnap_errors": true,
+      "feature": "webhook_admin",
+      "notes": [
+        "validation_failed (no issues): an unknown action, or replay without id and delivery_id, or activate without id."
+      ]
+    },
+    {
+      "id": "login",
+      "method": "POST",
+      "path": "/api/login",
+      "summary": "Sign in with APP_PASSWORD; sets the inbox_session cookie.",
+      "auth": false,
+      "csrf": true,
+      "open": false,
+      "request": {
+        "json": {
+          "$ref": "../schemas/view.schema.json#/definitions/LoginRequest"
+        },
+        "optional": false
+      },
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/OkResponse"
+        }
+      },
+      "errors": [
+        "invalid_json",
+        "wrong_password"
+      ],
+      "isnap_errors": false,
+      "notes": [
+        "With no APP_PASSWORD it answers {ok: true} without reading the body."
+      ]
+    },
+    {
+      "id": "logout",
+      "method": "POST",
+      "path": "/api/logout",
+      "summary": "Deletes the session cookie.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/OkResponse"
+        }
+      },
+      "errors": [],
+      "isnap_errors": false
+    },
+    {
+      "id": "demoCalls",
+      "method": "GET",
+      "path": "/api/demo",
+      "summary": "The demo backend's write log.",
+      "auth": true,
+      "csrf": false,
+      "open": false,
+      "request": null,
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/DemoCalls"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": false,
+      "notes": [
+        "404 outside demo mode."
+      ]
+    },
+    {
+      "id": "demoAction",
+      "method": "POST",
+      "path": "/api/demo",
+      "summary": "Demo controls: reset, or an inbound message.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "request": {
+        "json": {
+          "$ref": "../schemas/view.schema.json#/definitions/DemoRequest"
+        },
+        "optional": false
+      },
+      "responses": {
+        "200": {
+          "$ref": "../schemas/view.schema.json#/definitions/DemoActionResult"
+        }
+      },
+      "errors": [
+        "not_found",
+        "invalid_json",
+        "validation_failed"
+      ],
+      "isnap_errors": false,
+      "notes": [
+        "reset answers {ok: true} after the re-seed and the first sync, then the live channel sends resync.",
+        "inbound answers {messageId}, or null for an unknown chat.",
+        "404 outside demo mode; validation_failed (no issues) for anything else."
+      ]
+    },
+    {
+      "id": "isnapWebhook",
+      "method": "POST",
+      "path": "/api/webhooks/isnap",
+      "summary": "The iSnap webhook receiver. Its signature is its only authentication.",
+      "auth": false,
+      "csrf": false,
+      "open": true,
+      "request": {
+        "raw": {
+          "headers": [
+            "webhook-id",
+            "webhook-timestamp",
+            "webhook-signature"
+          ],
+          "note": "Standard Webhooks; verify the raw body bytes."
+        }
+      },
+      "responses": {
+        "204": {
+          "empty": true
+        },
+        "400": {
+          "empty": true
+        }
+      },
+      "errors": [],
+      "isnap_errors": false,
+      "notes": [
+        "Never 410. 400 when verification fails, when no secret is set, and in demo mode."
+      ]
+    },
+    {
+      "id": "unknownApi",
+      "method": "*",
+      "path": "/api/{path+}",
+      "summary": "Any /api path no operation above handles, with any method.",
+      "auth": true,
+      "csrf": true,
+      "open": false,
+      "params": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "request": null,
+      "responses": {
+        "404": {
+          "$ref": "../schemas/view.schema.json#/definitions/ApiErrorBody"
+        }
+      },
+      "errors": [
+        "not_found"
+      ],
+      "isnap_errors": false,
+      "notes": [
+        "A known path with a method it does not handle answers 405; that body is not part of the contract."
+      ]
+    }
+  ]
+}

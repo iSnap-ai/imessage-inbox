@@ -121,7 +121,7 @@ export interface QueueInfo {
   daily_reply_limit?: number;
 }
 
-/** [M] Hold details (O9). Unknown keys are ignored. */
+/** Hold details, read defensively. Unknown keys are ignored. */
 export interface ReasonDetail {
   used?: number;
   limit?: number;
@@ -133,7 +133,7 @@ export interface ReasonDetail {
   spread_until?: string | null;
 }
 
-/** A message as `GET /v1/messages/{id}` returns it (merged per §4.6.3), plus local state. */
+/** A message as `GET /v1/messages/{id}` returns it (merged by the status rules), plus local state. */
 export interface MessageView {
   id: string;
   line_id: string;
@@ -192,7 +192,7 @@ export interface QuotaView {
   warming: { stage: string; active_days: number; active_days_until_warm: number | null } | null; // [N]
 }
 
-/** Line health: BYOD shape, or the non-BYOD shape (two variants, §4.10). */
+/** Line health: the BYOD shape, or one of the two shapes of other lines. */
 export type LineHealthView =
   | {
       kind: 'byod';
@@ -349,7 +349,7 @@ export interface ApiErrorBody {
   };
 }
 
-/** Patches on the browser live channel (§4.7). */
+/** Patches on the browser live channel (GET /api/live). */
 export type LivePatch =
   | { type: 'message.upsert'; message: MessageView }
   | { type: 'chat.upsert'; chat: ChatView }
@@ -382,4 +382,195 @@ export interface AppInfo {
 /** True when the server lists the feature. */
 export function hasFeature(app: AppInfo | null | undefined, feature: Feature): boolean {
   return Boolean(app?.features?.includes(feature));
+}
+
+// ── Named request and response bodies of the app's /api routes ──────────────
+// kit/contract/routes.json refers to these by name (kit/schemas/view.schema.json).
+
+/** `{ok: true}`: health, login, logout, demo reset and webhook actions. */
+export interface OkResponse {
+  ok: true;
+}
+
+/** An empty JSON object (a reaction was requested: 202). */
+export type EmptyObject = Record<string, never>;
+
+/** GET /api/app */
+export interface AppResponse {
+  app: AppInfo;
+  lines: LineView[];
+  status: LiveStatus;
+}
+
+/** PATCH /api/lines/{id}: `owned_since` (local) and the line label. */
+export interface LinePatchRequest {
+  owned_since?: string | null;
+  label?: string | null;
+}
+
+/** POST /api/chats: the conversation list with a search (terms never in a URL). */
+export interface ChatListRequest {
+  line?: string;
+  filter?: 'all' | 'unread' | 'health';
+  search?: string;
+  cursor?: string;
+}
+
+/** GET /api/chats/{id}/messages: oldest first. */
+export interface ThreadPage {
+  items: MessageView[];
+  has_more: boolean;
+}
+
+/** POST /api/chats/{id}/read (the body is optional). */
+export interface ReadRequest {
+  manual?: boolean;
+}
+
+/** POST /api/chats/{id}/read */
+export interface ReadResult {
+  marked: boolean;
+  refused: string | null;
+  here_only: boolean;
+}
+
+/** POST and DELETE /api/chats/{id}/typing */
+export interface TypingResult {
+  sent: boolean;
+}
+
+/** POST /api/chats/{id}/contact-card */
+export interface ContactCardRequest {
+  key: string;
+  card: CardInput;
+}
+
+/** 202 of POST /api/chats/{id}/contact-card */
+export interface ContactCardResult {
+  messageId: string;
+}
+
+/** POST /api/messages: the client's idempotency key, and `chat_id` or `line_id` + `to`. */
+export interface SendRequest {
+  key: string;
+  chat_id?: string;
+  line_id?: string;
+  to?: string;
+  body?: string;
+  attachments?: string[];
+  reply_to_message_id?: string;
+  effect?: Effect;
+  use_typing_indicator?: boolean;
+  ignore_quiet_hours?: boolean;
+  priority?: boolean;
+  cancel_on_reply?: boolean;
+  contact_origin?: 'inbound' | 'opted_in' | 'cold';
+}
+
+/** 202 of POST /api/messages */
+export interface SendResponse {
+  message: MessageView;
+  chat_id: string | null;
+}
+
+/** POST /api/messages/{id}/reactions */
+export interface ReactionRequest {
+  type: TapbackType;
+}
+
+/** DELETE /api/messages/{id}/reactions */
+export interface ReactionRemoved {
+  removed: boolean;
+}
+
+/** POST /api/lookup */
+export interface LookupRequest {
+  handle: string;
+  line_id?: string;
+}
+
+/** 201 of POST /api/attachments */
+export interface UploadResult {
+  attachmentId: string;
+  warnings: string[];
+}
+
+/** POST /api/search */
+export interface SearchRequest {
+  terms: string;
+}
+
+/** Fleet figures (GET /v1/fleet/health): every line on iSnap, anonymous. */
+export interface FleetView {
+  median: number | null;
+  lowest_tenth: number | null;
+  back_per_100: number | null;
+  rated: number | null;
+  one_way: number | null;
+}
+
+/** GET /api/status */
+export interface StatusResponse {
+  connection: LiveStatus;
+  api: { status: string; version: string | null };
+  fleet: FleetView | null;
+}
+
+export interface WebhookView {
+  id: string;
+  url: string;
+  events: string[];
+  active: boolean;
+  failure_count: number | null;
+  last_success_at: string | null;
+  last_failure_at: string | null;
+}
+
+/** A webhook delivery. Never carries request_body_snippet: it holds personal data. */
+export interface DeliveryView {
+  id: string;
+  event_type: string | null;
+  status: string;
+  response_status: number | null;
+  attempt_number: number;
+  created_at: string;
+  next_retry_at: string | null;
+}
+
+/** GET /api/settings/webhooks: subscriptions with their failed deliveries. */
+export interface WebhooksResponse {
+  mode: 'stream' | 'webhook';
+  subscriptions: (WebhookView & { failed: DeliveryView[] })[];
+}
+
+/** POST /api/settings/webhooks (the optional `webhook_admin` feature). */
+export interface WebhookActionRequest {
+  action: 'replay' | 'activate' | 'reconcile';
+  id?: string;
+  delivery_id?: string;
+}
+
+/** POST /api/login */
+export interface LoginRequest {
+  password: string;
+}
+
+/** POST /api/demo */
+export interface DemoRequest {
+  action: 'reset' | 'inbound';
+  chat_id?: string;
+}
+
+/** GET /api/demo: the demo backend's write log. */
+export interface DemoCalls {
+  calls: { op: string; id: string; at: string }[];
+}
+
+/** POST /api/demo: `{ok: true}` after a reset; `{messageId}`, or null for an unknown chat, after `inbound`. */
+export type DemoActionResult = OkResponse | ContactCardResult | null;
+
+/** A page of the conversation list (Page<ChatView>, named for the schema). */
+export interface ChatPage {
+  items: ChatView[];
+  next_cursor: string | null;
 }

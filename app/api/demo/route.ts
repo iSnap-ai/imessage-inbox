@@ -3,6 +3,7 @@ import { startJobs } from '@/lib/sync/jobs';
 import { DemoBackend } from '@/lib/backend/demo/backend';
 import { resetInboxState } from '@/lib/inbox';
 import { AppError, handle, json, readJson } from '@/lib/http';
+import type { DemoRequest } from '@/lib/view';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,7 +20,7 @@ export const GET = handle(async () => json({ calls: demo().calls }));
 
 export const POST = handle(async (req: Request) => {
   demo();
-  const body = await readJson<{ action: 'reset' | 'inbound'; chat_id?: string }>(req);
+  const body = await readJson<DemoRequest>(req);
   if (body.action === 'reset') {
     resetInboxState();
     const rt = resetRuntime();
