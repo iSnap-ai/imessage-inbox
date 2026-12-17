@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Copies the kit into another version of the inbox, byte for byte:
 #   scripts/export-kit.sh <target>/kit
-# The copy is the committed kit/ of HEAD (git archive: never node_modules,
-# test-results, playwright-report or any other untracked file), plus
-# KIT_VERSION (the commit) and SHA256SUMS (every other file, sorted by path).
-# HEAD must be clean and pushed, so KIT_VERSION names a commit anyone can read.
-# The output depends only on the commit.
+# The copy is the committed kit/ of HEAD: the contract, the demo data, the
+# vectors, the iSnap scope, the built UI (kit/ui), the conformance suite
+# (kit/conformance, never its node_modules, test-results or
+# playwright-report) and the README kit (kit/readme). git archive copies
+# tracked files only; the excludes below keep the suite's local folders out
+# even if one were committed by mistake. It adds KIT_VERSION (the commit) and
+# SHA256SUMS (every other file, sorted by path). HEAD must be clean and
+# pushed, so KIT_VERSION names a commit anyone can read. The output depends
+# only on the commit.
 set -euo pipefail
 
 if [ $# -ne 1 ] || [ -z "$1" ]; then
@@ -37,8 +41,19 @@ if [ -e "$target" ]; then
 fi
 mkdir -p "$target"
 
-git archive --format=tar "$commit" kit | tar -x -C "$target" --strip-components=1
+git archive --format=tar "$commit" -- kit \
+  ':(exclude,glob)kit/conformance/node_modules/**' \
+  ':(exclude,glob)kit/conformance/test-results/**' \
+  ':(exclude,glob)kit/conformance/playwright-report/**' \
+  | tar -x -C "$target" --strip-components=1
 rm -f "$target/KIT_VERSION" "$target/SHA256SUMS"
+for f in PORTING.md ui/index.html ui/THIRD_PARTY_LICENSES.txt conformance/run.mjs conformance/package-lock.json readme/TEMPLATE.md; do
+  if [ ! -f "$target/$f" ]; then
+    echo "export-kit: kit/$f is missing at $commit; not a complete kit." >&2
+    rm -rf "$target"
+    exit 1
+  fi
+done
 printf '%s\n' "$commit" > "$target/KIT_VERSION"
 (
   cd "$target"

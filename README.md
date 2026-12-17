@@ -99,10 +99,22 @@ lib/copy/          every sentence shown for holds, failures and receipts
 styles/theme.css   every colour, size and font, light and dark
 scripts/           webhook setup, screenshots, checks
 examples/bot/      an optional Chat SDK bot, not installed with the inbox
-tests/             unit, contract and end-to-end tests, demo data only
+tests/             unit and contract tests, demo data only (end-to-end: kit/conformance)
 ```
 
 Restyle in `styles/theme.css`, reword in `lib/copy/`, and add a data source by implementing `InboxBackend` ([`lib/backend/types.ts`](lib/backend/types.ts)). Coding agents: read [AGENTS.md](AGENTS.md) first. [docs/architecture.md](docs/architecture.md) explains the layers, the event pipeline and sends, and [`docs/isnap-coverage.md`](docs/isnap-coverage.md) maps each iSnap route, SDK call and event the app uses to its file.
+
+The same inbox, with the same web UI, API and tests, in other languages:
+
+| Language | Stack | Repository |
+| - | - | - |
+| TypeScript | Next.js 16, official `@isnap/sdk` | [iSnap-ai/imessage-inbox](https://github.com/iSnap-ai/imessage-inbox) (this repository) |
+| Python | FastAPI, httpx2 | [iSnap-ai/imessage-inbox-python](https://github.com/iSnap-ai/imessage-inbox-python) |
+| PHP | Laravel | [iSnap-ai/imessage-inbox-laravel](https://github.com/iSnap-ai/imessage-inbox-laravel) |
+| Java | Spring Boot 4 | [iSnap-ai/imessage-inbox-spring-boot](https://github.com/iSnap-ai/imessage-inbox-spring-boot) |
+| C# | ASP.NET Core, .NET 10 | [iSnap-ai/imessage-inbox-dotnet](https://github.com/iSnap-ai/imessage-inbox-dotnet) |
+| Go | net/http, one binary | [iSnap-ai/imessage-inbox-go](https://github.com/iSnap-ai/imessage-inbox-go) |
+| Rust | Axum (coming) | iSnap-ai/imessage-inbox-rust |
 
 ### Add iMessage and SMS to your own CRM
 
