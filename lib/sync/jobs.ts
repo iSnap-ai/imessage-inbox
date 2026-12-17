@@ -104,4 +104,5 @@ function retention(rt: Runtime): void {
   const cut = new Date(Date.now() - rt.env.retentionDays * 24 * 3600_000).toISOString();
   const n = rt.store.purgeMessages(cut);
   if (n > 0) log.info('retention purge', { count: n });
+  if (rt.env.archiveAttachments) void import('./archive').then((m) => m.purgeArchived(rt, cut));
 }

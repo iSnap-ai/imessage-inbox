@@ -94,6 +94,10 @@ function createRuntime(env: Env, bus = new Bus()): Runtime {
     getMessage: (id) => backend.getMessage(id),
     refreshLines: () => rt.lines.refresh(),
     refreshAttention: () => void rt.lines.refreshAttention().catch((e) => log.warn('attention refresh failed', { code: errCode(e) })),
+    // I16: copy received files before they expire (off by default).
+    onReceived: (message) => {
+      if (env.archiveAttachments) void import('@/lib/sync/archive').then((m) => m.archiveReceived(rt, message));
+    },
   };
   return rt;
 }
