@@ -1,0 +1,86 @@
+/*
+ * Four columns (spec §5.0): lines sidebar, conversation list, thread, contact
+ * panel. Breakpoints use the container width. Under 800 px one pane shows and
+ * the thread slides over the list.
+ */
+.shell {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--bg);
+}
+.columns {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--sidebar-width) var(--list-width-wide) minmax(var(--thread-min), 1fr) auto;
+}
+.sidebar, .list, .main, .panel { min-width: 0; min-height: 0; }
+.sidebar { border-right: 1px solid var(--border); background: var(--bg-subtle); overflow-y: auto; }
+.list { border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+.main { display: flex; flex-direction: column; position: relative; }
+.panel { width: var(--panel-width); border-left: 1px solid var(--border); overflow-y: auto; }
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 4px var(--space-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* Under 1100 px the contact panel becomes a drawer. */
+@container (max-width: 1099px) {
+  .columns { grid-template-columns: var(--sidebar-width) var(--list-width-wide) minmax(var(--thread-min), 1fr); }
+  .panel {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 20;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+    max-width: 92vw;
+  }
+  .panelClosed { display: none; }
+}
+
+/* Narrower: the sidebar folds to a rail of dots. */
+@container (max-width: 1023px) {
+  .columns { grid-template-columns: var(--sidebar-rail) var(--list-width) minmax(var(--thread-min), 1fr); }
+}
+
+/* Under 800 px: one pane at a time. */
+@container (max-width: 799px) {
+  .columns { grid-template-columns: 1fr; }
+  .sidebar { display: none; }
+  .list, .main { grid-row: 1; grid-column: 1; }
+  .shell[data-pane='list'] .main { display: none; }
+  .shell[data-pane='main'] .list { display: none; }
+  .shell[data-pane='main'] .main { animation: slide-in 160ms ease-out; }
+}
+@keyframes slide-in { from { transform: translateX(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: 6px var(--space-3);
+  font-size: var(--text-sm);
+  background: var(--info-bg);
+  border-bottom: 1px solid var(--border);
+}
+.bannerWarning { background: var(--warning-bg); color: var(--warning); }
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  color: var(--text-muted);
+  text-align: center;
+}

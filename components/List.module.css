@@ -1,0 +1,65 @@
+.sidebarInner { container-type: inline-size; display: flex; flex-direction: column; gap: 2px; padding: var(--space-2); }
+.sidebarHead { display: flex; align-items: center; justify-content: space-between; padding: var(--space-1) var(--space-2); }
+.sidebarTitle { font-size: var(--text-xs); font-weight: var(--weight-bold); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.lineRow { display: flex; align-items: center; border-radius: var(--radius-sm); }
+.lineRow:hover { background: var(--bg-hover); }
+.lineRowActive { background: var(--bg-selected); }
+.lineLink {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  padding: 4px var(--space-2);
+  color: inherit;
+  text-decoration: none;
+}
+.lineText { min-width: 0; display: flex; flex-direction: column; }
+.lineLabel { font-size: var(--text-sm); font-weight: var(--weight-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lineMeta { font-size: var(--text-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  text-align: center;
+}
+@container (max-width: 120px) {
+  .lineText, .lineInfo, .sidebarTitle, .lineLink .count { display: none; }
+  .lineLink { grid-template-columns: 1fr; justify-items: center; }
+  .sidebarHead { justify-content: center; }
+}
+
+.listHead { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--border); }
+.listTitleRow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.listTitle { margin: 0; font-size: var(--text-lg); }
+.lineSelect { display: none; }
+@container (max-width: 799px) { .lineSelect { display: block; } }
+.search { position: relative; }
+.search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-faint); }
+.search input { padding-left: 32px; }
+.filters { display: flex; gap: var(--space-1); }
+.filter { border: 0; border-radius: var(--radius-pill); padding: 4px 10px; min-height: 32px; background: none; font-size: var(--text-sm); color: var(--text-muted); }
+.filter[aria-pressed='true'] { background: var(--bg-selected); color: var(--text); font-weight: var(--weight-bold); }
+.rows { flex: 1; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.row { display: grid; grid-template-columns: var(--avatar) 1fr auto; gap: 2px var(--space-3); align-items: start; padding: var(--space-3); color: inherit; text-decoration: none; border-bottom: 1px solid var(--border); }
+.row:hover { background: var(--bg-hover); }
+.row[aria-current='page'] { background: var(--bg-selected); }
+.rowMain { min-width: 0; }
+.rowTop { display: flex; align-items: baseline; gap: var(--space-2); }
+.rowName { flex: 1; min-width: 0; font-weight: var(--weight-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowTime { font-size: var(--text-xs); color: var(--text-faint); }
+.rowPreview { display: flex; align-items: center; gap: 4px; font-size: var(--text-sm); color: var(--text-muted); overflow: hidden; }
+.rowPreviewText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowSide { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.unreadRow .rowName, .unreadRow .rowPreview { color: var(--text); }
+.skeletonRow { height: 56px; margin: var(--space-3); }
+.listFoot { padding: var(--space-3); text-align: center; }
+.results { border-top: 1px solid var(--border); padding: var(--space-2) var(--space-3); }
+.resultsTitle { font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--text-muted); text-transform: uppercase; }
+.result { display: block; padding: var(--space-2) 0; color: inherit; text-decoration: none; font-size: var(--text-sm); border-bottom: 1px solid var(--border); }

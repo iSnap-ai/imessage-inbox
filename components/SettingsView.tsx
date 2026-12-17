@@ -1,0 +1,103 @@
+'use client';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { api } from '@/client/api';
+import { clearFailed, startLive, useLive } from '@/client/live';
+import { clearAllDrafts } from '@/client/drafts';
+import styles from './Panel.module.css';
+import ui from './ui.module.css';
+
+const KEY_KIND: Record<string, string> = {
+  demo: 'None (demo mode)',
+  api_live: 'API key (live label)',
+  api_test: 'API key (test label): sends real messages to real people',
+  trial: 'Trial key',
+  unknown: 'Unrecognized key format',
+};
+
+/** Settings: mode, key, read receipts, API status (O15), fleet benchmark (O16), webhooks, sign-out. */
+export function SettingsView() {
+  const live = useLive();
+  const [status, setStatus] = useState<Awaited<ReturnType<typeof api.status>> | null>(null);
+  useEffect(() => {
+    startLive();
+    void api.status(true).then(setStatus).catch(() => undefined);
+  }, []);
+  const fleet = status?.fleet;
+  return (
+    <main className={styles.page} style={{ margin: '0 auto' }}>
+      <div className={styles.headRow}>
+        <h1 className={styles.title}>Settings</h1>
+        <Link href="/inbox" className={ui.button}>
+          Back to the inbox
+        </Link>
+      </div>
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>This deployment</h2>
+        <dl className={styles.kv}>
+          <dt>Mode</dt>
+          <dd>{live.app?.mode === 'demo' ? 'Demo: fictional data, nothing is sent' : 'Live'}</dd>
+          <dt>Key</dt>
+          <dd>{KEY_KIND[live.app?.key_kind ?? 'unknown']}</dd>
+          <dt>Read receipts</dt>
+          <dd>{live.app?.read_receipts === 'manual' ? 'Sent only with the "Send read receipt" button' : 'Sent when a chat with unread messages is opened'}</dd>
+          <dt>Received files</dt>
+          <dd>{live.app?.archive_attachments ? 'Copied before they expire (72 h)' : 'Not copied: they expire after 72 h'}</dd>
+          <dt>Connection</dt>
+          <dd>{live.connection.state}</dd>
+          <dt>iSnap</dt>
+          <dd>
+            {status ? `${status.api.status}${status.api.version ? ` · API ${status.api.version}` : ''}` : '…'}
+          </dd>
+        </dl>
+      </section>
+      {fleet && (
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Fleet benchmark</h2>
+          <p className={`${ui.small} ${ui.muted}`} style={{ margin: 0 }}>
+            Figures for all iSnap lines, anonymous. No API field gives one line&apos;s own two-way rate.
+          </p>
+          <dl className={styles.kv}>
+            <dt>Median replies per 100 contacts</dt>
+            <dd>{fleet.median ?? '–'}</dd>
+            <dt>Lowest tenth</dt>
+            <dd>{fleet.lowest_tenth ?? '–'}</dd>
+            <dt>Back per 100</dt>
+            <dd>{fleet.back_per_100 ?? '–'}</dd>
+            <dt>Lines rated</dt>
+            <dd>{fleet.rated ?? '–'}</dd>
+            <dt>One-way lines</dt>
+            <dd>{fleet.one_way ?? '–'}</dd>
+          </dl>
+        </section>
+      )}
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Events</h2>
+        <Link href="/settings/webhooks" className={ui.button} style={{ alignSelf: 'flex-start' }}>
+          Webhook subscriptions and deliveries
+        </Link>
+      </section>
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Session</h2>
+        <div className={styles.formRow}>
+          {live.app?.mode === 'demo' && (
+            <button type="button" className={ui.button} onClick={() => void api.demo({ action: 'reset' }).then(() => (window.location.href = '/inbox'))}>
+              Reset the demo
+            </button>
+          )}
+          <button
+            type="button"
+            className={ui.button}
+            onClick={() => {
+              clearAllDrafts();
+              clearFailed();
+              void api.logout().then(() => (window.location.href = '/login'));
+            }}
+          >
+            Sign out (clears drafts on this browser)
+          </button>
+        </div>
+      </section>
+    </main>
+  );
+}

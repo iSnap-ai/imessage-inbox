@@ -547,8 +547,11 @@ export class Store {
 
   /** Adds what the store holds beside the message: reactions and the group sender's name. */
   withLocal(m: MessageView): MessageView {
+    // A message read from the API has no chat_id: place a 1:1 message by (line, handle).
+    const chatId = m.chat_id ?? this.chatIdFor(m.line_id, m.direction === 'outbound' ? m.to : m.from);
     return {
       ...m,
+      chat_id: chatId,
       reactions: this.reactionsFor(m.id),
       sender_name: m.direction === 'inbound' ? this.contactName(m.line_id, m.from) : null,
     };
