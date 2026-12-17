@@ -60,7 +60,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   }
   const data = (await res.json().catch(() => null)) as (T & Partial<ApiErrorBody>) | null;
   if (res.status === 401 && data?.error?.code === 'not_signed_in' && typeof window !== 'undefined') {
-    window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+    window.location.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
   }
   if (!res.ok) throw new ApiFailure(data?.error ?? { ...connectionFailure(`http_${res.status}`), status: res.status, kind: 'app' });
   return data as T;

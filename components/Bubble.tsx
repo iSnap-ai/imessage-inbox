@@ -10,7 +10,8 @@ import { fallbackNote, queueNote } from '@/lib/copy/receipts';
 import { refusalSentence } from '@/lib/copy/errors';
 import { fromNow } from '@/lib/copy/time';
 import { api, ApiFailure } from '@/client/api';
-import { upsertMessages } from '@/client/live';
+import { upsertMessages, useLive } from '@/client/live';
+import { useNow } from '@/client/useNow';
 import { bytes, formatHandle } from '@/client/format';
 import { IconAlert, IconFile, IconMore } from './Icons';
 import styles from './Thread.module.css';
@@ -142,10 +143,25 @@ function Text({ text }: { text: string }) {
 
 /** C11 display: images, audio and video inline from /api/files; everything else downloads. Up to 20 files inbound. */
 function Files({ m }: { m: MessageView }) {
+  const now = useNow(60_000);
+  const archived = Boolean(useLive().app?.archive_attachments);
   return (
     <div className={styles.files}>
       {m.attachments.map((a) => {
         const href = `/api/files/${a.id}`;
+        // Files expire 72 h after iSnap records them (410 attachment_expired), unless this inbox archived them.
+        if (a.expires_at && Date.parse(a.expires_at) < now && !archived) {
+          return (
+            <span key={a.id} className={styles.fileLink}>
+              <IconFile />
+              <span>
+                {a.filename}
+                <br />
+                <span className={styles.fileMeta}>File no longer available</span>
+              </span>
+            </span>
+          );
+        }
         const expiry = m.direction === 'inbound' && a.expires_at ? `File expires ${fromNow(a.expires_at)}` : null;
         const voice = m.kind === 'voice' || a.content_type.startsWith('audio/');
         if (a.content_type.startsWith('image/') && !a.content_type.includes('heic') && !a.content_type.includes('svg')) {

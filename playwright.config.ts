@@ -36,7 +36,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npx next dev -p ${PORT}`,
+    command: `node scripts/next.mjs dev -p ${PORT}`,
     url: `http://localhost:${PORT}/api/app-health`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

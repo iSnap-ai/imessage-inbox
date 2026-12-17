@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { api } from '@/client/api';
 import { clearFailed, startLive, useLive } from '@/client/live';
 import { clearAllDrafts } from '@/client/drafts';
@@ -18,6 +19,7 @@ const KEY_KIND: Record<string, string> = {
 /** Settings: mode, key, read receipts, API status (O15), fleet benchmark (O16), webhooks, sign-out. */
 export function SettingsView() {
   const live = useLive();
+  const router = useRouter();
   const [status, setStatus] = useState<Awaited<ReturnType<typeof api.status>> | null>(null);
   useEffect(() => {
     startLive();
@@ -81,7 +83,7 @@ export function SettingsView() {
         <h2 className={styles.sectionTitle}>Session</h2>
         <div className={styles.formRow}>
           {live.app?.mode === 'demo' && (
-            <button type="button" className={ui.button} onClick={() => void api.demo({ action: 'reset' }).then(() => (window.location.href = '/inbox'))}>
+            <button type="button" className={ui.button} onClick={() => void api.demo({ action: 'reset' }).then(() => router.push('/inbox'))}>
               Reset the demo
             </button>
           )}
@@ -91,7 +93,7 @@ export function SettingsView() {
             onClick={() => {
               clearAllDrafts();
               clearFailed();
-              void api.logout().then(() => (window.location.href = '/login'));
+              void api.logout().then(() => router.push('/login'));
             }}
           >
             Sign out (clears drafts on this browser)
