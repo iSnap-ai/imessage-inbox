@@ -1,76 +1,42 @@
-# imessage-inbox
+<div align="center">
 
-An open-source iMessage inbox, with RCS and SMS, to fork and restyle. It is built on the [iSnap SDK](https://www.npmjs.com/package/@isnap/sdk) (`@isnap/sdk` 2.4.0). It is for developers, and the AI agents they work with, who want a correct starting point for an inbox on iSnap lines: three panes (lines, conversations, thread), live updates, and every iSnap inbox feature used the way the [iSnap docs](https://docs.isnap.ai) prescribe. With no API key it runs in demo mode: made-up data, no network call to iSnap, and no message sent to anyone. The design is plain on purpose: one CSS file of variables restyles it.
+<a href="#quick-start"><img src="docs/assets/readme/hero.png" width="100%" alt="iSnap Inbox banner: The open-source iMessage inbox, built on the iSnap API, with iMessage, RCS and SMS from real iPhones, beside a sample conversation marked Delivered"></a>
 
-## Status
+# iSnap Inbox: open-source iMessage, SMS and RCS inbox for Next.js
 
-Work in progress, built step by step on `main`. The boxes below are ticked only when the feature works in the code on `main` today.
+**Read and answer iMessage, SMS and RCS from a web inbox you host.**<br>A Next.js and TypeScript app on the iSnap API. It opens in demo mode with made-up data, so you can try it before you add a key.
 
-**Done so far**
+[![CI](https://github.com/iSnap-ai/imessage-inbox/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iSnap-ai/imessage-inbox/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-0b7285)](LICENSE) [![@isnap/sdk 2.4.0](https://img.shields.io/badge/%40isnap%2Fsdk-2.4.0-1a73e8)](https://www.npmjs.com/package/@isnap/sdk) [![Demo mode: no API key needed](https://img.shields.io/badge/demo%20mode-no%20API%20key%20needed-2ea44f)](#quick-start)
 
-- [x] Project setup: Next.js 16 (App Router, TypeScript strict), the SDK pinned to 2.4.0, lint with an import fence that keeps the SDK on the server, a test setup that blocks network access, CI, a Dockerfile, and a check that no SDK code, iSnap host or key prefix reaches the browser bundles.
+[Try the demo](#quick-start) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [Add it to your CRM](#add-imessage-and-sms-to-your-own-crm) &nbsp;·&nbsp; [iSnap docs](https://docs.isnap.ai) &nbsp;·&nbsp; [Get an iSnap API key](https://platform.isnap.ai/?utm_source=github&utm_medium=readme&utm_campaign=imessage-inbox)
 
-**Core**
+</div>
 
-- [ ] C1 Start-up in demo or live mode, key check with `GET /v1/lines/my` (never a send)
-- [ ] C2 Line switcher with status, lifecycle notes and the known-line set
-- [ ] C3 Conversation list: local unread, health chips, local search
-- [ ] C4 Thread view: runs, day lines, quoted replies, message details
-- [ ] C5 Compose and send: optimistic bubble, idempotency key held with the draft, sends serialized per chat
-- [ ] C6 Status, receipts and service: the status merge rules, "Went as" / "Tried as" fallback notes
-- [ ] C7 Held messages with a plain reason for every `schedule_reason`, and Cancel
-- [ ] C8 Failed messages by `error_code`, and Send again with a new key
-- [ ] C9 Read receipts and local unread (`chats.markRead` once per open)
-- [ ] C10 New conversation
-- [ ] C11 Attachments: upload, send when ready, display, download through the server
-- [ ] C12 Live updates and a connection indicator
+## What it does
 
-**Important**
+iSnap Inbox is an open-source (MIT) web inbox for iMessage, SMS and RCS, built with Next.js and TypeScript on the iSnap iMessage API ([`@isnap/sdk`](https://www.npmjs.com/package/@isnap/sdk) 2.4.0). You don't have to keep a Mac running: every message goes out from a line, a phone number on a real device that iSnap runs or on your own paired device. iSnap's dashboard manages your lines; this is the inbox for them. Fork it to add two-way texting to your CRM or support desk, or to give your AI agent a human inbox.
 
-- [ ] I1 Lookup before a new conversation
-- [ ] I2 Sending limits next to the composer, reply-lane chip
-- [ ] I3 Cancel a queued or held message
-- [ ] I4 Reactions (tapbacks)
-- [ ] I5 Typing indicators, both ways
-- [ ] I6 Threaded reply
-- [ ] I7 Group chats (read-only) and participants
-- [ ] I8 Contact names from `message.received`
-- [ ] I9 Chat health badges and filter
-- [ ] I10 Line panel: health, attention, risk score, queue, config
-- [ ] I11 Line kinds at send time and shared lines
-- [ ] I12 Messages typed on the line's device, with the duplicate-copy check
-- [ ] I13 Ignore a previous owner's chats and events (`owned_since`)
-- [ ] I14 Webhook setup scripts, deliveries, replay and secret rotation
-- [ ] I15 Voice note playback
-- [ ] I16 Archive received files (off by default)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/conversation-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/conversation-light.png">
+    <img src="docs/assets/readme/conversation-light.png" width="720" alt="Illustrated iMessage conversation: a blue bubble marked Delivered then Read, a heart tapback, and a dashed message waiting because the line spaces out its messages, with the time it leaves">
+  </picture>
+  <br><sub>An illustration with a made-up contact.</sub>
+</p>
 
-**Optional**
+| What the inbox does | iMessage | RCS | SMS |
+| - | - | - | - |
+| Send and receive messages | `yes` | `yes` | `yes` |
+| Tapbacks (reactions) | `yes` | `no` | `no` |
+| Screen and bubble effects | `yes` | `no` | `no` |
+| Group chats | `read only` | `read only` | `read only` |
 
-- [ ] O1 Effects
-- [ ] O2 Typing before send
-- [ ] O3 Send during quiet hours (with a confirmation)
-- [ ] O4 Advanced send options (priority, cancel on reply, contact origin)
-- [ ] O5 Metadata shown in Details
-- [ ] O6 Share a contact card
-- [ ] O7 Record a voice note
-- [ ] O9 Hold details
-- [ ] O10 Content retention marker
-- [ ] O15 API status in the footer
-- [ ] O16 Fleet benchmark
-- [ ] O17 Bot example with `@isnap/sdk/chat-sdk`
-- [ ] O18 Line label
-- [ ] O19 Local message search
+Typing indicators and read receipts that you send work on iMessage lines only. iSnap does not send to group chats. **Where data goes:** in live mode, messages pass through iSnap and the inbox keeps its own copy in SQLite on your server. In demo mode nothing leaves your machine.
 
-**Docs and checks**
+## Quick start
 
-- [ ] `docs/isnap-coverage.md`: every iSnap route, SDK call and event, the file that uses it, and its source version
-- [ ] `docs/architecture.md`, `docs/version-notes.md`, `CONTRIBUTING.md`, `llms.txt`
-- [ ] Unit, contract and end-to-end tests (demo mode only)
-- [ ] Screenshots from demo mode, light and dark, desktop and phone
-
-## Quick start (demo mode)
-
-You need Node.js 24 (the version in `.nvmrc`; 20.9 or later works).
+You need Node.js 24 (the version in `.nvmrc`; 22.12 or later also works).
 
 ```sh
 git clone https://github.com/iSnap-ai/imessage-inbox.git
@@ -79,114 +45,177 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. No env file is needed: demo mode is the default.
+Open http://localhost:3000. With no env file it opens in demo mode: made-up lines and contacts, no call to iSnap, nothing sent. **Simulate a reply** makes a contact answer. About one send in ten fails on purpose, to show failures (`DEMO_FAIL_RATE=0 npm run dev` turns that off).
 
-Today the dev server starts and shows a placeholder page. The inbox lands in the next commits (see the checklist).
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/inbox-demo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/inbox-demo-light.png">
+    <img src="docs/assets/readme/inbox-demo-light.png" width="600" alt="iSnap Inbox in demo mode on a desktop: lines, the conversation list, an iMessage thread with two held messages, and the contact panel">
+  </picture>
+  <img src="docs/assets/readme/inbox-demo-phone.png" width="173" alt="iSnap Inbox in demo mode on a phone: one iMessage thread with held messages and the composer">
+  <br><sub>Demo mode, made-up contacts. Nothing is sent until you add a key.</sub>
+</p>
 
-## Use your iSnap account
+### Connect your iSnap line
 
-Every message sent in live mode reaches a real person, **even with an `isnap_test_` key**: iSnap has no simulated send. Use demo mode to try the app.
+> [!WARNING]
+> In live mode every send reaches a real person, **even with an `isnap_test_` key**: iSnap has no simulated send.
 
-1. Create an API key in the [iSnap dashboard](https://platform.isnap.ai). Give this deployment a key of its own, so you can revoke it alone.
-2. Copy `.env.example` to `.env.local` and set:
-   - `INBOX_MODE=live`
-   - `ISNAP_API_KEY=` your key
-   - optionally `ISNAP_LINE_IDS=` a comma list of the lines to show (a display filter, not a security boundary)
-3. Run `npm run dev`. The key is read only on the server. It is never sent to the browser, and no variable is prefixed with `NEXT_PUBLIC_`.
+1. Create an API key in the [iSnap dashboard](https://platform.isnap.ai), for this deployment only. Your account needs an active line ([Getting a line](https://docs.isnap.ai/guides/getting-a-line)).
+2. Run `cp .env.example .env.local`, then set `INBOX_MODE=live` and `ISNAP_API_KEY`. Set `APP_PASSWORD` in `.env.local` even on your own machine, or run `npm run dev -- -H 127.0.0.1`: the dev server listens on every network interface. Every setting and its default is in [`.env.example`](.env.example).
+3. Run `npm run dev`. The key stays on the server: no variable starts with `NEXT_PUBLIC_`. A line-scoped key is recommended, but it is not a security boundary: see [docs/keys.md](docs/keys.md).
 
-**Line-scoped keys.** A key created with a list of lines is recommended for this app: it limits messages, chats and lines to the lines you list. It is not a security boundary. The iSnap docs ([Authentication](https://docs.isnap.ai/authentication.md)) list where the list does not apply:
+With no signing secret, the server reads iSnap's event stream, which needs no public URL. For webhooks (recommended in production), run `npm run webhook:create -- --url https://<your host>/api/webhooks/isnap` yourself. It subscribes to `message.*`, `reaction.*`, `typing_indicator.*`, `line.*`, `binding.released`, `pre_order.fulfilled` and `pool.member_added`, and writes `ISNAP_WEBHOOK_SECRET` into `.env.local` without showing it. iSnap refuses localhost URLs. `npm run webhook:rotate -- --id <subscription id>` replaces the secret ([Webhooks overview](https://docs.isnap.ai/webhooks/overview)).
 
-| Operations | What a line-scoped key can do |
-| - | - |
-| `PATCH /v1/lines/{id}` | Change the metadata and the billing anchor of any line of the account. |
-| `GET /v1/lines/{id}` | Read the full phone number of any line of the account. |
-| The nine operations under `/v1/webhooks`, the events feed included | Subscribe to the events of every line, and read the events and the delivery records of every line, message content included. |
-| The six operations under `/v1/pre-orders` | Create, read, update, confirm and cancel pre-orders. |
-| `POST /v1/attachments`, `GET /v1/attachments/{id}` | Create attachments, and read every attachment the account can read. |
-| `POST /v1/lookup` | Run a lookup from any line of the account. |
-| `POST` and `DELETE /v1/chats/{chat_id}/typing`, `POST /v1/chats/{chat_id}/read` | Act on any chat of the account. |
-| `POST /v1/trial/init`, `GET` and `PATCH /v1/trial/{trial_id}`, `POST /v1/trial/{trial_id}/revoke` | Start, read, update and revoke trials. |
-| `POST /v1/byod/pair` | Issue activation codes. |
-| The five operations under `/v1/macos-sessions` | Rent, read, update, cancel and uncancel hosted macOS sessions. |
+### Deploy
 
-The docs say it plainly: do not use a line-scoped key to separate one system or one team from the rest of your account.
+Run one long-running Node process, for example with the included `Dockerfile`, with a volume for `INBOX_DATA_DIR`. Set `APP_PASSWORD` (required for live mode in production), and create the webhook subscription with `npm run webhook:create`. Serverless hosts such as Vercel do not fit: they cannot hold the event stream open, and SQLite assumes a single instance.
 
 ## How it works
 
-This is the design being built. The checklist above says which parts work today.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/how-it-works-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/how-it-works-light.png">
+    <img src="docs/assets/readme/how-it-works-light.png" width="800" alt="How it works: browser, your Next.js server holding the API key and @isnap/sdk, the iSnap API, a real iPhone line sending iMessage, RCS or SMS, and the contact; events and live updates flow back; demo mode uses made-up data and sends nothing">
+  </picture>
+</p>
 
-- **Three panes.** Lines on the left, conversations in the middle, the open thread on the right, and a contact panel beside it on wide screens. Under 800 px one pane shows at a time.
-- **One backend interface.** Route handlers call one interface, `InboxBackend`. It has two implementations: `IsnapBackend`, which calls iSnap through `@isnap/sdk`, and `DemoBackend`, a fictional iSnap that runs in the process with no network. The demo emits events in iSnap's exact event envelope, so the same event code runs in both modes.
-- **Staying live.** In development the server reads iSnap's event stream (`GET /v1/webhooks/events/stream`). In production iSnap sends signed webhooks to `/api/webhooks/isnap`, which verifies the raw body and answers 204 at once. After a gap (a restart, a reconnect), the server catches up by re-reading chats and messages, and in webhook mode the events feed. Every event is applied once, by `event_id`. The browser gets changes from the server over its own event stream.
-- **A local store.** SQLite keeps the history this inbox has seen, because iSnap deletes messages 72 hours or more after recording them.
-- **Held messages.** iSnap can hold a message (quiet hours, sending limits, spacing). The thread shows a dashed bubble with a plain sentence for the reason, the time it is expected to leave, and Cancel.
+1. **Someone texts your line.** The line is a real device that iSnap runs, or your own paired device.
+2. **iSnap tells your server,** by signed webhook when `ISNAP_WEBHOOK_SECRET` is set (recommended in production), otherwise by the event stream. Each event is applied once, by `event_id`.
+3. **The inbox stores and threads it** in SQLite on your server, and pushes the change to the browser.
+4. **You reply.** Your server calls the iSnap API with `@isnap/sdk`, and the line sends iMessage, or SMS or RCS when the person is not on iMessage. A message iSnap holds (quiet hours, sending limits) shows why, when it leaves, and Cancel.
 
-## iSnap features it uses
+Demo mode replaces iSnap with a fictional one inside the process that emits the same events, so steps 1, 2 and 4 are simulated.
 
-The full list, with the file that uses each route and event, will be in `docs/isnap-coverage.md`. In short:
+## Status: what works today
 
-| Area | SDK calls and routes |
-| - | - |
-| Lines | `lines.listMine`, `lines.get`, `lines.health`, `lines.quota`, `lines.queue`, `lines.getConfig`, `lines.healthReport`, `lines.healthScore`, `GET /v1/attention` |
-| Chats | `GET /v1/chats`, `chats.get`, `chats.markRead`, `chats.typingStart` / `typingStop`, `chats.shareContactCard`, `GET /v1/chats/{chat_id}/participants` |
-| Messages | `messages.send`, `GET /v1/messages`, `messages.get`, `messages.cancel`, `messages.addReaction` / `removeReaction` |
-| Files | `attachments.create`, `attachments.get` |
-| Lookup | `lookup.check` |
-| Events | `verifyWebhook`, `parseWebhookEvent`, the event stream, `webhooks.events` (feed), `webhooks.list` / `deliveries` / `replay` / `update` |
+Checked at commit f6382b6 (17 December 2026) in demo mode at 1440 px and 390 px wide. Live mode was not part of the check. This section is updated as features land.
 
-The app does not call operations that cost money or cannot be undone (buying, releasing or transferring lines, keys, billing).
+- **Works:** three panes and the line switcher; the conversation list with search by name or number and filters; threads with quoted replies, tapbacks, effects and details; sending with Delivered, Read and "Went as SMS"; held messages with why and when they leave; failed messages with Send again; new conversations with an iMessage lookup; files, voice-note recording and contact cards; typing both ways; read-only group chats; sending limits; live updates; settings and webhook replay; dark mode.
+- **Partly:** the phone layout (no line panel, and a thread opens just short of its newest message); read receipts (a message that arrives in the open thread stays unread); the line panel's quiet hours when they cross midnight; voice-note playback (`.caf` plays only in Safari); Cancel on a held message (it can send a typing indicator when the text returns to the composer); the demo wording on New conversation; the contact header on a released shared line; queue row numbers.
+- **Added since the check, not yet tested:** webhook setup scripts (`npm run webhook:create` and `webhook:rotate`); `npm run screenshots`; a Chat SDK bot in [`examples/bot`](examples/bot); archiving received files (off by default).
+- **Not checked:** loading older messages, the retention marker, live mode.
+- **Not yet:** search in message text from the list; trial mode; syncing contact names to iSnap; line pools; call events.
 
-## Project layout
+## Make it yours
 
+```text
+app/               pages and API route handlers (Node runtime)
+components/        the inbox screens
+client/            browser side: fetch, live store, sends, drafts
+lib/backend/       InboxBackend: the iSnap and the demo implementations
+lib/events/        event pipeline: parse, apply once by event_id
+lib/copy/          every sentence shown for holds, failures and receipts
+styles/theme.css   every colour, size and font, light and dark
+scripts/           webhook setup, screenshots, checks
+examples/bot/      an optional Chat SDK bot, not installed with the inbox
+tests/             unit, contract and end-to-end tests, demo data only
 ```
-app/              Next.js pages and API route handlers (Node runtime)
-lib/              server code: backend interface, iSnap and demo backends, event pipeline, store, copy, gating
-styles/theme.css  every colour, size and font, as CSS variables (light and dark)
-scripts/          bundle leak check, coverage check
-tests/            unit, contract and end-to-end tests; demo data only
-.github/          CI
+
+Restyle in `styles/theme.css`, reword in `lib/copy/`, and add a data source by implementing `InboxBackend` ([`lib/backend/types.ts`](lib/backend/types.ts)). Coding agents: read [AGENTS.md](AGENTS.md) first. [docs/architecture.md](docs/architecture.md) explains the layers, the event pipeline and sends, and [`docs/isnap-coverage.md`](docs/isnap-coverage.md) maps each iSnap route, SDK call and event the app uses to its file.
+
+### Add iMessage and SMS to your own CRM
+
+Fork the inbox and connect it to your records, or copy its two server pieces into your app. **Sending** (this reaches a real person, even with an `isnap_test_` key):
+
+```ts
+import { randomUUID } from 'node:crypto'
+import { ISnapClient } from '@isnap/sdk'
+
+const client = new ISnapClient({ apiKey: process.env.ISNAP_API_KEY!, maxRetries: 2 })
+const idempotencyKey = randomUUID() // one per message: store it with your record, reuse it only to retry
+
+const message = await client.messages.send(
+  { line_id: 'line_…', to: '+12025550142', body: 'Hi Avery, your viewing is confirmed for 3 PM.' },
+  { idempotencyKey },
+)
+// "queued" leaves now; "scheduled" is held (quiet hours, a limit, spacing) until scheduled_for.
+console.log(message.id, message.status, message.scheduled_for)
 ```
 
-## Configuration
+**Receiving:** start from [`app/api/webhooks/isnap/route.ts`](app/api/webhooks/isnap/route.ts) and [`lib/webhook.ts`](lib/webhook.ts). They verify the raw body with `verifyWebhook`, store the event, answer 204 at once and process it afterwards; a bad signature gets 400, never 410. Keep your own history, because iSnap deletes each message at least 72 hours after recording it ([Retention](https://docs.isnap.ai/guides/receiving-messages#retention)), and match contacts by `chat_id`. Keep only your own ids in line and message metadata: line metadata stays with the line for its next owner, and message metadata travels in every event about the message.
 
-All settings are environment variables, listed with their defaults in [`.env.example`](.env.example). The main ones:
+## FAQ
 
-| Variable | Default | Meaning |
-| - | - | - |
-| `INBOX_MODE` | `demo` | `demo` or `live` |
-| `ISNAP_API_KEY` | | Needed in live mode. Server only. |
-| `ISNAP_EVENTS` | `auto` | `stream`, `webhook`, or `auto` (webhook when a secret is set) |
-| `ISNAP_WEBHOOK_SECRET` | | Comma-separated signing secrets, newest first |
-| `APP_PASSWORD` | | Needed for live mode in production |
-| `INBOX_DATA_DIR` | `./data` in live mode | Where the SQLite file lives; in memory in demo mode |
-| `INBOX_RETENTION_DAYS` | `30` | Local message history kept |
-| `INBOX_READ_RECEIPTS` | `open` | `open` sends read receipts when a chat is opened; `manual` adds a button instead |
+### Can I try it without an iSnap account?
 
-## Deploy
+Yes: demo mode needs no key and sends nothing. iSnap has no sandbox; an `isnap_test_` key sends real messages ([Test keys](https://docs.isnap.ai/authentication#test-keys)).
 
-Run it as one long-running Node process, for example with the included `Dockerfile`, with a volume for `INBOX_DATA_DIR`. Serverless hosts do not fit: they cannot hold iSnap's event stream open, and SQLite and the in-process event bus assume a single instance. A shared store such as Postgres is a fork task.
+### Do I need a Mac or an iPhone?
 
-## Security and personal data
+Not to run the inbox. Messages leave from an iSnap line: a real device iSnap runs, or your own device paired as a [BYOD line](https://docs.isnap.ai/guides/byod).
 
-- The API key and the SDK stay on the server. Lint refuses an SDK import outside the server folders, and `npm run leak-check` fails if a browser bundle contains SDK code, the iSnap API host or a key prefix.
-- No analytics, and no third-party scripts, fonts or images.
-- Tests never reach the network: a guard blocks every request to a host other than localhost.
-- Message text, phone numbers, contact names, file names and lookup handles are personal data. The app is being built to log ids only, and to render other people's text as text.
-- Demo data is invented: names that are obviously made up, numbers in the +1 202 555-01xx range, and `example.com` addresses.
+### Is there an official iMessage API from Apple?
 
-## For AI agents
+No. Apple publishes no API for sending iMessage from a server. Its business channel is [Apple Messages for Business](https://register.apple.com/resources/messages/messaging-documentation/faq), where the customer starts the conversation through an approved provider.
 
-Read [AGENTS.md](AGENTS.md) first: it lists the iSnap rules to keep when you change this app, starting with "never send a message to test". `CLAUDE.md` points to it. An `llms.txt` index will follow with the docs.
+### Will my messages show as blue bubbles?
+
+On an iMessage line, yes when the recipient uses iMessage. The line's device sends SMS or RCS when it knows they are not on iMessage, and the API cannot force a service ([Services and fallback](https://docs.isnap.ai/guides/sending-messages#services-and-fallback)).
+
+### Can I check whether a phone number has iMessage?
+
+Yes. `lookup.check` answers yes, no or not yet known, and New conversation shows it ([Recipient lookup](https://docs.isnap.ai/guides/lookup)).
+
+### How many messages can a line send?
+
+Each line has rolling limits per minute, hour and day, and quiet hours in the recipient's time; replies within 24 hours use a reply lane. Read the figures from `GET /v1/lines/{id}/quota` rather than hard-coding them ([Sending limits](https://docs.isnap.ai/guides/sending-limits)).
+
+### Can I send marketing texts? Do I need 10DLC?
+
+Lines are for conversations, not bulk campaigns. iSnap says P2P lines need no 10DLC ([A2P vs P2P](https://www.isnap.ai/compare/a2p-vs-p2p)). iSnap marks a chat `opted_out` when the contact sends a stop keyword, and the inbox shows it and asks before you write. It does not block the send or reply for you, so get consent and keep your own opt-out list.
+
+### Can Apple flag a line?
+
+Yes, it can happen. iSnap reports it with the `line.apple_id_flagged` event and in line health ([Line events](https://docs.isnap.ai/webhooks/events/line)); limits and quiet hours lower the risk but cannot rule it out.
+
+### Where are my messages stored?
+
+iSnap deletes each message at least 72 hours after recording it. The inbox keeps its own copy in SQLite on your server, 30 days by default (`INBOX_RETENTION_DAYS`), and in memory in demo mode.
+
+### How do I let an AI agent reply and keep a human in the loop?
+
+Have the agent send on the same line with `@isnap/sdk` or `@isnap/sdk/chat-sdk`. The inbox shows its messages from the line's events, so people can follow and step in. See [examples/bot](examples/bot) for a small Chat SDK bot with its own webhook route.
+
+### What does it cost?
+
+The inbox is free. Sending needs an iSnap line: see [pricing](https://www.isnap.ai/pricing).
+
+### How does it compare with BlueBubbles, SMS APIs and Apple Messages for Business?
+
+| Approach | iMessage | What you run | Who writes first | Cost | Fits when |
+| - | - | - | - | - | - |
+| Real-device API (iSnap, used here) | Yes, with SMS or RCS fallback | Your app; iSnap runs the devices, or you pair yours | Either side; inbound-only lines wait | Paid per line | Two-way texting from your software, no Mac of your own needed. Per-line limits, no group sends, not for bulk |
+| Relay on your own Mac (such as BlueBubbles) | Yes | A Mac signed in to Messages, the relay and your app | Either side | Free, open-source software, plus your own Mac | You host everything and can look after the Mac |
+| SMS API (A2P) | No: SMS shows green on an iPhone. Some add business RCS. | Your app; the provider runs the network | Either side, after 10DLC registration for US local numbers | Per message, plus registration fees | Alerts, codes, high volume |
+| Apple Messages for Business | A business chat, through an approved provider | Your app and the provider's platform | The customer | The provider's fees | Support that starts from your site or app |
+
+## Built with iSnap Inbox
+
+No public deployments yet. Built one? Add `- [Name](url) - One objective sentence.` here with a pull request.
 
 ## Contributing
 
-Run `npm run check` (lint, typecheck, tests, build, leak check) before you open a pull request. Use only invented data: no real names, numbers, photos, keys or screenshots. A new runtime dependency needs a stated reason. Report security issues to the maintainers privately, not in a public issue.
+Thank you for helping. See [CONTRIBUTING.md](CONTRIBUTING.md). Run `npm run check` and `npm run e2e` before you open a pull request, and use only invented data: no real names, numbers, keys or screenshots.
 
-## Links
+## Security
 
-- iSnap docs: https://docs.isnap.ai
-- iSnap SDK on npm: https://www.npmjs.com/package/@isnap/sdk
+The key and the SDK stay on the server: `npm run leak-check` fails if SDK code, the API host or a key prefix reaches a browser bundle. Never commit `.env.local`. Report vulnerabilities through [private vulnerability reporting](https://github.com/iSnap-ai/imessage-inbox/security/advisories/new), never in a public issue.
 
-## License
+## License and trademarks
 
-MIT. See [LICENSE](LICENSE).
+MIT for this code ([LICENSE](LICENSE)). Maintained by iSnap, which sells the lines this inbox connects to; the iSnap API is under iSnap's own terms, and this repository grants no API access. Text only people who agreed to hear from you (TCPA and similar laws).
+
+iMessage, iPhone, Mac and Safari are trademarks of Apple Inc., registered in the U.S. and other countries and regions. This project is not affiliated with, sponsored by or endorsed by Apple Inc.
+
+---
+
+<div align="center">
+
+<a href="https://docs.isnap.ai/?utm_source=github&utm_medium=readme&utm_campaign=imessage-inbox"><img src="docs/assets/readme/closing-band.png" width="100%" alt="Real iPhones for your AI agents. Read the docs at docs.isnap.ai"></a>
+
+**Real iPhones for your AI agents.** Read the docs at [docs.isnap.ai](https://docs.isnap.ai/?utm_source=github&utm_medium=readme&utm_campaign=imessage-inbox).
+
+</div>
