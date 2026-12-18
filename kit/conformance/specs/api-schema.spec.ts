@@ -164,8 +164,8 @@ test.describe('api-schema', () => {
       if (c.path === '/api/settings/webhooks' && c.method === 'POST' && !features.includes('webhook_admin')) continue;
       const headers: Record<string, string> = Object.fromEntries(Object.entries(c.headers).map(([k, v]) => [k, resolve(v)]));
       let body: Buffer | string | undefined;
-      if (c.body && 'json' in c.body) (body = resolve(JSON.stringify(c.body.json))), (headers['content-type'] = 'application/json');
-      else if (c.body && 'text' in c.body) (body = c.body.text), (headers['content-type'] = 'application/json');
+      if (c.body && 'json' in c.body) (body = resolve(JSON.stringify(c.body.json))), (headers['content-type'] ??= 'application/json');
+      else if (c.body && 'text' in c.body) (body = c.body.text), (headers['content-type'] ??= 'application/json');
       else if (c.body && 'multipart' in c.body) {
         const form = multipart(c.body.multipart.map((p) => ({ name: p.name, filename: p.filename, content_type: p.content_type, bytes: Buffer.from(p.content_base64, 'base64') })));
         (body = form.body), (headers['content-type'] = form.type);

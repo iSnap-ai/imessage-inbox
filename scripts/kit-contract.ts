@@ -161,7 +161,7 @@ function routes(schema: Json): Json {
     conventions: {
       json: 'Every JSON response has Content-Type application/json (a charset parameter is allowed) and Cache-Control: no-store, except GET /api/app-health (no Cache-Control required).',
       errors: { $ref: SCHEMA_REF + 'ApiErrorBody' },
-      auth: 'auth: needs the inbox_session cookie when APP_PASSWORD is set (401 not_signed_in on /api). csrf: a mutating request from another origin gets 403 bad_origin. open: skips the 503, CSRF and session checks.',
+      auth: 'auth: needs the inbox_session cookie when APP_PASSWORD is set (401 not_signed_in on /api). csrf: a mutating request from another origin gets 403 bad_origin. open: skips the 503 and session checks (the webhook receiver the CSRF check too).',
       isnap_errors: 'isnap_errors: iSnap refusals pass through with their status and code (an open set); a connection failure is 504 with body status 0.',
       common_errors: ['app_error', 'not_signed_in', 'bad_origin', 'app_password_required'],
     },

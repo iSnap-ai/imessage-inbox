@@ -29,6 +29,9 @@ const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
 const json = <T>(v: unknown): T | null => (typeof v === 'string' && v ? (JSON.parse(v) as T) : null);
 
+/** A LIKE pattern for "contains this text", used with ESCAPE '\\': %, _ and \\ in a search are ordinary characters. */
+const like = (text: string): string => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
 /**
  * The view's ChatHealth out of a chat's health, as iSnap sends it or as a row
  * holds it. iSnap's object also has `rule` and can gain fields; a served chat
@@ -542,13 +545,14 @@ export class Store {
       // LIKE folds A to Z only, so a name in another alphabet is tried as typed too.
       const typed = q.search.trim();
       const term = typed.toLowerCase();
-      const digits = term.replace(/[^\d+@a-z.]/g, '');
-      const by = ['ct.contact_name LIKE @typed', 'ct.contact_name LIKE @term'];
-      Object.assign(params, { typed: `%${typed}%`, term: `%${term}%` });
+      const by = ["ct.contact_name LIKE @typed ESCAPE '\\'", "ct.contact_name LIKE @term ESCAPE '\\'"];
+      Object.assign(params, { typed: like(typed), term: like(term) });
+      // With a letter or an @ it can be an email, which is compared as it is written; else a number, whatever its signs.
+      const handle = /[a-z@]/i.test(typed) ? term.replace(/\s/g, '') : typed.replace(/[^\d+]/g, '');
       // Nothing left for the handle (李, Жанна): names only. '%%' would match every chat.
-      if (digits) {
-        by.push('c.contact_handle LIKE @digits', 'c.handle_norm LIKE @digits');
-        params.digits = `%${digits}%`;
+      if (handle) {
+        by.push("c.contact_handle LIKE @handle ESCAPE '\\'", "c.handle_norm LIKE @handle ESCAPE '\\'");
+        params.handle = like(handle);
       }
       where.push(`(${by.join(' OR ')})`);
     }
@@ -754,7 +758,7 @@ export class Store {
   search(terms: string, limit = 50): MessageView[] {
     const rows = this.db
       .prepare(`SELECT data FROM messages WHERE body LIKE ? ESCAPE '\\' ORDER BY created_at DESC LIMIT ?`)
-      .all(`%${terms.replace(/[\\%_]/g, (c) => `\\${c}`)}%`, limit) as Row[];
+      .all(like(terms), limit) as Row[];
     return rows.map((r) => this.withLocal(json<MessageView>(r.data) as MessageView));
   }
 

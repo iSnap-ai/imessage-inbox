@@ -388,7 +388,7 @@ export class IsnapBackend implements InboxBackend {
     if (a.status !== 'ready' || !a.download_url) throw new BackendError({ status: 404, code: 'file_not_ready' });
     const res = await this.clients.rawFetch(a.download_url, { signal: AbortSignal.timeout(10 * 60_000) }).catch(() => null);
     if (!res || !res.ok || !res.body) throw new BackendError({ status: res?.status === 410 ? 410 : 502, code: res?.status === 410 ? 'attachment_expired' : 'download_failed' });
-    return { body: res.body, contentType: a.content_type, filename: a.filename, size: a.size_bytes };
+    return { body: res.body, contentType: a.content_type, filename: a.filename, size: statedLength(res) };
   }
 
   // ── status ────────────────────────────────────────────────────────────────
@@ -505,6 +505,17 @@ export class IsnapBackend implements InboxBackend {
       await call(() => this.ui.webhooks.update(id, { active: true }, this.o()));
     },
   };
+}
+
+/**
+ * The length of a download as the storage states it, else null (P-24). Never
+ * iSnap's `size_bytes`: it can be that of the file before a conversion, and a
+ * length that is too large makes the browser report a failed download. Behind
+ * a Content-Encoding the header counts the packed bytes, not the body's.
+ */
+function statedLength(res: Response): number | null {
+  const length = res.headers.get('content-encoding') ? null : res.headers.get('content-length');
+  return length && /^\d+$/.test(length) ? Number(length) : null;
 }
 
 function toRemoteLine(l: LineX): RemoteLine {

@@ -44,11 +44,11 @@ export async function runHttpCase(c: Omit<HttpCase, 'expect'>): Promise<HttpCase
   let body: BodyInit | null = null;
   const headers: Record<string, string> = Object.fromEntries(Object.entries(c.headers).map(([k, v]) => [k, v.replaceAll('{{host}}', HOST)]));
   if (c.body && 'json' in c.body) {
-    body = await resolve(JSON.stringify(c.body.json));
-    headers['content-type'] = 'application/json';
+    body = new TextEncoder().encode(await resolve(JSON.stringify(c.body.json)));
+    headers['content-type'] ??= 'application/json';
   } else if (c.body && 'text' in c.body) {
-    body = c.body.text;
-    headers['content-type'] = 'application/json';
+    body = new TextEncoder().encode(c.body.text);
+    headers['content-type'] ??= 'application/json';
   } else if (c.body && 'multipart' in c.body) {
     // By hand, as the conformance suite does: FormData leaves out a file name that is empty.
     const boundary = 'kit-http-cases-boundary';
@@ -129,6 +129,7 @@ export function httpCaseList(): Omit<HttpCase, 'expect'>[] {
     { name: 'lookup: an empty handle', method: 'POST', path: '/api/lookup', headers: ORIGIN, body: { json: { handle: '' } } },
     { name: 'lookup: a handle that is a number', method: 'POST', path: '/api/lookup', headers: ORIGIN, body: { json: { handle: 123 } } },
     { name: 'lookup: a known demo contact', method: 'POST', path: '/api/lookup', headers: ORIGIN, body: { json: { handle: AVERY } } },
+    { name: "lookup: a JSON body with another Content-Type (curl's default) reads the same", method: 'POST', path: '/api/lookup', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: { json: { handle: AVERY } } },
     // search
     { name: 'search: 1 character gives no results', method: 'POST', path: '/api/search', headers: ORIGIN, body: { json: { terms: 'P' } } },
     { name: 'search: 2 characters', method: 'POST', path: '/api/search', headers: ORIGIN, body: { json: { terms: 'PM' } } },

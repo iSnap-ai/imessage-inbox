@@ -322,6 +322,7 @@ export async function findNewChat(rt: Runtime, lineId: string, to: string, accep
 /**
  * P-46. Cancel a queued or held message. On 409 too_late_to_cancel, re-read:
  * when it reads `cancelled`, an earlier call (or an SDK retry) cancelled it.
+ * A re-read that fails says nothing new: the answer stays the 409.
  */
 export async function cancelMessage(rt: Runtime, id: string): Promise<MessageView> {
   let remote;
@@ -329,7 +330,7 @@ export async function cancelMessage(rt: Runtime, id: string): Promise<MessageVie
     remote = await rt.backend.cancel(id);
   } catch (err) {
     if (!(isBackendError(err) && err.code === 'too_late_to_cancel')) throw err;
-    const fresh = await rt.backend.getMessage(id);
+    const fresh = await rt.backend.getMessage(id).catch(() => null);
     if (!fresh || fresh.status !== 'cancelled') {
       if (fresh) rt.publish(rt.store.tx(() => applyRemoteMessage(rt.store, fresh)));
       throw err;
@@ -391,7 +392,7 @@ export async function openFile(rt: Runtime, id: string) {
       body: new ReadableStream<Uint8Array>({ start: (c) => (c.enqueue(new Uint8Array(bytes)), c.close()) }),
       contentType: archived.content_type,
       filename: archived.filename,
-      size: archived.size_bytes,
+      size: bytes.length,
     };
   }
   return rt.backend.openFile(id);

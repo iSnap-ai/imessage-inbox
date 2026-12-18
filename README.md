@@ -55,14 +55,14 @@ Open http://localhost:3000. With no env file it opens in demo mode: made-up line
 > In live mode every send reaches a real person, **even with an `isnap_test_` key**: iSnap has no simulated send.
 
 1. Create an API key in the [iSnap dashboard](https://platform.isnap.ai), for this deployment only. Your account needs an active line ([Getting a line](https://docs.isnap.ai/guides/getting-a-line)).
-2. Run `cp .env.example .env.local`, then set `INBOX_MODE=live` and `ISNAP_API_KEY`. Set `APP_PASSWORD` in `.env.local` even on your own machine, or run `npm run dev -- -H 127.0.0.1`: the dev server listens on every network interface. Every setting and its default is in [`.env.example`](.env.example).
+2. Run `cp .env.example .env.local`, then set `INBOX_MODE=live`, `ISNAP_API_KEY` and `APP_PASSWORD`. Live mode does not start without a password of at least 16 characters, also on your own machine: `openssl rand -base64 24` makes one. The network your computer is in can reach the server. Every setting and its default is in [`.env.example`](.env.example).
 3. Run `npm run dev`. The key stays on the server: no variable starts with `NEXT_PUBLIC_`. A line-scoped key is recommended, but it is not a security boundary: see [docs/keys.md](docs/keys.md).
 
 With no signing secret, the server reads iSnap's event stream, which needs no public URL. For webhooks (recommended in production), run `npm run webhook:create -- --url https://<your host>/api/webhooks/isnap` yourself. It subscribes to `message.*`, `reaction.*`, `typing_indicator.*`, `line.*`, `binding.released`, `pre_order.fulfilled` and `pool.member_added`, and writes `ISNAP_WEBHOOK_SECRET` into `.env.local` without showing it. iSnap refuses localhost URLs. `npm run webhook:rotate -- --id <subscription id>` replaces the secret ([Webhooks overview](https://docs.isnap.ai/webhooks/overview)).
 
 ### Deploy
 
-Run one long-running Node process, for example with the included `Dockerfile`, with a volume for `INBOX_DATA_DIR`. Set `APP_PASSWORD` (required for live mode in production), and create the webhook subscription with `npm run webhook:create`. Serverless hosts such as Vercel do not fit: they cannot hold the event stream open, and SQLite assumes a single instance.
+Run one long-running Node process, for example with the included `Dockerfile`, with a volume for `INBOX_DATA_DIR`. Set `APP_PASSWORD` (live mode needs one of at least 16 characters: `openssl rand -base64 24`), and create the webhook subscription with `npm run webhook:create`. Serverless hosts such as Vercel do not fit: they cannot hold the event stream open, and SQLite assumes a single instance.
 
 ## How it works
 
@@ -79,7 +79,7 @@ Demo mode replaces iSnap with a fictional one inside the process that emits the 
 
 ## Status: what works today
 
-Checked at commit f6382b6 (17 December 2026) in demo mode at 1440 px and 390 px wide. Live mode was not part of the check. This section is updated as features land.
+Checked on 17 December 2026 in demo mode at 1440 px and 390 px wide. Live mode was not part of the check. This section is updated as features land.
 
 - **Works:** three panes and the line switcher; the conversation list with search by name or number and filters; threads with quoted replies, tapbacks, effects and details; sending with Delivered, Read and "Went as SMS"; held messages with why and when they leave; failed messages with Send again; new conversations with an iMessage lookup; files, voice-note recording and contact cards; typing both ways; read-only group chats; sending limits; live updates; settings and webhook replay; dark mode.
 - **Partly:** the phone layout (no line panel, and a thread opens just short of its newest message); read receipts (a message that arrives in the open thread stays unread); the line panel's quiet hours when they cross midnight; voice-note playback (`.caf` plays only in Safari); Cancel on a held message (it can send a typing indicator when the text returns to the composer); the demo wording on New conversation; the contact header on a released shared line; queue row numbers.

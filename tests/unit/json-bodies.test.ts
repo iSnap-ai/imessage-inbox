@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { resetDemo } from '@/scripts/kit/vectors/http-run';
 import { route } from '@/scripts/kit/router';
 
@@ -56,5 +56,56 @@ describe('JSON bodies that are not objects', () => {
     expect([extra.status, (await extra.json()).message.effect]).toEqual([202, { type: 'bubble', name: 'slam' }]);
     expect((await post(4, `"other":${deep}`)).status).toBe(202);
     expect((await send('/api/search', '['.repeat(20_000) + ']'.repeat(20_000))).status).toBe(200);
+  });
+});
+
+describe('the size of a body (P-9)', () => {
+  /** A JSON body of exactly `bytes` bytes: spaces change nothing. */
+  const padded = (json: string, bytes: number) => json + ' '.repeat(bytes - Buffer.byteLength(json));
+  const status = async (path: string, body: BodyInit, headers: Record<string, string> = {}) => {
+    const answer = await route('POST', path, { headers, body });
+    return `${answer.status} ${((await answer.json()) as { error?: { code: string } }).error?.code ?? 'ok'}`;
+  };
+
+  it('4,000,000 bytes pass, one more is 400 invalid_json, where the body is optional too', async () => {
+    await resetDemo();
+    const chats = (await (await route('GET', '/api/chats')).json()).items as { id: string }[];
+    for (const [path, json] of [['/api/search', '{"terms":"x"}'], ['/api/chats', '{}'], [`/api/chats/${chats[0]!.id}/read`, '{}']] as const) {
+      expect(await status(path, padded(json, 4_000_000)), path).toBe('200 ok');
+      expect(await status(path, padded(json, 4_000_001)), path).toBe('400 invalid_json');
+    }
+    expect(await status('/api/search', `{"terms":"${'é'.repeat(2_000_000)}"}`), 'bytes, not characters').toBe('400 invalid_json');
+  });
+
+  it('signing in reads no more than that either', async () => {
+    vi.stubEnv('APP_PASSWORD', 'conformance-pass');
+    try {
+      const right = JSON.stringify({ password: 'conformance-pass' });
+      expect(await status('/api/login', padded(right, 4_000_001))).toBe('400 invalid_json');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('counts a body that states no length, and reads no further than the limit', async () => {
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      async pull(c) {
+        if (sent >= 6_000_000) return c.close();
+        if (sent > 4_200_000) await new Promise((r) => setTimeout(r, 5));
+        sent += 100_000;
+        c.enqueue(new Uint8Array(100_000).fill(32));
+      },
+    });
+    expect(await status('/api/search', endless)).toBe('400 invalid_json');
+    expect(sent).toBeLessThan(4_600_000);
+  });
+
+  it('a body is JSON whatever its Content-Type says', async () => {
+    await resetDemo();
+    for (const headers of [{ 'content-type': 'application/x-www-form-urlencoded' }, { 'content-type': 'text/plain' }, { 'content-type': 'not a type' }, {}] as Record<string, string>[]) {
+      const answer = await route('POST', '/api/search', { headers, body: new TextEncoder().encode('{"terms":5}') });
+      expect((await answer.json()).error.issues, JSON.stringify(headers)).toEqual([{ path: 'terms', code: 'invalid' }]);
+    }
   });
 });

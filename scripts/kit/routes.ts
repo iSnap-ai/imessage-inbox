@@ -23,7 +23,7 @@ export interface Operation {
   auth: boolean;
   /** Refused with 403 bad_origin from another origin (PORTING.md, CSRF). */
   csrf: boolean;
-  /** Skips the 503, CSRF and session checks: its own authentication, or none needed. */
+  /** Skips the 503 and session checks, the webhook receiver the CSRF check too: its own authentication, or none needed. */
   open?: boolean;
   query?: Record<string, { schema: object; note?: string }>;
   request?:
@@ -214,7 +214,7 @@ export const OPERATIONS: Operation[] = [
     auth: false, csrf: false, open: true,
     request: { raw: { headers: ['webhook-id', 'webhook-timestamp', 'webhook-signature'], note: 'Standard Webhooks; verify the raw body bytes.' } },
     responses: { 204: { empty: true }, 400: { empty: true } }, errors: [],
-    notes: ['Never 410. 400 when verification fails, when no secret is set, and in demo mode.'],
+    notes: ['Never 410. 400 when verification fails, when no secret is set, in demo mode, and to a body over 5,000,000 bytes.'],
   },
   // ── anything else ─────────────────────────────────────────────────────────
   {

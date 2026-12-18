@@ -15,6 +15,7 @@ import { patchFor } from '@/lib/live';
 import type { Runtime } from '@/lib/runtime';
 import type { RemoteChat, RemoteLine, RemoteMessage } from '@/lib/backend/types';
 import type { CapabilityState } from '@/lib/view';
+import { wellFormed } from './text';
 
 export const TABLES = ['events_seen', 'inbox_events', 'lines', 'attention', 'chats', 'chat_keys', 'contacts', 'messages', 'reactions', 'pending_sends', 'sync_state', 'change_log', 'archived_files'];
 
@@ -158,7 +159,7 @@ export async function runIngest(c: Pick<IngestCase, 'now' | 'store' | 'remote' |
   return {
     result,
     change_log: (after.change_log ?? []) as IngestCase['expect']['change_log'],
-    patches,
+    patches: wellFormed(patches),
     calls,
     events_seen: after.events_seen ?? [],
     inbox_events: after.inbox_events ?? [],
@@ -225,6 +226,18 @@ export async function ingestVectors() {
       event: env('evt_KitIngest0000000000000140', 'message.received', { message: inbound(IN, { created_at: '2026-12-01T12:00:04+02:00', delivered_at: '2026-12-01T10:00:04Z' }), chat_id: CHAT, contact_name: 'Avery Example', received_at: '2026-12-01T12:00:04+02:00' }).replace(`"created_at":"${T(5)}"`, '"created_at":"2026-12-01T10:00:05Z"'),
     },
     { name: 'owned_since is compared as a time: 12:00:01+02:00 is before 10:00:03Z', setup: { ownedSince: T(3) }, event: env('evt_KitIngest0000000000000141', 'message.delivered', { message: msg(OURS, { status: 'delivered', created_at: '2026-12-01T12:00:01+02:00', delivered_at: T(2), service: 'iMessage' }) }) },
+    {
+      name: 'a text and a name cut inside an emoji (half a surrogate pair) lose no message',
+      setup: {},
+      event: env('evt_KitIngest0000000000000142', 'message.received', { message: inbound(IN, { body: 'See you \ud83d' }), chat_id: CHAT, contact_name: '\ude00 Avery Example', received_at: T(4) }),
+    },
+    {
+      name: 'a key named twice: the last one counts',
+      setup: {},
+      event: env('evt_KitIngest0000000000000143', 'message.received', { message: inbound(IN), chat_id: CHAT, contact_name: 'Avery Example', received_at: T(4) })
+        .replace('"contact_name":', '"contact_name":"Someone Else","contact_name":')
+        .replace('"body":', '"body":"Another text","body":'),
+    },
     { name: 'a message event missing fields the reducer needs is ignored', setup: {}, event: env('evt_KitIngest0000000000000131', 'message.sent', { message: { id: OURS, line_id: LINE } }) },
     { name: 'a body that is not an event is rejected', setup: {}, event: '{"hello":"world"}' },
     {
@@ -256,7 +269,7 @@ export async function ingestVectors() {
   }
   return {
     note:
-      'Golden cases for the event pipeline with the clock fixed at now. Load store into empty tables of kit/schema.sql (each row as given; JSON columns hold the shapes PORTING.md names), then process event exactly as delivered. remote lists what GET /v1/chats/{id} and GET /v1/messages/{id} answer (a fetched chat has the full iSnap health, rule included, and its patch only the fields of the ChatHealth view); any other id answers 404, and a message id listed in remote.fails answers 503 (a read that fails with anything but a 404). expect.result is the outcome (applied, duplicate, ignored, out_of_scope, dropped, deferred or rejected; deferred is an event kept in inbox_events to run again, with or without deferred_for: whoever runs a stored body deletes its row afterwards, except then); change_log the rows appended (seq from 1); patches what the browser live channel sends, in order (seq null: a frame with no id); calls the line-list refreshes, attention refreshes, chat reads and message reads the pipeline made, counting the refreshes it asks for after its transaction (PORTING.md P-47 step 8): they are requested, not awaited, so let them start before reading the counts (the reference waits one turn of its event loop); events_seen and inbox_events the rows afterwards.',
+      'Golden cases for the event pipeline with the clock fixed at now. Load store into empty tables of kit/schema.sql (each row as given; JSON columns hold the shapes PORTING.md names), then process event exactly as delivered. remote lists what GET /v1/chats/{id} and GET /v1/messages/{id} answer (a fetched chat has the full iSnap health, rule included, and its patch only the fields of the ChatHealth view); any other id answers 404, and a message id listed in remote.fails answers 503 (a read that fails with anything but a 404). expect.result is the outcome (applied, duplicate, ignored, out_of_scope, dropped, deferred or rejected; deferred is an event kept in inbox_events to run again, with or without deferred_for: whoever runs a stored body deletes its row afterwards, except then); change_log the rows appended (seq from 1); patches what the browser live channel sends, in order (seq null: a frame with no id; a text cut inside an emoji (half a surrogate pair) is U+FFFD here: a version that keeps the half replaces it before it compares (PORTING.md P-55)); calls the line-list refreshes, attention refreshes, chat reads and message reads the pipeline made, counting the refreshes it asks for after its transaction (PORTING.md P-47 step 8): they are requested, not awaited, so let them start before reading the counts (the reference waits one turn of its event loop); events_seen and inbox_events the rows afterwards.',
     tables: TABLES,
     cases,
   };

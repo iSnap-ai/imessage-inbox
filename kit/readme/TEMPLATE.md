@@ -72,7 +72,7 @@ Open http://localhost:{{PORT_DEFAULT}}. With no settings it opens in demo mode: 
 ### Connect your iSnap line
 
 1. Create an API key in the [iSnap dashboard](https://platform.isnap.ai), for this deployment only. Your account needs an active line ([Getting a line](https://docs.isnap.ai/guides/getting-a-line)).
-2. Set `INBOX_MODE=live` and `ISNAP_API_KEY`, and set `APP_PASSWORD` (required for live mode in production). The key stays on the server: the browser never sees it.
+2. Set `INBOX_MODE=live`, `ISNAP_API_KEY` and `APP_PASSWORD`. Live mode does not start without a password of at least 16 characters, also on your own machine: `openssl rand -base64 24` makes one. The network your computer is in can reach the server. The key stays on the server: the browser never sees it.
 3. Start the server again.
 
 <!-- STACK: where settings go for this stack (an env file, environment variables), in one sentence. -->
@@ -104,8 +104,8 @@ Every version reads the same settings.
 | `ISNAP_EVENTS` | `auto`, `stream`, `webhook`; `auto` = webhook when a secret is set, else stream | `auto` |
 | `ISNAP_WEBHOOK_SECRET` | comma-separated `whsec_…`, for a rotation | none |
 | `ISNAP_FEED_POLL_SECONDS` | seconds between catch-up reads in webhook mode | 300 |
-| `APP_PASSWORD` | the sign-in password; empty means no sign-in | empty |
-| `APP_SESSION_SECRET` | 32 characters or more to sign sessions | derived from `APP_PASSWORD` |
+| `APP_PASSWORD` | the sign-in password; live mode needs at least 16 characters (`openssl rand -base64 24`) | required in live mode; empty in demo mode: no sign-in |
+| `APP_SESSION_SECRET` | 32 characters or more to sign sessions (`openssl rand -base64 32`); a shorter one is refused | derived from `APP_PASSWORD` |
 | `INBOX_DATA_DIR` | folder holding the database (`inbox.sqlite`, or `demo.sqlite` in demo mode) | none in demo mode, `./data` in live mode |
 | `INBOX_RETENTION_DAYS` | days of messages kept | 30 |
 | `INBOX_READ_RECEIPTS` | `open`, `manual` | `open` |
@@ -116,10 +116,10 @@ Every version reads the same settings.
 | `DEMO_SPEED` | number, floor 0.1 | 1 |
 | `DEMO_AUTOPLAY` | on unless `false` | on |
 | `DEMO_FAIL_RATE` | 0 to 1 | 0.1 |
-| `INBOX_ENV` | `production` turns on the production rules | unset |
+| `INBOX_ENV` | `production` marks the session cookie `Secure` (for HTTPS) | unset |
 | `PORT` | listen port | {{PORT_DEFAULT}} |
 
-The server refuses to start in live mode without a key, with webhook events and no secret, or in production without `APP_PASSWORD`.
+In live mode the server refuses to start without a key, without an `APP_PASSWORD` of at least 16 characters, or with webhook events and no secret.
 
 <!-- STACK: remove the INBOX_ARCHIVE_ATTACHMENTS row if this version leaves the archive out (see "Not in this version yet"). -->
 
@@ -129,7 +129,7 @@ The server refuses to start in live mode without a key, with webhook events and 
 
 ## Deploy
 
-<!-- STACK: the requirements (one long-running process, a volume for INBOX_DATA_DIR, APP_PASSWORD, the webhook subscription), the Dockerfile, and only the setups that were actually tested. -->
+<!-- STACK: the requirements (one long-running process, a volume for INBOX_DATA_DIR, APP_PASSWORD with the command that makes one, the webhook subscription), the Dockerfile, and only the setups that were actually tested. -->
 
 ## Tests
 

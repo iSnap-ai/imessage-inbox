@@ -33,7 +33,7 @@ What the 2.4.0 types settled while building:
 | Hold wording | One file, `lib/copy/holds.ts`, for the owner to review. |
 | Opted-out contacts: does iSnap refuse the send? | The app only warns: the composer asks before sending to an opted-out contact. |
 | Trial keys | Trial mode is not built. A trial key is recognized and shown as such; attachments and cards are gated off for it. |
-| App authentication | A shared password with an HMAC-signed session cookie when `APP_PASSWORD` is set; open otherwise (demo and local development). Live mode in production refuses to serve without a password. |
+| App authentication | A shared password with an HMAC-signed session cookie when `APP_PASSWORD` is set. Live mode does not start without a password of at least 16 characters, in production or not; only demo mode can be open. |
 | Privacy defaults | Local message history 30 days (`INBOX_RETENTION_DAYS`); received files are not copied (`INBOX_ARCHIVE_ATTACHMENTS=false`). |
 | Direct browser upload to `upload_url` | Not used: files go through the server, and `upload_url` never reaches the browser. |
 | "Send later" at a chosen time | Not built: the send body has no send-time field, and holding messages in the app would need a job runner. |

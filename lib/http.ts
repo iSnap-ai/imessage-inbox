@@ -1,5 +1,6 @@
 import 'server-only';
 import { isBackendError } from '@/lib/backend/errors';
+import { JSON_BODY_MAX, readText } from '@/lib/body';
 import { log } from '@/lib/log';
 import type { ApiErrorBody } from '@/lib/view';
 
@@ -67,6 +68,13 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** The text of a JSON body, whatever its Content-Type. One over 4,000,000 bytes is 400 invalid_json on every route. */
+async function jsonText(req: Request): Promise<string> {
+  const text = await readText(req, JSON_BODY_MAX);
+  if (text === null) throw new AppError(400, 'invalid_json');
+  return text;
+}
+
 /**
  * A JSON body (P-9): a body that is missing or not JSON is 400 invalid_json;
  * JSON that is not an object (an array, a string, a number, true, false or
@@ -75,7 +83,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 export async function readJson<T>(req: Request): Promise<T> {
   let data: unknown;
   try {
-    data = await req.json();
+    data = JSON.parse(await jsonText(req));
   } catch {
     throw new AppError(400, 'invalid_json');
   }
@@ -84,7 +92,13 @@ export async function readJson<T>(req: Request): Promise<T> {
 
 /** An optional JSON body (P-9): missing, not JSON or not an object is `{}`. */
 export async function readOptionalJson<T>(req: Request): Promise<T> {
-  const data: unknown = await req.json().catch(() => ({}));
+  const text = await jsonText(req);
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = {};
+  }
   return (isObject(data) ? data : {}) as T;
 }
 

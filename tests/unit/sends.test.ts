@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { openDatabase } from '@/lib/store/db';
 import { Store } from '@/lib/store/queries';
 import { Bus } from '@/lib/events/bus';
-import { send } from '@/lib/inbox';
+import { cancelMessage, send } from '@/lib/inbox';
 import { errorBody } from '@/lib/http';
 import { BackendError, connectionError } from '@/lib/backend/errors';
 import { ingestRaw } from '@/lib/events/ingest';
@@ -132,5 +132,27 @@ describe('sends (P-40)', () => {
     now += 20 * 60_000;
     expect((await send(late, draft)).message.id).toBe('msg_Found0000000000000000002');
     expect(since).toEqual(['2026-12-01T09:59:00.000Z']);
+  });
+});
+
+describe('a cancel that comes too late (P-46)', () => {
+  const id = 'msg_Late00000000000000000001';
+  const late = new BackendError({ status: 409, code: 'too_late_to_cancel' });
+  const cancel = (reread: () => Promise<RemoteMessage | null>) => {
+    const { rt, store } = runtime({ cancel: async () => Promise.reject(late), getMessage: reread });
+    return { store, answer: cancelMessage(rt, id) };
+  };
+
+  it('answers the 409 when the message cannot be read again, whatever the reason', async () => {
+    for (const reread of [async () => null, async () => Promise.reject(connectionError('timeout')), async () => Promise.reject(new BackendError({ status: 503, code: 'internal_error' }))]) {
+      await expect(cancel(reread).answer).rejects.toBe(late);
+    }
+  });
+
+  it('stores the copy that was read and answers the 409; a copy that is cancelled is a success', async () => {
+    const sent = cancel(async () => message({ id, status: 'sent', sent_at: '2026-12-01T10:00:02Z' }));
+    await expect(sent.answer).rejects.toBe(late);
+    expect(sent.store.storedMessage(id)?.status).toBe('sent');
+    expect((await cancel(async () => message({ id, status: 'cancelled' })).answer).status).toBe('cancelled');
   });
 });

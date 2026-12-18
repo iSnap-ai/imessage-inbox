@@ -114,9 +114,19 @@ other field in it (for a wrong one the path is `effect` or `effect.<field>`).
 type as P-32 says (`validation_failed`; its issues may be empty or name the
 field).
 
-**P-9. Optional bodies.** `POST /api/chats` and `POST /api/chats/{id}/read`
+**P-9. JSON bodies.** `POST /api/chats` and `POST /api/chats/{id}/read`
 read a body that is missing or not JSON as `{}`. Every other JSON route answers
 400 `invalid_json` to a body that is missing or not JSON.
+
+A body is JSON whatever its `Content-Type`: curl's default type, `text/plain`
+or none reads the same. (The origin check, P-21, is what stops other
+websites.)
+
+A JSON body has at most 4,000,000 bytes, that of `POST /api/login` included.
+The limit itself passes; one byte more is 400 `invalid_json` or 413, also on
+the two routes whose body is optional. Count the bytes while you read them (a
+chunked body has no `Content-Length`), and keep none past the limit. Uploads
+have their own limit (P-33).
 
 A body that is JSON but not an object (a list, a string, a number, `true`,
 `false` or `null`) is read as `{}` on every route, so the field checks answer
@@ -179,22 +189,29 @@ operation, and iSnap's codes pass through as well):
 
 **P-13. The order of checks**, before any route runs, for every request:
 
-1. An **open path** (`/api/webhooks/isnap`, `/api/app-health`) skips every
-   check below.
-2. **503** (P-22).
-3. **CSRF** (P-21), for a mutating request to `/api/*`.
-4. A **login path** (`/login`, `/api/login`) skips the session check.
+1. The **webhook receiver** (`/api/webhooks/isnap`) skips every check below:
+   its signature is its authentication.
+2. **503** (P-22), but for the health check (`/api/app-health`) and
+   `/assets/*`.
+3. **CSRF** (P-21), for every mutating request, whatever its path.
+4. The health check, the **login paths** (`/login`, `/api/login`) and
+   `/assets/*` (the UI's files, so that the login page can load its script and
+   styles) skip the session check.
 5. **Session** (P-20), only when `APP_PASSWORD` is set.
 
-`/assets/*` (the UI's files) skips every check, so the login page can load its
-script and styles. The reference serves its own static files the same way.
+What skips a check is an exact match, on the same path that the router uses to
+pick the route. The reference serves its own static files the way `/assets/*`
+is served here.
 
-**P-14. `APP_PASSWORD`** is read trimmed; empty means no login (the app is
-open). `APP_SESSION_SECRET` is read as given: not trimmed, so spaces around it
-are part of the key.
+**P-14. `APP_PASSWORD`** is read trimmed. Live mode does not start without one
+of at least 16 characters, whatever the environment (P-59). In demo mode any
+length will do, and empty means no login (the app is open).
+`APP_SESSION_SECRET` is read as given: not trimmed, so spaces around it are
+part of the key. One that is set but has fewer than 32 characters stops the
+start in both modes (P-59); empty counts as not set.
 
-**P-15. The session key.** When `APP_SESSION_SECRET` has at least 32
-characters it is the key text. Otherwise the key text is
+**P-15. The session key.** `APP_SESSION_SECRET` is the key text when it is
+set. Otherwise the key text is
 `base64url(SHA-256("inbox-session:" + APP_PASSWORD))`, unpadded. The HMAC key
 is the UTF-8 bytes of the key text (not the decoded digest). Changing the
 password ends every session.
@@ -239,25 +256,28 @@ token.
   percent-escapes kept: `/inbox/a%20b` gives `next=%2Finbox%2Fa%2520b`), and
   writes it as `URLSearchParams` does (`application/x-www-form-urlencoded`:
   every byte except `A-Z a-z 0-9 * - . _` as `%XX`, a space as `+`, so `~` is
-  `%7E`). The login page decodes `next` once and goes there. Another encoding
-  is allowed when it decodes to the raw path, or to the path decoded once
-  (`/inbox/a b`): ids hold no `%`, `/` or space, so the page is the same. The
-  suite compares `next` after one decoding.
+  `%7E`). The login page decodes `next` once and goes there when it starts
+  with `/` and, read as a URL, stays on this origin; else it opens `/inbox`.
+  Another encoding is allowed when it decodes to the raw path, or to the path
+  decoded once (`/inbox/a b`): ids hold no `%`, `/` or space, so the page is
+  the same. The suite compares `next` after one decoding.
 
-**P-21. CSRF.** A request whose method is not GET, HEAD or OPTIONS, to a path
-under `/api/`, must come from this origin:
+**P-21. CSRF.** A request whose method is not GET, HEAD or OPTIONS, whatever
+its path, must come from this origin:
 - With an `Origin` header: parse it as a URL; its host (with the port) must
   equal `X-Forwarded-Host` when that header is present, else `Host`. An
   `Origin` that does not parse (for example `null`) is refused.
 - Without `Origin`: refused only when `Sec-Fetch-Site` is `cross-site`.
 
-A refused request gets 403 `bad_origin`. The webhook receiver is exempt (it
-is an open path). Unknown `/api` paths are checked too (CSRF comes before the
-404).
+A refused request gets 403 `bad_origin`. Only the webhook receiver is exempt,
+by its exact path. The check does not ask whether the path is under `/api/` or
+names a route: it comes before the 404, and one path can be spelled in more
+than one way.
 
-**P-22. 503.** Live mode in production with no `APP_PASSWORD` refuses to
-start (P-59). If such a process runs anyway, every request except the open
-paths and `/assets/*` gets 503 `app_password_required`.
+**P-22. 503.** Live mode with no `APP_PASSWORD` refuses to start (P-59). If
+such a process runs anyway, in any environment, every request except those of
+the webhook receiver, the health check and `/assets/*` gets 503
+`app_password_required`.
 
 ## 4. Site headers and the UI
 
@@ -284,11 +304,12 @@ Cache-Control: private, no-store
 X-Content-Type-Options: nosniff
 Content-Security-Policy: sandbox
 Content-Disposition: <inline|attachment>; filename*=UTF-8''<name>
-Content-Length: <size, when known>
+Content-Length: <the length the storage sends, else left out>
 ```
 
 - `inline` only when the type matches `^(image/(jpeg|png|gif|webp)|video/mp4|audio/.+)$`; everything else is `attachment` (a received HTML or SVG file must never run on this origin).
 - `<name>` is the file name percent-encoded like JavaScript's `encodeURIComponent`, then `'`, `(`, `)` and `*` encoded too (`%27`, `%28`, `%29`, `%2A`).
+- Never iSnap's `size_bytes` as the length: the two can differ (audio is converted), and with a length that is too large the browser reports a failed download. Behind a `Content-Encoding` that your client undoes, the storage's number is not that of the bytes you send: leave it out then too.
 - No site `Content-Security-Policy` on this route: its CSP is `sandbox` alone. A framework that adds the site headers to every answer must leave this route out of its CSP; the site's `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY` may stay (the reference sends neither).
 - The bytes stream through the server: the iSnap `download_url` never reaches the browser.
 - With the archive on (P-3), an archived copy is served first.
@@ -432,11 +453,18 @@ stored value.
 5. No bytes: 400 `file`/`empty`. More than `INBOX_MAX_UPLOAD_BYTES`: 413 `file_too_large`. An `audio/*` file over 52,428,800 bytes: 413 `audio_too_large`.
 6. Register it with iSnap (a new key per upload), PUT the bytes to `upload_url` with its `required_headers` and no API key, and answer 201 `{attachmentId, warnings}`. The browser polls `GET /api/attachments/{id}`; `upload_url` and `download_url` never reach it.
 
+The UI compares the size of a file with `max_upload_bytes` (`GET /api/app`)
+before it sends anything, and refuses a larger one with the words of
+`file_too_large`. The server checks all the same.
+
 **P-34. The conversation list** (`GET /api/chats`, or `POST /api/chats` with
 the same fields in the body so search terms never sit in a URL) comes from the
 store, 50 per page:
 - `line` limits to one line; otherwise the lines of `ISNAP_LINE_IDS` (all when empty). `filter`: `unread` (unread > 0), `health` (`at_risk`, `critical` or `opted_out`), anything else is all.
-- `search` (trimmed) matches the contact name or the handle. The name: `LIKE %term%`, with the term as typed or in lower case (SQLite folds only A to Z, so a name in another alphabet is found as it is written; a version may fold more). The handle: `LIKE` with the term in lower case, stripped to digits, `+`, `@`, `a` to `z` and dots. When nothing is left of it (a search for 李 or Жанна), leave the handle out: `LIKE '%%'` would list every chat.
+- `search` (trimmed) matches the contact name or the handle, as text contained in it. `%`, `_` and `\` in a term are ordinary characters: escape them (`LIKE … ESCAPE '\'`), for the name and for the handle.
+  - The name: with the term as typed or in lower case (SQLite folds only A to Z, so a name in another alphabet is found as it is written; a version may fold more).
+  - The handle: a term with an `@` or a letter `a` to `z`, in any case, can be an email. Compare it in lower case, with only the white space taken out: `john_doe-1@example.com` is found by its own text. Any other term is a number: strip it to digits and `+`.
+  - When nothing is left for the handle (a search for 李 or Жанна), leave the handle out: `LIKE '%%'` would list every chat.
 - Order: `last_message_at` descending, then id descending. `cursor` is base64url of `<last_message_at>|<id>` of the last item; a malformed cursor starts at page 1; `next_cursor` is null on the last page.
 - A chat whose `last_message_at` is before its line's `owned_since` is left out.
 
@@ -540,7 +568,8 @@ libphonenumber-js 1.13).
 
 **P-46. Other writes.** Cancel (`DELETE /api/messages/{id}`): on 409
 `too_late_to_cancel`, re-read; `cancelled` there counts as success, anything
-else stores the fresh copy and answers the 409. Reactions: a new idempotency
+else stores the fresh copy and answers the 409. A re-read that fails gives no
+fresh copy: the answer is the 409, not the error of the re-read. Reactions: a new idempotency
 key per action. Lookup: the handle is normalized, and `from_line_id` is sent
 only for a line that can check (not BYOD, or BYOD with `lookup_probe`
 active). Contact card: the client's `key` is the Idempotency-Key, never
@@ -611,8 +640,8 @@ member. A message with no chat id is placed by its line and contact.
 - `binding.released`: the chat of that line and contact gets `binding_released_at` (any reason counts).
 
 **P-53. Webhook receiver** (`POST /api/webhooks/isnap`):
-- Read the raw body before any JSON binding. Verify it (P-54) against every secret of `ISNAP_WEBHOOK_SECRET`.
-- Answer 400 with an empty body when verification fails, when no secret is set, and in demo mode. Never 410: it turns the subscription off.
+- Read the raw body before any JSON binding, at most 5,000,000 bytes of it, counted while you read (a chunked body has no `Content-Length`). The limit itself passes. Verify it (P-54) against every secret of `ISNAP_WEBHOOK_SECRET`.
+- Answer 400 with an empty body when it has one byte more, when verification fails, when no secret is set, and in demo mode. Never 410: it turns the subscription off.
 - `webhook.test`: 204, not stored.
 - Otherwise store the raw body in `inbox_events` (a duplicate `event_id` is ignored), answer 204 with an empty body, and process it after the answer. Delete the row only once its event has been processed: not when the pipeline has just kept it (`deferred`, P-49), and not when processing fails. At start and every 60 s, process the rows left, all but those that wait for a message of ours still `queued` or `scheduled` (P-49).
 - In live mode the receiver works whenever a secret is set, whatever `ISNAP_EVENTS` says.
@@ -638,6 +667,7 @@ level and publish nothing.
 - Requests: `Authorization: Bearer <ISNAP_API_KEY>`, `Accept: application/json`, `Content-Type: application/json` with a body, `User-Agent: imessage-inbox-<lang>/<version>`. An `Idempotency-Key` on every POST, PATCH and DELETE (the caller's when given, else one the client makes), the same on every retry. Query strings keep insertion order; path segments are percent-encoded. A path prefix on `ISNAP_BASE_URL` is kept.
 - Answers are `{success, data, error, trace_id, request_id}`; return `data`. Keep unknown fields and enum values: never fail on them (a chat and a message keep every field iSnap sent, as far as the store: a served view has only the fields of its schema, P-6). Models accept every type of `openapi.subset.json`: arrays as arrays, every nullable field as null (the subset types three arrays of strings the public spec leaves untyped: `Line.capabilities`, `Webhook.events`, `Webhook.line_ids`). Each list comes from its own key: `GET /v1/lines/my` `{lines}`, `GET /v1/attention` `{entries}`, `GET /v1/webhooks` `{webhooks}`, the pages and the other lists `{items}`.
 - A required list (`lines`, `entries`, `webhooks`, `items`) that is missing or null makes the answer an error: `invalid_response`, kind `api`, with the HTTP status of the answer. Never read it as an empty list: the lines refresh would then mark every line as no longer in your lines.
+- A text cut inside an emoji (half a surrogate pair) or a key named twice never loses an answer, a page of them or an event (P-47): the half pair is kept or becomes U+FFFD, and the last of two equal keys counts. The vectors give U+FFFD: a test of a version that keeps the half pair replaces it before it compares.
 - `null` stays `null` wherever the view has one; it is never read as `false`, `""`, `{}` or `[]`: `is_new_contact` of a queue item, `event_type` of a delivery, `runtime_capabilities` of a line's health (not reported) and its `warnings` (not measured, never "no warning"). Two views have no null: a queue item with no text has the body `""`, and a subscription whose `events` is null or missing has `[]`.
 - `GET /v1/health` is the exception: a bare body `{status, timestamp, checks}`, without the envelope, on 200 and on 503. A 503 with `status: "degraded"` is an answer, not an error. Any other status, or a body that is not JSON, is the status `unknown`.
 - Errors: the status and code of `error` (no code: `http_<status>`; no envelope: the HTTP status and `unknown_error`; a body that is not JSON: `invalid_response`), `retry_after` as sent, the issues with array paths joined by `.`, and `trace_id` and `request_id` (from the body, else the `X-Trace-Id` and `X-Request-Id` headers). Never keep `message`.
@@ -667,7 +697,10 @@ with no secret): one stream per process,
 `ISNAP_FEED_POLL_SECONDS` (at least 30): note the start time, walk every page
 of `GET /v1/webhooks/events?since=<last start − 10 min>` (the first time,
 now − 71 h), process the events not in `events_seen`, oldest first, and save
-the start time only after a full walk. A poll that falls in a pause (P-55) is
+the start time only after a full walk. The feed lists newest first: turn the
+list round before you sort it by time, or a stable sort runs events of the
+same time newest first, and "offline" then "connected" within one second ends
+as offline. A poll that falls in a pause (P-55) is
 not skipped: it runs when the pause ends, and the interval starts again from
 there. No answer, however odd, ends the polling: log it and go on.
 
@@ -678,7 +711,7 @@ there. No answer, however odd, ends the polling: log it and go on.
   3. Per listed line, messages since `since` (100 per page); a new inbound message counts as unread, except on the first run.
   4. Outbound messages not final and younger than 72 h: re-read up to 50, open chats first.
   5. Refresh attention, publish the changes, save t0 as the last sync. A failure saves nothing.
-- A reconcile runs after every (re)open of the stream, and in webhook mode once at start (and on request: `webhook_admin`). When the last run failed, the next 5-minute job that refreshes the lines and attention with success runs another after them, and so on until one succeeds, in both event modes. Like every job it does not start while paused, also when the pause began during that refresh, and the one at start in webhook mode waits for the end of a pause. One run at a time holds across the jobs and the request for one (`webhook_admin`), and a browser that goes away does not end the run it asked for. The result of the last run need not survive a restart, since a start runs a reconcile anyway: keep it where you keep the pause (in memory in the reference; a version whose jobs run in another process shares it).
+- A reconcile runs after every (re)open of the stream, and in webhook mode once at start (and on request: `webhook_admin`). When the last run failed, the next 5-minute job that refreshes the lines and attention with success runs another after them, and so on until one succeeds, in both event modes. Like every job it does not start while paused, also when the pause began during that refresh, and the one at start in webhook mode waits for the end of a pause. The one asked for ("Catch up now") is a person's request and starts at once, paused or not. One run at a time holds across the jobs and the request for one (`webhook_admin`), and a browser that goes away does not end the run it asked for. The result of the last run need not survive a restart, since a start runs a reconcile anyway: keep it where you keep the pause (in memory in the reference; a version whose jobs run in another process shares it).
 - Jobs: at start, refresh the lines (forced), process stored webhook events, start the event source, and run retention. Every 5 min refresh the lines and attention (then a reconcile when the last one failed); every 60 s process stored webhook events; hourly forget `events_seen` older than 7 days and pending sends older than 72 h; daily delete messages older than `INBOX_RETENTION_DAYS` (and their archived files). The jobs skip while paused (P-55).
 - The `webhook create` and `webhook rotate` commands start no server, job or stream, and are never run in tests.
 
@@ -695,8 +728,8 @@ there. No answer, however odd, ends the polling: log it and go on.
 | `ISNAP_EVENTS` | `auto`, `stream`, `webhook` (trimmed); `auto` is `webhook` when a secret is set, else `stream` | `auto` |
 | `ISNAP_WEBHOOK_SECRET` | comma-separated `whsec_…` (rotation) | none |
 | `ISNAP_FEED_POLL_SECONDS` | seconds | 300 |
-| `APP_PASSWORD` | text (trimmed) | empty: no login |
-| `APP_SESSION_SECRET` | text | derived (P-15) |
+| `APP_PASSWORD` | text (trimmed); in live mode at least 16 characters | required in live mode; demo: empty, no login |
+| `APP_SESSION_SECRET` | text of at least 32 characters | empty: derived (P-15) |
 | `INBOX_DATA_DIR` | folder holding the database: `demo.sqlite` in demo mode, `inbox.sqlite` in live mode | demo: none (P-61); live: `./data` |
 | `INBOX_RETENTION_DAYS` | days | 30 |
 | `INBOX_READ_RECEIPTS` | `manual` when exactly `manual`, else `open` | `open` |
@@ -707,11 +740,16 @@ there. No answer, however odd, ends the polling: log it and go on.
 | `DEMO_SPEED` | number, floor 0.1 | 1 |
 | `DEMO_AUTOPLAY` | on unless exactly `false` | on |
 | `DEMO_FAIL_RATE` | 0 to 1 (capped at 1) | 0.1 |
-| `INBOX_ENV` | `production` turns on the production rules (the other versions; the reference reads `NODE_ENV=production`) | unset |
+| `INBOX_ENV` | `production` marks the session cookie `Secure`, P-16 (the other versions; the reference reads `NODE_ENV=production`) | unset |
 | `PORT` | listen port | the framework's usual port |
 
 - A number setting that is empty uses its default; one that is not a number or is negative is a startup error.
-- Startup is refused, with a clear message, when `ISNAP_EVENTS` is not one of its values, or `ISNAP_BASE_URL` breaks its rule, or in live mode: there is no key; events are `webhook` and no secret is set; it is production and `APP_PASSWORD` is empty. A version without the archive also refuses `INBOX_ARCHIVE_ATTACHMENTS=true`.
+- Startup is refused, with a clear message that names the setting and never its value, when:
+  - `ISNAP_EVENTS` is not one of its values, or `ISNAP_BASE_URL` breaks its rule;
+  - `APP_SESSION_SECRET` is set and has fewer than 32 characters, in both modes;
+  - in live mode, there is no key, or events are `webhook` and no secret is set;
+  - in live mode, `APP_PASSWORD` is empty or has fewer than 16 characters after trimming (counted as in section 6). `INBOX_ENV` and the address the server listens on change nothing. The message says how to make one: `openssl rand -base64 24`;
+  - `INBOX_ARCHIVE_ATTACHMENTS=true` is set and the version has no archive.
 - Every Dockerfile sets `INBOX_ENV=production` and runs demo mode by default.
 - Key kinds (for `AppInfo.key_kind`): `isnap_live_` + 64 hex is `api_live`; `isnap_test_` + 64 hex is `api_test`; `isnap_test_` + 43 of `[A-Za-z0-9_-]` is `trial`; any other is `unknown`; demo mode is `demo`. `isnap_test_` keys send real messages to real people.
 
@@ -853,8 +891,9 @@ The auth and live suites run in production, as the reference does under
 cookie must carry `Secure` (P-16), and the auth suite checks it when the
 runner started the server (with `--base-url`, set `CONFORMANCE_SECURE=1` to
 check it). Chromium keeps a `Secure` cookie on `http://127.0.0.1`. The live
-suite sets `APP_PASSWORD` because live mode in production refuses to start
-without it (P-59), and its tests sign in first.
+suite sets `APP_PASSWORD` because live mode refuses to start without it
+(P-59), and its tests sign in first. `conformance-pass` has exactly the 16
+characters that live mode asks for.
 
 | Project | What it checks |
 | - | - |

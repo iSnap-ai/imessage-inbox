@@ -1,5 +1,5 @@
 import 'server-only';
-import { mkdir, unlink } from 'node:fs/promises';
+import { mkdir, stat, unlink } from 'node:fs/promises';
 import { createWriteStream } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -27,7 +27,7 @@ export async function archiveReceived(rt: Runtime, message: RemoteMessage): Prom
     try {
       const file = await rt.backend.openFile(a.id);
       await pipeline(Readable.fromWeb(file.body as unknown as NodeReadableStream), createWriteStream(path, { mode: 0o600 }));
-      rt.store.saveArchivedFile(a.id, path, file.contentType, file.filename, file.size ?? a.size_bytes);
+      rt.store.saveArchivedFile(a.id, path, file.contentType, file.filename, (await stat(path)).size);
     } catch (err) {
       await unlink(path).catch(() => undefined);
       log.warn('file archive failed', { attachment_id: a.id, code: errCode(err) });

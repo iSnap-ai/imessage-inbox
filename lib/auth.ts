@@ -1,8 +1,8 @@
 /**
- * App access: one shared password, and a session in an
- * HMAC-signed cookie (HttpOnly, Secure in production, SameSite=Lax, 12 h).
- * With no APP_PASSWORD the app is open: fine for demo mode and local
- * development. Live mode in production refuses to start without it.
+ * App access: one shared password, and a session in an HMAC-signed cookie
+ * (HttpOnly, Secure in production, SameSite=Lax, 12 h). With no APP_PASSWORD
+ * the app is open, in demo mode only: live mode does not start without one
+ * (lib/env.ts).
  *
  * Uses Web Crypto so proxy.ts can verify sessions too.
  */
@@ -19,7 +19,7 @@ async function key(secret: string): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 
-/** APP_SESSION_SECRET, or one derived from the password (changing the password ends every session). */
+/** APP_SESSION_SECRET (lib/env.ts refuses a short one), or a key derived from the password: changing the password ends every session. */
 export async function sessionSecret(password: string, configured: string | undefined): Promise<string> {
   if (configured && configured.length >= 32) return configured;
   const digest = await crypto.subtle.digest('SHA-256', enc.encode(`inbox-session:${password}`));

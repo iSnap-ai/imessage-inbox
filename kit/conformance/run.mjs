@@ -30,14 +30,14 @@ const HERE = import.meta.dirname;
 const REPO = resolve(HERE, '..', '..');
 const DOCS_SECRET = 'whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 const FAKE_KEY = 'isnap_test_' + '0'.repeat(64);
-const PASSWORD = 'conformance-pass';
+const PASSWORD = 'conformance-pass'; // 16 characters, the fewest live mode takes
 const DEMO = { INBOX_MODE: 'demo', DEMO_AUTOPLAY: 'false', DEMO_SEED: '1', DEMO_FAIL_RATE: '0', DEMO_SPEED: '3' };
 const SUITES = {
   demo: { projects: ['desktop', 'mobile', 'api-schema', 'live', 'headers'], env: DEMO },
   // The auth and live suites run in production (INBOX_ENV; the reference reads NODE_ENV,
   // which next start sets), so the session cookie carries Secure.
   auth: { projects: ['auth'], env: { ...DEMO, APP_PASSWORD: PASSWORD, INBOX_ENV: 'production' }, password: true },
-  // Live mode refuses to start in production without APP_PASSWORD (P-59), so the live suite signs in too.
+  // Live mode refuses to start without an APP_PASSWORD of 16 characters (P-59), so the live suite signs in too.
   live: { projects: ['live-smoke'], env: { INBOX_MODE: 'live', ISNAP_API_KEY: FAKE_KEY, ISNAP_EVENTS: 'stream', ISNAP_WEBHOOK_SECRET: DOCS_SECRET, APP_PASSWORD: PASSWORD, INBOX_ENV: 'production' }, password: true, fake: true },
 };
 // Settings of the inbox that must not leak in from the caller's shell.

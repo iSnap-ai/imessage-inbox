@@ -5,7 +5,9 @@ import 'server-only';
  * refuses to start on a configuration that would be unsafe:
  * - live mode without ISNAP_API_KEY;
  * - webhook events without a signing secret (never defaulted, never '');
- * - live mode in production without APP_PASSWORD.
+ * - live mode without APP_PASSWORD, or with one under 16 characters: the
+ *   network this server runs in can reach it, also on a computer at home;
+ * - an APP_SESSION_SECRET that is set but too short to sign sessions.
  */
 export interface Env {
   mode: 'demo' | 'live';
@@ -29,12 +31,18 @@ export interface Env {
 
 export class ConfigError extends Error {}
 
+/** Lengths count UTF-16 code units, as everywhere in kit/PORTING.md. */
+export const MIN_PASSWORD = 16;
+export const MIN_SESSION_SECRET = 32;
+
 function int(value: string | undefined, fallback: number, name: string): number {
   if (value === undefined || value.trim() === '') return fallback;
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0) throw new ConfigError(`${name} must be a non-negative number.`);
   return n;
 }
+
+const MAKE_PASSWORD = 'To make one: openssl rand -base64 24';
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
@@ -65,6 +73,8 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const webhookSecrets = list(source.ISNAP_WEBHOOK_SECRET);
   const eventsSetting = (source.ISNAP_EVENTS ?? 'auto').trim();
   const production = source.NODE_ENV === 'production';
+  const appPassword = (source.APP_PASSWORD ?? '').trim();
+  const sessionSecret = source.APP_SESSION_SECRET ?? ''; // as given (P-14): spaces are part of the key
 
   if (!['auto', 'stream', 'webhook'].includes(eventsSetting)) {
     throw new ConfigError('ISNAP_EVENTS must be auto, stream or webhook.');
@@ -77,9 +87,15 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     if (events === 'webhook' && webhookSecrets.length === 0) {
       throw new ConfigError('ISNAP_EVENTS=webhook needs ISNAP_WEBHOOK_SECRET. Run npm run webhook:create.');
     }
-    if (production && !(source.APP_PASSWORD ?? '').trim()) {
-      throw new ConfigError('Live mode in production needs APP_PASSWORD.');
+    if (!appPassword) {
+      throw new ConfigError(`INBOX_MODE=live needs APP_PASSWORD: without it, anyone who can reach this server reads and sends your messages. ${MAKE_PASSWORD}`);
     }
+    if (appPassword.length < MIN_PASSWORD) {
+      throw new ConfigError(`APP_PASSWORD must have at least ${MIN_PASSWORD} characters in live mode. ${MAKE_PASSWORD}`);
+    }
+  }
+  if (sessionSecret && sessionSecret.length < MIN_SESSION_SECRET) {
+    throw new ConfigError(`APP_SESSION_SECRET must have at least ${MIN_SESSION_SECRET} characters, or be left empty. To make one: openssl rand -base64 32`);
   }
 
   const dataDirSetting = (source.INBOX_DATA_DIR ?? '').trim();
@@ -93,8 +109,8 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     events,
     webhookSecrets,
     feedPollSeconds: int(source.ISNAP_FEED_POLL_SECONDS, 300, 'ISNAP_FEED_POLL_SECONDS'),
-    appPassword: (source.APP_PASSWORD ?? '').trim(),
-    sessionSecret: source.APP_SESSION_SECRET ?? '', // as given (P-14): spaces are part of the key
+    appPassword,
+    sessionSecret,
     dataDir,
     retentionDays: int(source.INBOX_RETENTION_DAYS, 30, 'INBOX_RETENTION_DAYS'),
     readReceipts: source.INBOX_READ_RECEIPTS === 'manual' ? 'manual' : 'open',

@@ -34,6 +34,29 @@ describe('the conversation list search (P-34)', () => {
     expect(find('(202) 555-0113')).toEqual(['+12025550113']);
     expect(find('example').length).toBe(3);
     expect(find('  ').length).toBe(4);
+    expect(find('202.555.0111')).toEqual(['Жанна Example']);
+  });
+
+  it('an email by its own text, and %, _ and \\ as ordinary characters', () => {
+    const { store } = testDeps();
+    store.saveLineList([line()]);
+    const handles = ['john_doe-1@example.com', 'johnxdoe-1@example.com', 'Mixed.Case@Example.com', '+12025550150', '+12025550199'];
+    handles.forEach((handle, i) => {
+      store.upsertChat(chat({ id: `chat_Email${String(i).padStart(20, '0')}`, contact_handle: handle }));
+      if (i === 4) store.setContactName(LINE, handle, '100% back\\slash_');
+    });
+    const find = (search: string) => store.listChats({ search }).items.map((c) => c.contact_handle).sort();
+    for (const own of ['john_doe-1@example.com', 'JOHN_DOE-1@', ' john_doe', '_doe-1', 'john _doe']) expect(find(own), own).toEqual(['john_doe-1@example.com']);
+    expect(find('mixed.case')).toEqual(['Mixed.Case@Example.com']);
+    expect(find('@')).toHaveLength(3);
+    expect(find('%')).toEqual(['+12025550199']);
+    expect(find('_')).toEqual(['+12025550199']);
+    expect(find('\\')).toEqual(['+12025550199']);
+    expect(find('k\\s')).toEqual(['+12025550199']);
+    expect(find('j%n')).toEqual([]);
+    // Signs and digits only is a number, whatever the signs.
+    expect(find('0150%')).toEqual(['+12025550150']);
+    expect(find('(202) 555-01')).toHaveLength(2);
   });
 });
 

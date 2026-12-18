@@ -69,7 +69,7 @@ export interface InboxBackend {
   // Files
   upload(meta: { filename: string; contentType: string }, bytes: Uint8Array, key: string): Promise<{ attachmentId: string; warnings: string[] }>;
   getAttachment(id: string): Promise<AttachmentStatusView>; // attachments.get
-  openFile(id: string): Promise<{ body: ReadableStream<Uint8Array>; contentType: string; filename: string; size: number | null }>;
+  openFile(id: string): Promise<{ body: ReadableStream<Uint8Array>; contentType: string; filename: string; size: number | null }>; // size: of these bytes, null when not known
 
   // Status
   apiStatus(): Promise<{ status: string; version: string | null }>; // client.health() + client.version()
