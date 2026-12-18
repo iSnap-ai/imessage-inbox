@@ -17,6 +17,18 @@ const KEY_KIND: Record<string, string> = {
   unknown: 'Unrecognized key format',
 };
 
+/**
+ * Signed out: a full page load, so that the messages this page holds and its
+ * live channel are gone. If the browser brings this page back from its
+ * back/forward cache, it loads again, and the server asks for the password.
+ */
+function leave(): void {
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) window.location.reload();
+  });
+  window.location.replace('/login');
+}
+
 /** Settings: mode, key, read receipts, API status, fleet benchmark, webhooks, sign-out. */
 export function SettingsView() {
   const live = useLive();
@@ -94,7 +106,7 @@ export function SettingsView() {
             onClick={() => {
               clearAllDrafts();
               clearFailed();
-              void api.logout().then(() => router.push('/login'));
+              void api.logout().then(leave);
             }}
           >
             Sign out (clears drafts on this browser)

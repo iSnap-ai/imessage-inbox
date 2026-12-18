@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { api } from '@/client/api';
 import { numbered, stamp, upsertChats, useLive } from '@/client/live';
 import { chatName, lineLabel } from '@/client/format';
+import { shown } from '@/client/text';
 import type { ChatView, MessageView } from '@/lib/view';
 import { ChatRow } from './ChatRow';
 import { EmptyState } from './EmptyState';
@@ -203,7 +204,7 @@ export function ChatList({ line, selectedChat }: { line: string | null; selected
                 return (
                   <Link key={m.id} className={styles.result} href={`/inbox/${m.chat_id}${q({})}`} data-search-hit>
                     {c && <span className={`${ui.xs} ${ui.muted}`} style={{ display: 'block' }}>{chatName(c)}</span>}
-                    {m.body}
+                    {shown(m.body ?? '')}
                   </Link>
                 );
               })}

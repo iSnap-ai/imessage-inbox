@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import type { ChatView } from '@/lib/view';
 import { chatName, initial } from '@/client/format';
+import { shown } from '@/client/text';
 import { listTime } from '@/lib/copy/time';
 import { IconCheck, IconChecks, IconClock } from './Icons';
 import styles from './List.module.css';
@@ -13,7 +14,7 @@ export function ChatRow({ chat, href, selected, notDelivered }: { chat: ChatView
   const p = chat.preview;
   let preview = '';
   if (p) {
-    const text = p.body ?? (p.has_attachment ? 'Sent a file' : '');
+    const text = shown(p.body ?? (p.has_attachment ? 'Sent a file' : ''));
     preview = p.direction === 'outbound' && !p.system ? `You: ${text}` : text;
   }
   const chip = stateChip(chat, notDelivered);

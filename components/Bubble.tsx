@@ -13,6 +13,7 @@ import { api, ApiFailure } from '@/client/api';
 import { stamp, upsertMessages, useLive } from '@/client/live';
 import { useNow } from '@/client/useNow';
 import { bytes, formatHandle } from '@/client/format';
+import { shown, textParts } from '@/client/text';
 import { IconAlert, IconFile, IconMore } from './Icons';
 import styles from './Thread.module.css';
 import ui from './ui.module.css';
@@ -55,7 +56,7 @@ export function Bubble(props: BubbleProps) {
   if (m.system) {
     return (
       <div className={styles.system} role="note" data-message-id={m.id}>
-        {m.body}
+        {shown(m.body ?? '')}
       </div>
     );
   }
@@ -110,33 +111,22 @@ export function Bubble(props: BubbleProps) {
 
 function Quote({ parent }: { parent: MessageView | null | undefined }) {
   // reply_to_message_id becomes null after retention; a parent we never stored shows this.
-  return <span className={styles.quote}>{parent?.body ?? (parent ? 'A file' : 'Original message no longer available')}</span>;
+  return <span className={styles.quote}>{parent?.body ? shown(parent.body) : parent ? 'A file' : 'Original message no longer available'}</span>;
 }
 
-/** Links only for http, https, mailto and tel, parsed with URL. */
+/** The text with its links: http, https, mailto and tel only. */
 function Text({ text }: { text: string }) {
-  const parts = text.split(/((?:https?:\/\/|mailto:|tel:)[^\s<>"']+)/g);
   return (
     <>
-      {parts.map((part, i) => {
-        if (i % 2 === 0) return part;
-        const clean = part.replace(/[.,!?)]+$/, '');
-        const trailing = part.slice(clean.length);
-        try {
-          const url = new URL(clean);
-          if (!['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol)) return part;
-          return (
-            <span key={i}>
-              <a href={url.href} target="_blank" rel="noopener noreferrer nofollow">
-                {clean}
-              </a>
-              {trailing}
-            </span>
-          );
-        } catch {
-          return part;
-        }
-      })}
+      {textParts(text).map((part, i) =>
+        part.href ? (
+          <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow">
+            {part.text}
+          </a>
+        ) : (
+          part.text
+        ),
+      )}
     </>
   );
 }
@@ -156,7 +146,7 @@ function Files({ m }: { m: MessageView }) {
             <span key={a.id} className={styles.fileLink}>
               <IconFile />
               <span>
-                {a.filename}
+                {shown(a.filename)}
                 <br />
                 <span className={styles.fileMeta}>File no longer available</span>
               </span>
@@ -169,7 +159,7 @@ function Files({ m }: { m: MessageView }) {
           return (
             <a key={a.id} href={href} target="_blank" rel="noopener noreferrer">
               {/* eslint-disable-next-line @next/next/no-img-element -- streamed through the app, never optimized */}
-              <img className={styles.image} src={href} alt={a.filename} loading="lazy" />
+              <img className={styles.image} src={href} alt={shown(a.filename)} loading="lazy" />
               {expiry && <span className={styles.fileMeta}>{expiry}</span>}
             </a>
           );
@@ -198,7 +188,7 @@ function Files({ m }: { m: MessageView }) {
           <a key={a.id} className={styles.fileLink} href={href} download={a.filename}>
             <IconFile />
             <span>
-              <span>{a.filename}</span>
+              <span>{shown(a.filename)}</span>
               <br />
               <span className={styles.fileMeta}>
                 {bytes(a.size_bytes)}

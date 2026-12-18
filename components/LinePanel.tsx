@@ -5,6 +5,7 @@ import type { LineConfigView, LineHealthView, LineReportView, QueuePage, QuotaVi
 import { api, ApiFailure } from '@/client/api';
 import { stamp, upsertLines, useLive } from '@/client/live';
 import { bytes, formatHandle, lineBadge, lineDot, lineLabel, shortDate } from '@/client/format';
+import { shown } from '@/client/text';
 import { holdSentence } from '@/lib/copy/holds';
 import { refusalSentence } from '@/lib/copy/errors';
 import { clock, clockIn, quietHoursText, when } from '@/lib/copy/time';
@@ -210,7 +211,7 @@ export function LinePanel({ lineId }: { lineId: string }) {
                     <tr key={i.id} data-queue-item={i.id}>
                       <td>{formatHandle(i.to)}</td>
                       <td>
-                        {i.body || <span className={ui.muted}>No text</span>}
+                        {i.body ? shown(i.body) : <span className={ui.muted}>No text</span>}
                         <div className={`${ui.xs} ${ui.muted}`}>
                           {i.status === 'scheduled' ? holdSentence(i.schedule_reason) : 'Queued'} · {i.queue_position > 0 ? `#${i.queue_position} in line` : 'next to leave'}
                           {i.is_new_contact ? ' · new contact' : ''}

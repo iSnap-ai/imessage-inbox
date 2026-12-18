@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatView, Effect, LineView, MessageView } from '@/lib/view';
-import { api, ApiFailure } from '@/client/api';
+import { api, ApiFailure, type ApiError } from '@/client/api';
 import { useLive } from '@/client/live';
 import { loadDraft, saveDraft } from '@/client/drafts';
 import * as sends from '@/client/sends';
@@ -9,6 +9,7 @@ import { canAttach, canRecordVoice, canReply, canType, canUseEffect } from '@/li
 import { composerPlaceholder } from '@/lib/copy/receipts';
 import { PERMANENT_422, refusalSentence } from '@/lib/copy/errors';
 import { chatName } from '@/client/format';
+import { shown } from '@/client/text';
 import { AttachmentChip, type Upload } from './AttachmentChip';
 import { QuotaMeter } from './QuotaMeter';
 import { IconAttach, IconClose, IconMic, IconSend, IconSparkle } from './Icons';
@@ -24,6 +25,9 @@ const EFFECTS: { label: string; effect: Effect }[] = [
     effect: { type: 'screen' as const, name },
   })),
 ];
+
+/** What the server answers to a file over max_upload_bytes (P-33). */
+const fileTooLarge: ApiError = { status: 413, code: 'file_too_large', kind: 'app', trace_id: null, request_id: null, retry_after: null, issues: [] };
 
 export type ComposerTarget = { chat: ChatView } | { chat: null; to: string };
 
@@ -148,6 +152,11 @@ export function Composer({
     }
     const localId = crypto.randomUUID();
     const u: Upload = { localId, name: file.name, contentType: file.type, attachmentId: null, status: 'uploading', warnings: [], error: null };
+    // The server would read it to the end before it could say no: nothing is sent.
+    if (app && file.size > app.max_upload_bytes) {
+      setUploads([{ ...u, status: 'failed', error: refusalSentence(fileTooLarge) }]);
+      return;
+    }
     setUploads([u]);
     try {
       const res = await api.upload(file);
@@ -252,7 +261,7 @@ export function Composer({
       {replyTo && (
         <div className={styles.reply}>
           <span className={styles.replyText}>
-            Replying to {replyTo.direction === 'outbound' ? 'yourself' : chat ? chatName(chat) : ''}: {replyTo.body ?? 'a file'}
+            Replying to {replyTo.direction === 'outbound' ? 'yourself' : chat ? chatName(chat) : ''}: {shown(replyTo.body ?? 'a file')}
             {replyGate?.notes.map((n) => ` · ${n}`)}
           </span>
           <button type="button" className={ui.icon} aria-label="Stop replying" onClick={onClearReply}>

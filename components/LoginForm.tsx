@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { api, ApiFailure } from '@/client/api';
+import { afterSignIn } from '@/client/url';
 import styles from './Panel.module.css';
 import ui from './ui.module.css';
 
@@ -19,8 +20,7 @@ export function LoginForm() {
           setError(null);
           try {
             await api.login(password);
-            const next = params.get('next');
-            window.location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/inbox';
+            window.location.href = afterSignIn(params.get('next'), window.location.origin);
           } catch (err) {
             setError(err instanceof ApiFailure && err.error.code === 'wrong_password' ? 'Wrong password.' : 'Could not sign in.');
           }

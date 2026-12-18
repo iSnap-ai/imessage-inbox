@@ -47,6 +47,8 @@ const SENTENCES: Record<string, string> = {
   too_late_to_cancel: 'It already left.',
   attachment_expired: 'File no longer available.',
   upload_failed: 'The file could not be uploaded.',
+  file_too_large: 'This file is too large to send.',
+  audio_too_large: 'This audio file is too large to send.',
   avatar_fetch_failed: 'The contact photo could not be fetched. Nothing was sent.',
 };
 

@@ -6,6 +6,7 @@ import type { ChatView, MessageView, QuotaView, TapbackType } from '@/lib/view';
 import { api, ApiFailure } from '@/client/api';
 import { markChatRead, numbered, setThread, stamp, upsertChats, upsertMessages, useLive, type PendingSend } from '@/client/live';
 import { chatName, formatHandle, lineLabel } from '@/client/format';
+import { shown } from '@/client/text';
 import { canSend } from '@/lib/gating';
 import { receiptText } from '@/lib/copy/receipts';
 import { dayLabel, clock } from '@/lib/copy/time';
@@ -366,8 +367,8 @@ export function PendingBubble({ p, onEdit }: { p: PendingSend; onEdit: (text: st
   return (
     <div className={`${styles.row} ${styles.out} ${styles.runEnd}`} data-pending={p.state}>
       <div className={`${styles.bubble} ${p.state === 'sending' ? styles.sending : styles.failedBubble}`}>
-        {p.attachmentNames.length > 0 && <div className={styles.fileMeta}>{p.attachmentNames.join(', ')}</div>}
-        {p.body}
+        {p.attachmentNames.length > 0 && <div className={styles.fileMeta}>{p.attachmentNames.map(shown).join(', ')}</div>}
+        {shown(p.body)}
       </div>
       {p.state === 'sending' ? (
         <div className={styles.noteStack}>Sending…</div>

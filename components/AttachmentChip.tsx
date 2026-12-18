@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { api } from '@/client/api';
+import { shown } from '@/client/text';
 import { IconClose } from './Icons';
 import styles from './Composer.module.css';
 import ui from './ui.module.css';
@@ -38,10 +39,11 @@ export function AttachmentChip({ upload, onChange, onRemove }: { upload: Upload;
     }, 3000);
     return () => clearTimeout(t);
   }, [upload, tick, onChange]);
+  const name = shown(upload.name);
   const words = upload.error ?? WORDS[upload.status] ?? 'Waiting…';
   return (
     <span className={styles.attachment} data-attachment-status={upload.status}>
-      <span>{upload.name}</span>
+      <span>{name}</span>
       <span className={upload.status === 'failed' || upload.error ? ui.chipDanger : ui.muted} role="status">
         {words}
       </span>
@@ -50,7 +52,7 @@ export function AttachmentChip({ upload, onChange, onRemove }: { upload: Upload;
           {WARNINGS[w] ?? w}
         </span>
       ))}
-      <button type="button" className={ui.icon} style={{ width: 32, height: 32 }} aria-label={`Remove ${upload.name}`} onClick={onRemove}>
+      <button type="button" className={ui.icon} style={{ width: 32, height: 32 }} aria-label={`Remove ${name}`} onClick={onRemove}>
         <IconClose size={14} />
       </button>
     </span>
