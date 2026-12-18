@@ -55,9 +55,11 @@ function chatOr404(rt: Runtime, id: string): ChatView {
 export async function updateLine(rt: Runtime, id: string, patch: { owned_since?: string | null; label?: string | null }): Promise<LineView> {
   const line = lineOr404(rt, id);
   if (patch.owned_since !== undefined) {
-    if (patch.owned_since && Number.isNaN(Date.parse(patch.owned_since))) throw new AppError(400, 'validation_failed', [{ path: 'owned_since', code: 'invalid_date' }]);
-    const iso = patch.owned_since ? new Date(patch.owned_since).toISOString() : null;
-    rt.store.setOwnedSince(id, iso);
+    // P-32: an RFC 3339 date-time (without an offset it is UTC, not local
+    // time) or a date alone (UTC midnight: what the UI sends).
+    const text = patch.owned_since ? (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(patch.owned_since) ? `${patch.owned_since}Z` : patch.owned_since) : null;
+    if (text && Number.isNaN(Date.parse(text))) throw new AppError(400, 'validation_failed', [{ path: 'owned_since', code: 'invalid_date' }]);
+    rt.store.setOwnedSince(id, text ? new Date(text).toISOString() : null);
   }
   if (patch.label !== undefined) {
     const label = patch.label?.trim() || null;

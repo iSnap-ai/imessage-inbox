@@ -107,6 +107,8 @@ export function httpCaseList(): Omit<HttpCase, 'expect'>[] {
     { name: 'line label: null removes it', method: 'PATCH', path: `/api/lines/{{line:${IPHONE}}}`, headers: ORIGIN, body: { json: { label: null } } },
     { name: 'line owned_since: not a date', method: 'PATCH', path: `/api/lines/{{line:${IPHONE}}}`, headers: ORIGIN, body: { json: { owned_since: 'last tuesday' } } },
     { name: 'line owned_since: a date is stored in UTC with milliseconds', method: 'PATCH', path: `/api/lines/{{line:${IPHONE}}}`, headers: ORIGIN, body: { json: { owned_since: '2026-11-30T09:00:00-05:00' } } },
+    { name: 'line owned_since: a date alone (what the UI sends) is UTC midnight', method: 'PATCH', path: `/api/lines/{{line:${IPHONE}}}`, headers: ORIGIN, body: { json: { owned_since: '2026-11-30' } } },
+    { name: 'line owned_since: a date-time in UTC with a fraction', method: 'PATCH', path: `/api/lines/{{line:${IPHONE}}}`, headers: ORIGIN, body: { json: { owned_since: '2026-11-30T14:00:00.000Z' } } },
     { name: 'line owned_since: null clears it', method: 'PATCH', path: `/api/lines/{{line:${IPHONE}}}`, headers: ORIGIN, body: { json: { owned_since: null } } },
     { name: 'line label: a number', method: 'PATCH', path: `/api/lines/{{line:${IPHONE}}}`, headers: ORIGIN, body: { json: { label: 123 } } },
     { name: 'line owned_since: a number', method: 'PATCH', path: `/api/lines/{{line:${IPHONE}}}`, headers: ORIGIN, body: { json: { owned_since: 5 } } },

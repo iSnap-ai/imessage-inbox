@@ -34,9 +34,11 @@ const PASSWORD = 'conformance-pass';
 const DEMO = { INBOX_MODE: 'demo', DEMO_AUTOPLAY: 'false', DEMO_SEED: '1', DEMO_FAIL_RATE: '0', DEMO_SPEED: '3' };
 const SUITES = {
   demo: { projects: ['desktop', 'mobile', 'api-schema', 'live', 'headers'], env: DEMO },
-  auth: { projects: ['auth'], env: { ...DEMO, APP_PASSWORD: PASSWORD }, password: true },
+  // The auth and live suites run in production (INBOX_ENV; the reference reads NODE_ENV,
+  // which next start sets), so the session cookie carries Secure.
+  auth: { projects: ['auth'], env: { ...DEMO, APP_PASSWORD: PASSWORD, INBOX_ENV: 'production' }, password: true },
   // Live mode refuses to start in production without APP_PASSWORD (P-59), so the live suite signs in too.
-  live: { projects: ['live-smoke'], env: { INBOX_MODE: 'live', ISNAP_API_KEY: FAKE_KEY, ISNAP_EVENTS: 'stream', ISNAP_WEBHOOK_SECRET: DOCS_SECRET, APP_PASSWORD: PASSWORD }, password: true, fake: true },
+  live: { projects: ['live-smoke'], env: { INBOX_MODE: 'live', ISNAP_API_KEY: FAKE_KEY, ISNAP_EVENTS: 'stream', ISNAP_WEBHOOK_SECRET: DOCS_SECRET, APP_PASSWORD: PASSWORD, INBOX_ENV: 'production' }, password: true, fake: true },
 };
 // Settings of the inbox that must not leak in from the caller's shell.
 const OWN = /^(INBOX_|ISNAP_|APP_|DEMO_|CHAT_SYNC_MAX$|CONFORMANCE_|E2E_|FAKE_ISNAP_)/;
@@ -162,6 +164,8 @@ async function runSuite(name, projects, o) {
     const testEnv = { ...env, E2E_BASE_URL: url, CONFORMANCE_SUITE: name, CONFORMANCE_OUTPUT: join(out, 'playwright') };
     if (existsSync(o.skips)) testEnv.CONFORMANCE_SKIPS = o.skips;
     if (suite.password) testEnv.CONFORMANCE_PASSWORD = o.baseUrl ? (process.env.CONFORMANCE_PASSWORD ?? '') : PASSWORD;
+    // A server this runner started is in production: check Secure. With --base-url, set CONFORMANCE_SECURE=1 to check it.
+    if (o.server && suite.env.INBOX_ENV === 'production') testEnv.CONFORMANCE_SECURE = '1';
     if (fake) testEnv.FAKE_ISNAP_URL = fake.url;
     const pw = spawn(process.execPath, args, { cwd: HERE, env: testEnv, stdio: 'inherit' });
     const code = await new Promise((r) => pw.on('exit', (c) => r(c ?? 1)));

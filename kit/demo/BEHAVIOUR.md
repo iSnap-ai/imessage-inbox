@@ -354,7 +354,9 @@ repeated upload key is not recorded again. A reset clears the log.
 ## 9. Reset
 
 **D-34.** A reset (`POST /api/demo` with `{"action": "reset"}`) starts the
-demo again: a fresh generator seeded with `DEMO_SEED`, a new base time, new
-ids, an empty store, the throttles of the app forgotten, then the boot of D-8.
+demo again: a fresh generator seeded with `DEMO_SEED` (so the ids are the
+same as at the first boot), a new base time, an empty store (every table
+emptied, the `change_log` seq counting on: PORTING.md P-61), the throttles of
+the app forgotten, then the boot of D-8.
 The answer comes only after the first reconcile has finished (at most about
 3 s), and then the live channel sends `resync`.

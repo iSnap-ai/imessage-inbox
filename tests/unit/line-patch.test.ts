@@ -18,6 +18,9 @@ describe('PATCH /api/lines/{id}: owned_since', () => {
 
   it('stores a date in UTC with milliseconds, and null clears it', async () => {
     expect((await updateLine(rt, id, { owned_since: '2026-11-30T09:00:00-05:00' })).owned_since).toBe('2026-11-30T14:00:00.000Z');
+    expect((await updateLine(rt, id, { owned_since: '2026-11-30' })).owned_since).toBe('2026-11-30T00:00:00.000Z');
+    expect((await updateLine(rt, id, { owned_since: '2026-11-30T09:00' })).owned_since).toBe('2026-11-30T09:00:00.000Z');
+    expect((await updateLine(rt, id, { owned_since: '2026-11-30T09:00:00.5' })).owned_since).toBe('2026-11-30T09:00:00.500Z');
     expect((await updateLine(rt, id, { owned_since: null })).owned_since).toBeNull();
   });
 });

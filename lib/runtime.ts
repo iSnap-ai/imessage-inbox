@@ -69,8 +69,8 @@ export class LineSync {
   }
 }
 
-function createRuntime(env: Env, bus = new Bus()): Runtime {
-  const store = new Store(openDatabase(env.dataDir));
+function createRuntime(env: Env, bus = new Bus(), db = openDatabase(env.dataDir)): Runtime {
+  const store = new Store(db);
   const backend = createBackend(env);
   const rt: Runtime = {
     env,
@@ -120,12 +120,15 @@ export function getRuntime(): Runtime {
 export function resetRuntime(): Runtime {
   const old = g.__inboxRuntime;
   old?.stopJobs?.();
-  old?.store.db.close();
+  // P-61: a reset empties every table of the same store, in memory or under
+  // INBOX_DATA_DIR. The change_log seq keeps counting, so a browser that
+  // resumes with an id from before the reset misses nothing.
+  old?.store.clearAll();
   const bus = old?.bus ?? new Bus();
   const env = getEnv();
   const backend = old?.backend;
   if (backend && 'reset' in backend && typeof backend.reset === 'function') backend.reset();
-  const rt = createRuntime(env, bus);
+  const rt = createRuntime(env, bus, old?.store.db);
   if (backend) {
     rt.backend = backend;
     rt.deps.getChat = (id) => backend.getChat(id);

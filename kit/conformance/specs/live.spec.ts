@@ -166,6 +166,20 @@ test.describe('live', () => {
     expect(Number(field(block, 'id'))).toBeLessThanOrEqual(Number(field(bare!, 'id')));
   });
 
+  test('after a reset the seq keeps counting, so a resume point older than the log gets resync', async ({ baseURL }) => {
+    // beforeEach reset the demo: the log now starts after the seqs of the boot
+    // before it (P-61), so since=1 is older than the log (P-28).
+    const fresh = await open(baseURL!);
+    const [, , bare] = await fresh.until((b) => b.length >= 3, 10_000, 'the bare id');
+    const last = Number(field(bare!, 'id'));
+    expect(last, 'the log holds the boot after the reset').toBeGreaterThan(1);
+    const r = await open(baseURL!, { since: '1' });
+    await opening(r);
+    const [, , third] = await r.until((b) => b.length >= 3, 10_000, 'the answer to since=1');
+    expect(JSON.parse(field(third!, 'data') ?? 'null'), `third block ${JSON.stringify(third)}`).toEqual({ type: 'resync' });
+    expect(Number(field(third!, 'id'))).toBe(last);
+  });
+
   test('sends a comment at least every 15 s', async ({ baseURL }) => {
     test.setTimeout(45_000);
     const r = await open(baseURL!);

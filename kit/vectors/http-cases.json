@@ -668,6 +668,38 @@
       }
     },
     {
+      "name": "line owned_since: a date alone (what the UI sends) is UTC midnight",
+      "method": "PATCH",
+      "path": "/api/lines/{{line:+12025550100}}",
+      "headers": {},
+      "body": {
+        "json": {
+          "owned_since": "2026-11-30"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "line owned_since: a date-time in UTC with a fraction",
+      "method": "PATCH",
+      "path": "/api/lines/{{line:+12025550100}}",
+      "headers": {},
+      "body": {
+        "json": {
+          "owned_since": "2026-11-30T14:00:00.000Z"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
       "name": "line owned_since: null clears it",
       "method": "PATCH",
       "path": "/api/lines/{{line:+12025550100}}",

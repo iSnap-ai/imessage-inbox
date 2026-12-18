@@ -45,6 +45,14 @@ test.describe('auth', () => {
       expect(to.origin, path).toBe(new URL(baseURL!).origin);
       expect(to.pathname + to.search, path).toBe(`/login?next=${next}`);
     }
+    // next is compared after one decoding (P-20): the raw path, or the path decoded.
+    for (const [path, ok] of [['/inbox/a%20b~c', ['/inbox/a%20b~c', '/inbox/a b~c']]] as const) {
+      const a = await raw(baseURL!, 'GET', path, {});
+      expect(a.status, path).toBe(307);
+      const to = new URL(String(a.headers.location), baseURL);
+      expect([...to.searchParams.keys()], path).toEqual(['next']);
+      expect(ok, `${path}: next=${to.searchParams.get('next')}`).toContain(to.searchParams.get('next'));
+    }
   });
 
   test('the open paths need no session', async ({ baseURL }) => {
@@ -74,7 +82,8 @@ test.describe('auth', () => {
     expect(flags.has('httponly')).toBe(true);
     expect(flags.get('samesite')?.toLowerCase()).toBe('lax');
     expect(flags.has('expires')).toBe(true);
-    // Secure is set in production only (INBOX_ENV=production), so it is not checked here.
+    // Secure in production only (INBOX_ENV=production): the runner starts this suite's server so.
+    if (process.env.CONFORMANCE_SECURE === '1') expect(flags.has('secure'), 'Secure in production').toBe(true);
 
     const app = await raw(baseURL!, 'GET', '/api/app', { cookie });
     expect(app.status).toBe(200);

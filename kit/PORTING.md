@@ -202,7 +202,12 @@ Set-Cookie: inbox_session=1797587826199.sWdB2xuLyBezcZIaAgHpI7A1Lzdycfy9ZOMGWi_R
 
 **P-17. A valid session**: the cookie splits on `.` into two non-empty parts,
 the first is digits only and not before now, and the second is a correct
-signature (compared in constant time).
+signature (compared in constant time). Compare either the signature text with
+the unpadded base64url the server computes, or the decoded bytes with the
+HMAC. The reference compares bytes, so it also accepts a last character that
+differs only in the unused low bits (the 43rd character of a 32-byte HMAC
+carries 2 of them); a version comparing text refuses it. Both are allowed:
+the suite changes only characters that change the bytes.
 
 **P-18. Login.** `POST /api/login` with `{password}`: when no `APP_PASSWORD`
 is set, `{ok: true}` without reading the body. Otherwise compare the SHA-256
@@ -218,6 +223,14 @@ token.
   only, no query string, encoded as a URL query value (`/` is `%2F`). For
   example `/inbox/chat_x/y?view=all` gives `/login?next=%2Finbox%2Fchat_x%2Fy`,
   and `/` gives `/login?next=%2F`.
+- The reference takes the raw path, as the request line has it (its
+  percent-escapes kept: `/inbox/a%20b` gives `next=%2Finbox%2Fa%2520b`), and
+  writes it as `URLSearchParams` does (`application/x-www-form-urlencoded`:
+  every byte except `A-Z a-z 0-9 * - . _` as `%XX`, a space as `+`, so `~` is
+  `%7E`). The login page decodes `next` once and goes there. Another encoding
+  is allowed when it decodes to the raw path, or to the path decoded once
+  (`/inbox/a b`): ids hold no `%`, `/` or space, so the page is the same. The
+  suite compares `next` after one decoding.
 
 **P-21. CSRF.** A request whose method is not GET, HEAD or OPTIONS, to a path
 under `/api/`, must come from this origin:
@@ -237,7 +250,8 @@ paths and `/assets/*` gets 503 `app_password_required`.
 ## 4. Site headers and the UI
 
 **P-23. Site headers**, on every answer except `/api/files/*` (pages, assets,
-JSON and the live channel included):
+JSON, the live channel and 404s included, a framework's own 404 and 405
+answers too):
 
 ```
 Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
@@ -263,7 +277,7 @@ Content-Length: <size, when known>
 
 - `inline` only when the type matches `^(image/(jpeg|png|gif|webp)|video/mp4|audio/.+)$`; everything else is `attachment` (a received HTML or SVG file must never run on this origin).
 - `<name>` is the file name percent-encoded like JavaScript's `encodeURIComponent`, then `'`, `(`, `)` and `*` encoded too (`%27`, `%28`, `%29`, `%2A`).
-- No site headers on this route.
+- No site `Content-Security-Policy` on this route: its CSP is `sandbox` alone. A framework that adds the site headers to every answer must leave this route out of its CSP; the site's `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY` may stay (the reference sends neither).
 - The bytes stream through the server: the iSnap `download_url` never reaches the browser.
 - With the archive on (I16), an archived copy is served first.
 
@@ -273,10 +287,23 @@ Content-Length: <size, when known>
 the first segment, so `/inbox/a/b` opens chat `a`), `/new`,
 `/lines/{lineId}`, `/login`, `/settings` and `/settings/webhooks`.
 
+- Paths are case-sensitive, as every other path of the app: `/Inbox`,
+  `/SETTINGS` and `/API/app` are not pages and not API paths (404). Turn off a
+  framework's case-insensitive routing.
+- A trailing slash (`/settings/`, `/new/`, `/lines/{lineId}/`) is not part of
+  the page paths. Answer it with 404, with a 307 or 308 redirect to the same
+  path without the slash (the reference, through Next.js, answers 308), or as
+  the path without it. Never serve `index.html` for any other path. `/inbox/`
+  is a path under `/inbox/`, so it may also be served as the page (the UI
+  opens the list). The suite accepts these three answers.
+
 **P-26.** `/` answers 307 to `/inbox` (after the session check: without a
 session it is the P-20 redirect with `next=%2F`). `/assets/*` serves
 `kit/ui/assets/*` with `Cache-Control: public, max-age=31536000, immutable`
-and the site headers. `GET /index.html` and every other path answer 404.
+and the site headers. `GET /index.html` and every other path answer 404. The
+body of a 404 outside `/api` is not part of the contract (the other versions
+send `text/plain` `Not found`; never `index.html`); it carries the site
+headers. Under `/api` it is the JSON envelope of P-11.
 Serve straight from `kit/ui`: keep no copy under `public/`, `static/` or
 `wwwroot/`, and turn off framework defaults that would serve `index.html` or
 a welcome page.
@@ -299,7 +326,7 @@ a JSON `LivePatch` whose `type` says what it is. In order:
 2. `data: {"type":"connection","status":<LiveStatus>}` with no id.
 3. The resume point: the `Last-Event-ID` header when present, else the `since` query parameter. It counts only when it is digits only; otherwise (also a header that is present but not digits) there is none.
    - No resume point: a bare `id: <lastSeq>` frame (an id line and a blank line). `lastSeq` is the highest `change_log.seq`, or 0.
-   - A resume point older than the log keeps (the log is not empty and `since` < the lowest seq − 1): `data: {"type":"resync"}` with `id: <lastSeq>`.
+   - A resume point older than the log keeps (the log is not empty and `since` < the lowest seq − 1): `data: {"type":"resync"}` with `id: <lastSeq>`. Demo mode reaches this after a reset, because the seq keeps counting (P-61): `since=1` is then older than the log. The suite checks it so.
    - Otherwise the changes after it, oldest first, at most 2,000, each with `id: <seq>`. Nothing more is sent for a point at or past the end.
 4. Then each change as it is committed, with `id: <seq>`, and `typing` and `connection` frames with no id.
 5. `: ping` (a comment line and a blank line) every 15 s.
@@ -350,7 +377,7 @@ Basic Multilingual Plane counts 2).
 | | `body` not blank, or a file | else 400 `body`/`required` |
 | | at most 1 attachment | else 400 `attachments`/`one_file_per_message` |
 | `PATCH /api/lines/{id}` | the line exists | else 404 |
-| | `owned_since` is null or a date | else 400 `owned_since`/`invalid_date`; stored as UTC with milliseconds |
+| | `owned_since` is null or a date | else 400 `owned_since`/`invalid_date`; stored as UTC with milliseconds. A date is an RFC 3339 date-time (`2026-11-30T09:00:00-05:00`, `…T14:00:00.000Z`; seconds and fraction optional; without an offset it is UTC) or a date alone (`2026-11-30`, UTC midnight: what the UI sends). Other forms are outside the contract: the reference reads what JavaScript's `Date.parse` reads, and a version may refuse them with `invalid_date` |
 | | `label` trimmed ≤ 40; empty or null removes it | else 400 `label`/`too_long` |
 | `POST /api/lookup` | `handle` given and ≤ 320 (not trimmed) | else 400 `handle`/`invalid` |
 | `POST /api/search` | `terms` trimmed; fewer than 2 characters answer `[]`; cut at 200 | at most 50 results, newest first |
@@ -638,7 +665,11 @@ transactions.
 **P-61. Demo database.** Demo mode without `INBOX_DATA_DIR` uses a fresh
 temporary file (deleted at exit with its `-wal` and `-shm`) or one shared
 connection. Never a per-connection `:memory:` database: a pool would hand out
-separate, empty ones. A demo reset starts from an empty store.
+separate, empty ones. A demo reset empties every table of the same store (also
+under `INBOX_DATA_DIR`) and keeps the `change_log` seq counting (SQLite keeps
+an `AUTOINCREMENT` counter in `sqlite_sequence` when rows are deleted; do not
+reopen a fresh database), so a browser that resumes with an id from before
+the reset misses nothing, and `since=1` after a reset gets `resync` (P-28).
 
 **P-62. Timestamps.** Every stored and served `*_at` value is UTC with
 milliseconds, matching `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$` (for
@@ -680,12 +711,21 @@ events.
 
 **P-66. Scans** over authored files (every tracked file except `kit/` and
 lock files) fail on: phone numbers outside +1 202 555-0100…0199; email
-domains other than example.com, .org or .net; strings that look like real keys
-(`isnap_live_[0-9a-f]{64}`, `isnap_test_[0-9a-f]{64}`,
+domains other than example.com, .org or .net, except iSnap's published
+support address `support@isnap.ai` (the UI and the reference's CONTRIBUTING.md
+name it; copy that security line word for word); strings that look like real
+keys (`isnap_live_[0-9a-f]{64}`, `isnap_test_[0-9a-f]{64}`,
 `isnap_test_[A-Za-z0-9_-]{43}`, unless the part after the prefix is one
 character repeated); a `whsec_` secret other than the docs vector (the bare
 prefixes `whsec_`, `isnap_live_` and `isnap_test_` alone are allowed); and
 `/Users/` paths.
+
+- Tests count as authored files. A test that needs a number outside the range
+  (an email-like or non-demo number that must be refused) builds it at run
+  time (`"+1202555" + "0200"`), so no such number is written in the source.
+- `kit/` is left out on purpose: it holds third-party text (the licence
+  notices in `ui/THIRD_PARTY_LICENSES.txt` name their authors' addresses) and
+  the UI bundle's copy. A scan that covers `kit/` must allow those.
 
 **P-67. Kit check:** `cd kit && shasum -a 256 -c SHA256SUMS`, and the files
 of `git ls-files kit` (without `kit/SHA256SUMS`) equal the list in
@@ -730,12 +770,16 @@ already running, for example a container; `--suite demo|auth|live|all`;
 | Suite | Server environment | Projects |
 | - | - | - |
 | `demo` | `INBOX_MODE=demo DEMO_AUTOPLAY=false DEMO_SEED=1 DEMO_FAIL_RATE=0 DEMO_SPEED=3` | `desktop`, `mobile`, `api-schema`, `live`, `headers` |
-| `auth` | the demo settings and `APP_PASSWORD=conformance-pass` | `auth` |
-| `live` | `INBOX_MODE=live`, `ISNAP_API_KEY=isnap_test_` + 64 zeros, `ISNAP_BASE_URL=<the fake iSnap>`, `ISNAP_EVENTS=stream`, `ISNAP_WEBHOOK_SECRET=<the docs secret>` (P-68), `APP_PASSWORD=conformance-pass`, `INBOX_DATA_DIR=<a fresh folder>` | `live-smoke` |
+| `auth` | the demo settings, `APP_PASSWORD=conformance-pass` and `INBOX_ENV=production` | `auth` |
+| `live` | `INBOX_MODE=live`, `ISNAP_API_KEY=isnap_test_` + 64 zeros, `ISNAP_BASE_URL=<the fake iSnap>`, `ISNAP_EVENTS=stream`, `ISNAP_WEBHOOK_SECRET=<the docs secret>` (P-68), `APP_PASSWORD=conformance-pass`, `INBOX_ENV=production`, `INBOX_DATA_DIR=<a fresh folder>` | `live-smoke` |
 
-The live suite sets `APP_PASSWORD` because live mode in production refuses
-to start without it (P-59), and the tests sign in first. `INBOX_ENV` is
-never set by the runner, so `Secure` on the cookie is not checked.
+The auth and live suites run in production, as the reference does under
+`next start` (it reads `NODE_ENV`, which Next.js sets there): the session
+cookie must carry `Secure` (P-16), and the auth suite checks it when the
+runner started the server (with `--base-url`, set `CONFORMANCE_SECURE=1` to
+check it). Chromium keeps a `Secure` cookie on `http://127.0.0.1`. The live
+suite sets `APP_PASSWORD` because live mode in production refuses to start
+without it (P-59), and its tests sign in first.
 
 | Project | What it checks |
 | - | - |
@@ -773,6 +817,13 @@ routes: `POST /_fake/inbound {from?, body?, contact_name?}`,
 (`FAKE_ISNAP_VERBOSE=1` prints them). The runner starts it in its own process
 for the live suite; `node kit/conformance/fake-isnap/index.ts [port]` runs it
 alone.
+
+The fake covers one rented iPhone line in stream mode. `live-smoke` does not
+reach BYOD lines (health, device features), attention entries, quota and
+queue values, uploads and downloads, reactions, read receipts, typing, or
+webhook mode with its feed. Cover those in your own tests: the client cases
+of `vectors/isnap-client.json`, the pipeline cases of `vectors/ingest.json`,
+and tests of your backend against a fake transport (P-55).
 
 **P-74. No random draws.** No test depends on the demo's random draws:
 `DEMO_FAIL_RATE=0`, no autoplay, and every demo test starts with

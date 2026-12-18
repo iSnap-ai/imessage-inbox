@@ -15,7 +15,9 @@ const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 const INDEX = readFileSync(new URL('../../ui/index.html', import.meta.url));
 const PAGES = ['/inbox', '/inbox/chat_Unknown000000000000000001', '/inbox/a/b', '/new', '/lines/line_Unknown000000000000000001', '/login', '/settings', '/settings/webhooks'];
-const NOT_FOUND = ['/index.html', '/nothing-here', '/inbox.html', '/lines', '/lines/a/b', '/new/x', '/settings/other', '/favicon.ico', '/assets/missing.js', '/ui/index.html'];
+// Paths are case-sensitive (P-25): /Inbox is not a page.
+const NOT_FOUND = ['/index.html', '/nothing-here', '/inbox.html', '/lines', '/lines/a/b', '/new/x', '/settings/other', '/favicon.ico', '/assets/missing.js', '/ui/index.html', '/Inbox', '/SETTINGS', '/API/app'];
+const TRAILING = ['/inbox/', '/new/', '/settings/', '/settings/webhooks/', '/login/', '/lines/line_Unknown000000000000000001/'];
 
 const header = (a: RawAnswer, name: string) => {
   const v = a.headers[name];
@@ -50,6 +52,16 @@ test.describe('headers', () => {
       expect(cacheProblem(header(a, 'cache-control'), 'no-cache'), path).toBeNull();
       expect(a.body.equals(INDEX), `${path}: the body is kit/ui/index.html`).toBe(true);
       siteHeaders(a, path);
+    }
+  });
+
+  test('a page path with a trailing slash answers 404, a redirect to the path without it, or the page', async ({ baseURL }) => {
+    for (const path of TRAILING) {
+      const a = await get(baseURL!, path);
+      const bare = path.slice(0, -1);
+      if (a.status === 307 || a.status === 308) expect(new URL(String(header(a, 'location')), baseURL).pathname, path).toBe(bare);
+      else if (a.status === 200) expect(a.body.equals(INDEX), `${path}: the body is kit/ui/index.html`).toBe(true);
+      else expect(a.status, path).toBe(404);
     }
   });
 
@@ -105,7 +117,7 @@ test.describe('headers', () => {
     }
   });
 
-  test('file downloads: sandbox, no-store, inline only for safe types, an RFC 5987 name, no site headers', async ({ baseURL, request }) => {
+  test('file downloads: sandbox, no-store, inline only for safe types, an RFC 5987 name, no site CSP', async ({ baseURL, request }) => {
     await resetDemo(request);
     const list = await files(request);
     expect(list.length, 'the demo has files').toBeGreaterThan(0);
@@ -123,8 +135,9 @@ test.describe('headers', () => {
       expect(header(a, 'content-security-policy'), f.filename).toBe('sandbox');
       expect(header(a, 'content-disposition'), f.filename).toBe(`${safe.test(f.content_type) ? 'inline' : 'attachment'}; filename*=UTF-8''${enc(f.filename)}`);
       if (header(a, 'content-length') !== undefined) expect(Number(header(a, 'content-length')), f.filename).toBe(a.body.length);
-      expect(header(a, 'x-frame-options'), `${f.filename}: no site headers`).toBeUndefined();
-      expect(header(a, 'referrer-policy'), `${f.filename}: no site headers`).toBeUndefined();
+      // A framework that adds the site headers everywhere may leave these two (P-24); the CSP must be sandbox alone.
+      expect([undefined, 'DENY'], `${f.filename}: X-Frame-Options`).toContain(header(a, 'x-frame-options'));
+      expect([undefined, 'no-referrer'], `${f.filename}: Referrer-Policy`).toContain(header(a, 'referrer-policy'));
     }
     expect(served, 'at least one file is served').toBeGreaterThan(0);
   });

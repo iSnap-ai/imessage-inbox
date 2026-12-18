@@ -150,6 +150,17 @@ export class Store {
       .all(seq) as { seq: number; kind: string; entity_id: string }[];
   }
 
+  /**
+   * Empties every table (the demo reset, P-61). SQLite keeps the AUTOINCREMENT
+   * counter of change_log in sqlite_sequence, so the next seq follows the last.
+   */
+  clearAll(): void {
+    const tables = this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[];
+    this.tx(() => {
+      for (const { name } of tables) this.db.prepare(`DELETE FROM "${name}"`).run();
+    });
+  }
+
   lastSeq(): number {
     const row = this.db.prepare('SELECT MAX(seq) AS max FROM change_log').get() as Row;
     return num(row.max) ?? 0;
