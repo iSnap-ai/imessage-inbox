@@ -114,7 +114,7 @@ The same inbox, with the same web UI, API and tests, in other languages:
 | Java | Spring Boot 4 | [iSnap-ai/imessage-inbox-spring-boot](https://github.com/iSnap-ai/imessage-inbox-spring-boot) |
 | C# | ASP.NET Core, .NET 10 | [iSnap-ai/imessage-inbox-dotnet](https://github.com/iSnap-ai/imessage-inbox-dotnet) |
 | Go | net/http, one binary | [iSnap-ai/imessage-inbox-go](https://github.com/iSnap-ai/imessage-inbox-go) |
-| Rust | Axum (coming) | iSnap-ai/imessage-inbox-rust |
+| Rust | Axum, one binary | [iSnap-ai/imessage-inbox-rust](https://github.com/iSnap-ai/imessage-inbox-rust) |
 
 ### Add iMessage and SMS to your own CRM
 

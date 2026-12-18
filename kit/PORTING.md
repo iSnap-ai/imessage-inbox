@@ -39,7 +39,7 @@ the reference) and report problems instead.
 | Java | Spring Boot 4 | [iSnap-ai/imessage-inbox-spring-boot](https://github.com/iSnap-ai/imessage-inbox-spring-boot) |
 | C# | ASP.NET Core, .NET 10 | [iSnap-ai/imessage-inbox-dotnet](https://github.com/iSnap-ai/imessage-inbox-dotnet) |
 | Go | net/http, one binary | [iSnap-ai/imessage-inbox-go](https://github.com/iSnap-ai/imessage-inbox-go) |
-| Rust | Axum (coming) | iSnap-ai/imessage-inbox-rust |
+| Rust | Axum, one binary | [iSnap-ai/imessage-inbox-rust](https://github.com/iSnap-ai/imessage-inbox-rust) |
 
 Nothing in the kit assumes a number of versions.
 

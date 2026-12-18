@@ -16,11 +16,11 @@ How to use it:
   it: give requirements instead.
 
 Placeholders:
-- {{LANGUAGE}}       the language, as searched: Python, PHP, Java, C#, Go
-- {{STACK}}          the framework or platform: FastAPI, Laravel, Spring Boot, ASP.NET Core, net/http
+- {{LANGUAGE}}       the language, as searched: Python, PHP, Java, C#, Go, Rust
+- {{STACK}}          the framework or platform: FastAPI, Laravel, Spring Boot, ASP.NET Core, net/http, Axum
 - {{REPO_NAME}}      this repository's name: imessage-inbox-<suffix>
 - {{H1}}             the H1 given for your stack
-- {{REGISTRY}}       the package registry of your stack: PyPI, Packagist, Maven Central, NuGet, the Go module proxy
+- {{REGISTRY}}       the package registry of your stack: PyPI, Packagist, Maven Central, NuGet, the Go module proxy, crates.io
 - {{CLIENT_PATH}}    the folder of the in-repo iSnap client
 - {{VERIFY_PATH}}    the file of the webhook verifier
 - {{PORT_DEFAULT}}   the port your server listens on when PORT is unset
@@ -59,7 +59,7 @@ The same inbox, with the same web UI, API and tests, in several languages:
 | Java | Spring Boot 4 | [iSnap-ai/imessage-inbox-spring-boot](https://github.com/iSnap-ai/imessage-inbox-spring-boot) |
 | C# | ASP.NET Core, .NET 10 | [iSnap-ai/imessage-inbox-dotnet](https://github.com/iSnap-ai/imessage-inbox-dotnet) |
 | Go | net/http, one binary | [iSnap-ai/imessage-inbox-go](https://github.com/iSnap-ai/imessage-inbox-go) |
-| Rust | Axum (coming) | iSnap-ai/imessage-inbox-rust |
+| Rust | Axum, one binary | [iSnap-ai/imessage-inbox-rust](https://github.com/iSnap-ai/imessage-inbox-rust) |
 
 <!-- Mark your row: append " (this repository)" to its Repository cell. -->
 
