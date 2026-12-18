@@ -1,16 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { proxy } from '@/proxy';
+import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
+import * as attachments from '@/app/api/attachments/route';
+import { createSession, sessionSecret } from '@/lib/auth';
+import { getRuntime } from '@/lib/runtime';
+import { config, proxy } from '@/proxy';
 
-/** P-13 to P-22: the checks before every route. */
+/** P-13 to P-22: the checks before every route, and the one route that runs them itself. */
 const PASSWORD = 'conformance-pass';
 const FOREIGN = { origin: 'https://elsewhere.example.com' };
+const FORM = { 'content-type': 'multipart/form-data; boundary=x' };
 
 afterEach(() => vi.unstubAllEnvs());
 
 const ask = (method: string, path: string, headers: Record<string, string> = {}) => proxy(new NextRequest(new URL(path, 'http://localhost'), { method, headers: { host: 'localhost', ...headers } }));
 const passed = (r: Response) => r.headers.get('x-middleware-next') === '1';
 const code = async (r: Response) => `${r.status} ${((await r.json()) as { error: { code: string } }).error.code}`;
+const session = async () => ({ cookie: `inbox_session=${await createSession(await sessionSecret(PASSWORD, undefined))}` });
 
 describe('the origin check (P-21)', () => {
   it('covers every path, whatever its spelling', async () => {
@@ -44,5 +50,92 @@ describe('live mode without APP_PASSWORD (P-22)', () => {
     expect(await code(await ask('POST', '/api/messages', FOREIGN))).toBe('503 app_password_required');
     expect(passed(await ask('GET', '/api/app-health'))).toBe(true);
     expect(passed(await ask('POST', '/api/webhooks/isnap'))).toBe(true);
+  });
+});
+
+describe('a file sent to /api/attachments', () => {
+  /** A body that says whether anyone asked for its bytes. */
+  function watched(bytes = 'x') {
+    const seen = { read: false };
+    const body = new ReadableStream<Uint8Array>({ pull: (c) => ((seen.read = true), c.enqueue(new TextEncoder().encode(bytes)), c.close()) }, { highWaterMark: 0 });
+    return { seen, body };
+  }
+  const post = (headers: Record<string, string>, body: BodyInit | null, method: keyof typeof attachments = 'POST') =>
+    (attachments[method] as (r: Request) => Promise<Response>)(new Request('http://localhost/api/attachments', { method, headers: { host: 'localhost', ...headers }, body, duplex: 'half' } as RequestInit));
+
+  it('is the only request that does not pass the proxy, by its exact path', () => {
+    const matched = (url: string, headers: Record<string, string> = FORM) => unstable_doesMiddlewareMatch({ config, url, headers });
+    expect(matched('/api/attachments')).toBe(false);
+    expect(matched('/api/attachments?x=1')).toBe(false);
+    for (const url of ['/api/attachments/', '/API/attachments', '/api/Attachments', '/%61pi/attachments', '/api/attachment%73', '/api/attachments/att_x', '/api/attachments.json', '/api/attachments.rsc', '/api/attachments%0A', '/api/attachmentsx', '//api/attachments', '/x/api/attachments']) {
+      expect(matched(url), url).toBe(true);
+    }
+    for (const headers of [{}, { 'content-type': 'application/json' }, { 'content-type': 'text/plain; multipart/form-data' }]) expect(matched('/api/attachments', headers as Record<string, string>)).toBe(true);
+    for (const url of ['/api/app', '/api/messages', '/inbox', '/login', '/']) expect(matched(url), url).toBe(true);
+  });
+
+  it('meets the same checks in the same order, before a byte of it is read', async () => {
+    vi.stubEnv('APP_PASSWORD', PASSWORD);
+    for (const [headers, expected] of [
+      [{}, '401 not_signed_in'],
+      [{ cookie: 'inbox_session=1.x' }, '401 not_signed_in'],
+      [FOREIGN, '403 bad_origin'],
+      [{ ...FOREIGN, ...(await session()) }, '403 bad_origin'],
+      [{ 'sec-fetch-site': 'cross-site', ...(await session()) }, '403 bad_origin'],
+    ] as [Record<string, string>, string][]) {
+      const { seen, body } = watched();
+      const answer = await post({ ...FORM, ...headers }, body);
+      expect(await code(answer)).toBe(expected);
+      expect(answer.headers.get('cache-control')).toBe('no-store');
+      expect(seen.read).toBe(false);
+    }
+    vi.stubEnv('APP_PASSWORD', '');
+    vi.stubEnv('INBOX_MODE', 'live');
+    const { seen, body } = watched();
+    expect(await code(await post({ ...FORM, ...FOREIGN }, body))).toBe('503 app_password_required');
+    expect(seen.read).toBe(false);
+  });
+
+  it('answers the other methods as before: 401 without a session, else 405, and 204 with Allow to OPTIONS', async () => {
+    vi.stubEnv('APP_PASSWORD', PASSWORD);
+    const signedIn = await session();
+    for (const method of ['GET', 'HEAD', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const) {
+      expect((await post({}, null, method)).status, method).toBe(401);
+      const answer = await post(signedIn, null, method);
+      expect([answer.status, await answer.text(), answer.headers.get('allow')], method).toEqual(method === 'OPTIONS' ? [204, '', 'OPTIONS, POST'] : [405, '', null]);
+    }
+    for (const method of ['PUT', 'PATCH', 'DELETE'] as const) expect(await code(await post({ ...signedIn, ...FOREIGN }, null, method)), method).toBe('403 bad_origin');
+  });
+
+  const form = (size: number) =>
+    Buffer.concat([Buffer.from('--x\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n'), Buffer.alloc(size, 1), Buffer.from('\r\n--x--\r\n')]);
+
+  it('holds the upload limit while the body is read', async () => {
+    const env = getRuntime().env;
+    const before = env.maxUploadBytes;
+    env.maxUploadBytes = 1_500_000;
+    try {
+      expect((await post(FORM, new Uint8Array(form(1_500_000)))).status).toBe(201);
+      expect(await code(await post(FORM, new Uint8Array(form(1_500_001))))).toBe('413 file_too_large');
+      // A chunked body without an end: refused soon after the limit, not collected.
+      let sent = 0;
+      let ended = false;
+      const endless = new ReadableStream<Uint8Array>({
+        async pull(c) {
+          if (sent > 8_000_000) return (ended = true), c.close();
+          if (sent > 2_600_000) await new Promise((r) => setTimeout(r, 5));
+          sent += 100_000;
+          c.enqueue(sent === 100_000 ? new Uint8Array(form(100_000).subarray(0, 100_000)) : new Uint8Array(100_000));
+        },
+      });
+      const answer = await post(FORM, endless);
+      expect(await code(answer)).toBe('413 file_too_large');
+      expect(sent).toBeLessThan(3_500_000);
+      expect(ended).toBe(false);
+      await vi.waitFor(() => expect(ended).toBe(true), 5_000); // the rest is read and dropped, so the sender sees the answer
+      expect(await code(await post({ ...FORM, 'content-length': '2500001' }, new Uint8Array(form(10))))).toBe('413 file_too_large');
+    } finally {
+      env.maxUploadBytes = before;
+    }
   });
 });

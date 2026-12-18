@@ -451,6 +451,7 @@ stored value.
 3. The file name trimmed must have 1 to 255 characters: else 400 `filename`/`length`.
 4. The type is the part's type, else from the extension (`jpg`, `jpeg`, `png`, `gif`, `webp`, `heic`, `mp4`, `mov`, `m4a`, `mp3`, `caf`, `webm`, `ogg`, `pdf`, `vcf`, `txt`), else `application/octet-stream`; cut at 100 characters.
 5. No bytes: 400 `file`/`empty`. More than `INBOX_MAX_UPLOAD_BYTES`: 413 `file_too_large`. An `audio/*` file over 52,428,800 bytes: 413 `audio_too_large`.
+   Count a body without a `Content-Length` while you read it: past the limit of step 1 it is a 413 as well, and nothing past it is kept.
 6. Register it with iSnap (a new key per upload), PUT the bytes to `upload_url` with its `required_headers` and no API key, and answer 201 `{attachmentId, warnings}`. The browser polls `GET /api/attachments/{id}`; `upload_url` and `download_url` never reach it.
 
 The UI compares the size of a file with `max_upload_bytes` (`GET /api/app`)

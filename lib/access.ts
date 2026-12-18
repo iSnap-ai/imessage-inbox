@@ -3,7 +3,8 @@ import { SESSION_COOKIE, sessionSecret, verifySession } from '@/lib/auth';
 
 /**
  * The access checks of kit/PORTING.md (P-13), in order. They run before every
- * route: proxy.ts calls them for each request.
+ * route: proxy.ts calls them for each request, and the upload route calls
+ * them itself, because its body must not pass through the proxy.
  *
  * 1. The iSnap webhook receiver skips every check: its signature is its
  *    authentication.
