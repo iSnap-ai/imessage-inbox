@@ -8,8 +8,8 @@
 //   curl -fsSL https://api.isnap.ai/openapi.json -o /tmp/openapi.json
 //   node scripts/kit-isnap-subset.mjs /tmp/openapi.json
 // `node scripts/kit-isnap-subset.mjs --check` (in npm run kit:check) checks,
-// with no network, that operations.json matches docs/isnap-coverage.md and
-// that the subset holds every operation.
+// with no network, that operations.json matches docs/isnap-coverage.md, that
+// the subset holds every operation, and that the untyped arrays are typed.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const DOC = 'docs/isnap-coverage.md';
@@ -94,6 +94,22 @@ function operations() {
   };
 }
 
+// Array properties the public spec gives no type (only nullable and a
+// description that says what they hold). The subset states the type so that
+// a port can check its models against it: arrays of strings, still nullable.
+const TYPED_ARRAYS = [
+  ['Line', 'capabilities'],
+  ['Webhook', 'events'],
+  ['Webhook', 'line_ids'],
+];
+function typeArrays(schemas) {
+  for (const [schema, prop] of TYPED_ARRAYS) {
+    const p = schemas?.[schema]?.properties?.[prop];
+    if (!p) throw new Error(`kit-isnap-subset: ${schema}.${prop} is not in the OpenAPI`);
+    if (p.type === undefined) schemas[schema].properties[prop] = { type: 'array', items: { type: 'string' }, ...p };
+  }
+}
+
 /** The spec with only these operations and the components they reach. */
 function subset(spec, ops) {
   const paths = {};
@@ -123,16 +139,19 @@ function subset(spec, ops) {
   const components = {};
   for (const [kind, names] of Object.entries(keep)) {
     if (!names.size) continue;
-    components[kind] = Object.fromEntries([...names].sort().map((n) => [n, spec.components[kind][n]]));
+    components[kind] = Object.fromEntries([...names].sort().map((n) => [n, structuredClone(spec.components[kind][n])]));
   }
+  typeArrays(components.schemas);
   return {
     openapi: spec.openapi,
-    info: { ...spec.info, description: `The public iSnap OpenAPI (${spec.info?.version}), trimmed by scripts/kit-isnap-subset.mjs to the operations in operations.json and the components they use.` },
+    info: { ...spec.info, description: `The public iSnap OpenAPI (${spec.info?.version}), trimmed by scripts/kit-isnap-subset.mjs to the operations in operations.json and the components they use. ${TYPED_NOTE}` },
     ...(spec.security ? { security: spec.security } : {}),
     paths,
     components,
   };
 }
+
+const TYPED_NOTE = `${TYPED_ARRAYS.map(([s, p]) => `${s}.${p}`).join(', ')} have no type in the public spec; here they are arrays of strings (nullable as there).`;
 
 const arg = process.argv[2];
 const ops = operations();
@@ -144,6 +163,10 @@ if (arg === '--check') {
   else {
     const spec = JSON.parse(readFileSync(SUBSET, 'utf8'));
     for (const { method, path } of ops.operations) if (!spec.paths?.[path]?.[method.toLowerCase()]) problems.push(`${SUBSET} lacks ${method} ${path}.`);
+    for (const [schema, prop] of TYPED_ARRAYS) {
+      const p = spec.components?.schemas?.[schema]?.properties?.[prop];
+      if (p?.type !== 'array' || p.items?.type !== 'string') problems.push(`${SUBSET}: ${schema}.${prop} is not typed as an array of strings.`);
+    }
   }
   if (problems.length) {
     console.error(problems.join('\n'));

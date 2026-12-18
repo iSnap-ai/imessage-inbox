@@ -3,7 +3,7 @@
   "info": {
     "title": "iSnap API",
     "version": "2.143.19",
-    "description": "The public iSnap OpenAPI (2.143.19), trimmed by scripts/kit-isnap-subset.mjs to the operations in operations.json and the components they use."
+    "description": "The public iSnap OpenAPI (2.143.19), trimmed by scripts/kit-isnap-subset.mjs to the operations in operations.json and the components they use. Line.capabilities, Webhook.events, Webhook.line_ids have no type in the public spec; here they are arrays of strings (nullable as there)."
   },
   "security": [
     {
@@ -5583,6 +5583,10 @@
             "description": "`true` for an inbound-only line: it can message a contact only after that contact has messaged it. A send to any other handle returns `403 outbound_first_forbidden`. A rented line can be inbound-only, and so is an inbound-first shared line (created with `inbound_first: true`), which answers a contact only while that contact is linked to it. Always `false` on BYOD and test lines and on any other shared line."
           },
           "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
             "nullable": true,
             "description": "The services the line sends, as an array of lowercase names: `[\"imessage\", \"sms\"]` on `rental_iphone` and `byod_imessage` lines, `[\"sms\", \"rcs\"]` on `rental_android` and `byod_android` lines, `[\"imessage\"]` on a shared line. A test line that you made from a rented line keeps the array of that line. On a dedicated pool line, and on a test line that iSnap created for your account, the array does not tell the services and can be `[\"sms\"]`: such a line is an iMessage line."
           },
@@ -7898,10 +7902,18 @@
             "description": "URL that receives the deliveries."
           },
           "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
             "nullable": true,
             "description": "Event filter: an array of exact event types, family wildcards such as `line.*`, or `*`. Never `null`."
           },
           "line_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
             "nullable": true,
             "description": "Line filter: an array of line ids, or `null`. `null` and an empty array both mean every line."
           },

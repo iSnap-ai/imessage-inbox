@@ -89,6 +89,19 @@ const attentionEntries = [
   { line_id: 'line_KitClient000000000000002', phone_number: null, ownership: 'byod', since: '2026-12-01T09:30:00.000Z', reasons: ['line_bridge_not_reporting', 'storage_below_floor'], detail_withheld: false },
   { line_id: 'line_KitClient000000000000001', phone_number: '+12025550100', ownership: 'rental', since: null, reasons: [], detail_withheld: true },
 ];
+/** A BYOD line's health as GET /v1/lines/{id}/health sends it: device_state is a string. */
+const byodHealth = {
+  line_id: 'line_KitClient000000000000002', byod: true, state: 'degraded', last_heartbeat_at: '2026-12-01T09:59:30.000Z', daily_quota_remaining: 40, apple_id_flagged: false,
+  last_error: 'not_receiving', last_offline_at: '2026-11-30T22:00:00.000Z', bridge_version: '3.2.1',
+  runtime_capabilities: { imessage: 'active', sms_fallback: 'degraded', send_text: 'active', reactions_out: 'disabled' }, device_state: 'degraded',
+  storage_free_bytes: 52428800, warnings: ['messages_spam_filter_on'],
+};
+// runtime_capabilities stays {}: the versions read a null one as {} or keep it, and
+// the gates treat both alike, so the case pins neither.
+const byodHealthNoSession = {
+  ...byodHealth, state: 'offline', last_heartbeat_at: null, last_error: null, last_offline_at: null, bridge_version: null, runtime_capabilities: {},
+  device_state: null, storage_free_bytes: null, warnings: null,
+};
 /** Messages as GET /v1/messages and GET /v1/messages/{id} send them. */
 const queueInfo = {
   queue_position: 2, is_new_contact: true, daily_new_contacts_used: 20, daily_new_contact_limit: 20, daily_known_contacts_used: 4, daily_known_contact_limit: 200,
@@ -241,6 +254,8 @@ const CASES: Omit<ClientCase, 'expect'>[] = [
   { name: 'checkKey: counts the lines of GET /v1/lines/my', call: { method: 'checkKey', args: [] }, client: 'interactive', replies: [ok({ lines: [rentalLine, byodLine, reservedLine] })] },
   { name: 'listLines: the lines of GET /v1/lines/my, capabilities as names', call: { method: 'listLines', args: [] }, client: 'background', replies: [ok({ lines: [rentalLine, byodLine, reservedLine] })] },
   { name: 'getLine: a line with every field set', call: { method: 'getLine', args: ['line_KitClient000000000000002'] }, client: 'interactive', replies: [ok(byodLine)] },
+  { name: 'lineHealth: a BYOD line with every field set', call: { method: 'lineHealth', args: ['line_KitClient000000000000002'] }, client: 'interactive', replies: [ok(byodHealth)] },
+  { name: 'lineHealth: a BYOD line with no device session, its nullable fields null', call: { method: 'lineHealth', args: ['line_KitClient000000000000002'] }, client: 'interactive', replies: [ok(byodHealthNoSession)] },
   { name: 'attention: the entries of GET /v1/attention', call: { method: 'attention', args: [] }, client: 'background', replies: [ok({ entries: attentionEntries })] },
   { name: 'webhooks.list: the subscriptions of GET /v1/webhooks', call: { method: 'webhooks.list', args: [] }, client: 'interactive', replies: [ok({ webhooks })] },
   { name: 'webhooks.deliveries: the items of a page', call: { method: 'webhooks.deliveries', args: ['wh_KitClient00000000000000001'] }, client: 'interactive', replies: [ok({ items: deliveries, has_more: false, next_cursor: null })] },

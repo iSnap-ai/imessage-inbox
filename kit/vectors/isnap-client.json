@@ -3004,6 +3004,156 @@
       }
     },
     {
+      "name": "lineHealth: a BYOD line with every field set",
+      "call": {
+        "method": "lineHealth",
+        "args": [
+          "line_KitClient000000000000002"
+        ]
+      },
+      "client": "interactive",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "line_id": "line_KitClient000000000000002",
+              "byod": true,
+              "state": "degraded",
+              "last_heartbeat_at": "2026-12-01T09:59:30.000Z",
+              "daily_quota_remaining": 40,
+              "apple_id_flagged": false,
+              "last_error": "not_receiving",
+              "last_offline_at": "2026-11-30T22:00:00.000Z",
+              "bridge_version": "3.2.1",
+              "runtime_capabilities": {
+                "imessage": "active",
+                "sms_fallback": "degraded",
+                "send_text": "active",
+                "reactions_out": "disabled"
+              },
+              "device_state": "degraded",
+              "storage_free_bytes": 52428800,
+              "warnings": [
+                "messages_spam_filter_on"
+              ]
+            },
+            "error": null,
+            "trace_id": "0123456789abcdef0123456789abcdef",
+            "request_id": "req_KitVector0001"
+          }
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/v1/lines/line_KitClient000000000000002/health",
+            "query": {},
+            "body": null,
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer isnap_test_0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          }
+        ],
+        "idempotency_key": null,
+        "delays": [],
+        "outcome": {
+          "result": {
+            "kind": "byod",
+            "state": "degraded",
+            "last_heartbeat_at": "2026-12-01T09:59:30.000Z",
+            "last_offline_at": "2026-11-30T22:00:00.000Z",
+            "apple_id_flagged": false,
+            "bridge_version": "3.2.1",
+            "device_state": "degraded",
+            "runtime_capabilities": {
+              "imessage": "active",
+              "sms_fallback": "degraded",
+              "send_text": "active",
+              "reactions_out": "disabled"
+            },
+            "storage_free_bytes": 52428800,
+            "daily_quota_remaining": 40,
+            "last_error": "not_receiving",
+            "warnings": [
+              "messages_spam_filter_on"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "lineHealth: a BYOD line with no device session, its nullable fields null",
+      "call": {
+        "method": "lineHealth",
+        "args": [
+          "line_KitClient000000000000002"
+        ]
+      },
+      "client": "interactive",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "line_id": "line_KitClient000000000000002",
+              "byod": true,
+              "state": "offline",
+              "last_heartbeat_at": null,
+              "daily_quota_remaining": 40,
+              "apple_id_flagged": false,
+              "last_error": null,
+              "last_offline_at": null,
+              "bridge_version": null,
+              "runtime_capabilities": {},
+              "device_state": null,
+              "storage_free_bytes": null,
+              "warnings": null
+            },
+            "error": null,
+            "trace_id": "0123456789abcdef0123456789abcdef",
+            "request_id": "req_KitVector0001"
+          }
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/v1/lines/line_KitClient000000000000002/health",
+            "query": {},
+            "body": null,
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer isnap_test_0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          }
+        ],
+        "idempotency_key": null,
+        "delays": [],
+        "outcome": {
+          "result": {
+            "kind": "byod",
+            "state": "offline",
+            "last_heartbeat_at": null,
+            "last_offline_at": null,
+            "apple_id_flagged": false,
+            "bridge_version": null,
+            "device_state": null,
+            "runtime_capabilities": {},
+            "storage_free_bytes": null,
+            "daily_quota_remaining": 40,
+            "last_error": null,
+            "warnings": []
+          }
+        }
+      }
+    },
+    {
       "name": "attention: the entries of GET /v1/attention",
       "call": {
         "method": "attention",
