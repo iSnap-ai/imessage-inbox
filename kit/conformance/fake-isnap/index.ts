@@ -123,10 +123,20 @@ export const FAKE_LINE = {
 export const FAKE_CONTACT = '+12025550110';
 
 type Msg = ReturnType<typeof fakeMessage>;
-type Chat = { id: string; line_id: string; contact_handle: string; is_group: boolean; member_count: null; outbound_number: null; last_message_at: string; health: null };
+/** A chat's health as iSnap sends it. `rule` is not in the inbox's ChatHealth view: a served chat leaves it out. */
+type Health = { status: 'healthy' | 'at_risk' | 'critical'; reason: 'no_reply_streak' | null; rule: 'chat-health/1'; unanswered_outbound: number; last_inbound_at: string | null; last_outbound_at: string | null };
+type Chat = { id: string; line_id: string; contact_handle: string; is_group: boolean; member_count: null; outbound_number: null; last_message_at: string; health: Health };
 
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
 const page = (items: unknown[]) => ({ items, has_more: false, next_cursor: null });
+const health = (last_inbound_at: string | null, last_outbound_at: string | null, unanswered: number): Health => ({
+  status: unanswered >= 4 ? 'critical' : unanswered >= 2 ? 'at_risk' : 'healthy',
+  reason: unanswered >= 2 ? 'no_reply_streak' : null,
+  rule: 'chat-health/1',
+  unanswered_outbound: unanswered,
+  last_inbound_at,
+  last_outbound_at,
+});
 
 /** The world behind the server: one line, its chats and messages, the event log and the open streams. */
 export function fakeWorld() {
@@ -138,10 +148,15 @@ export function fakeWorld() {
   const streams = new Set<ServerResponse>();
   const sends = new Map<string, Msg>();
 
-  const chatFor = (handle: string, at: string): Chat => {
-    for (const c of chats.values()) if (c.contact_handle === handle) return (c.last_message_at = at), c;
-    const c: Chat = { id: id('chat'), line_id: FAKE_LINE.id, contact_handle: handle, is_group: false, member_count: null, outbound_number: null, last_message_at: at, health: null };
-    chats.set(c.id, c);
+  /** The chat with a contact, made at the first message, with its time and health after a message at `at`. */
+  const chatFor = (handle: string, at: string, direction: 'inbound' | 'outbound'): Chat => {
+    let c = [...chats.values()].find((x) => x.contact_handle === handle);
+    if (!c) {
+      c = { id: id('chat'), line_id: FAKE_LINE.id, contact_handle: handle, is_group: false, member_count: null, outbound_number: null, last_message_at: at, health: health(null, null, 0) };
+      chats.set(c.id, c);
+    }
+    c.last_message_at = at;
+    c.health = direction === 'inbound' ? health(at, c.health.last_outbound_at, 0) : health(c.health.last_inbound_at, at, c.health.unanswered_outbound + 1);
     return c;
   };
 
@@ -156,7 +171,7 @@ export function fakeWorld() {
   const inbound = (o: { from?: string; body?: string; contact_name?: string | null }) => {
     const at = iso();
     const from = o.from ?? FAKE_CONTACT;
-    const chat = chatFor(from, at);
+    const chat = chatFor(from, at, 'inbound');
     const m = fakeMessage({ id: id('msg'), direction: 'inbound', to: FAKE_LINE.phone_number, from, body: o.body ?? 'Hello from the fake', service: 'iMessage', status: 'delivered', metadata: null, queue_info: null, created_at: at, queued_at: null, delivered_at: at, chat_id: chat.id });
     messages.push(m);
     const streamed = emit('message.received', { message: m, chat_id: chat.id, contact_name: o.contact_name ?? 'Avery Example', received_at: at });
@@ -170,7 +185,7 @@ export function fakeWorld() {
     const b = (r.body ?? {}) as { line_id?: string; to?: string; body?: string; metadata?: Record<string, unknown> };
     if (b.line_id !== FAKE_LINE.id) return fail(404, 'line_not_found');
     const at = iso();
-    const chat = chatFor(String(b.to), at);
+    const chat = chatFor(String(b.to), at, 'outbound');
     const m = fakeMessage({ id: id('msg'), to: b.to, body: b.body ?? null, metadata: b.metadata ?? null, created_at: at, queued_at: at, chat_id: chat.id });
     messages.push(m);
     if (key) sends.set(key, m);

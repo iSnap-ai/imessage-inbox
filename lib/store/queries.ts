@@ -26,6 +26,22 @@ const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
 const json = <T>(v: unknown): T | null => (typeof v === 'string' && v ? (JSON.parse(v) as T) : null);
 
+/**
+ * The view's ChatHealth out of a chat's health, as iSnap sends it or as a row
+ * holds it. iSnap's object also has `rule` and can gain fields; a served chat
+ * has only the fields of its schema (kit/PORTING.md P-6 and P-63).
+ */
+const chatHealth = (h: RemoteChat['health']): ChatHealth | null =>
+  h
+    ? {
+        status: h.status as ChatHealth['status'],
+        reason: h.reason,
+        unanswered_outbound: h.unanswered_outbound,
+        last_inbound_at: h.last_inbound_at,
+        last_outbound_at: h.last_outbound_at,
+      }
+    : null;
+
 const CHANGE_LOG_MAX = 10_000;
 
 export type ChatFilter = 'all' | 'unread' | 'health';
@@ -359,6 +375,7 @@ export class Store {
    */
   upsertChat(chat: RemoteChat): void {
     const handleNorm = normalizeHandle(chat.contact_handle);
+    const health = chatHealth(chat.health);
     const isGroup = chat.is_group === undefined ? null : chat.is_group ? 1 : 0;
     this.db
       .prepare(
@@ -380,7 +397,7 @@ export class Store {
         member_count: chat.member_count ?? null,
         outbound_number: chat.outbound_number ?? null,
         last_message_at: chat.last_message_at,
-        health: chat.health ? JSON.stringify(chat.health) : null,
+        health: health ? JSON.stringify(health) : null,
       });
     if (isGroup !== 1) this.setChatKey(chat.line_id, handleNorm, chat.id);
   }
@@ -497,7 +514,7 @@ export class Store {
       member_count: num(row.member_count),
       outbound_number: str(row.outbound_number),
       last_message_at: String(row.last_message_at),
-      health: json<ChatHealth>(row.health),
+      health: chatHealth(json<ChatHealth>(row.health)), // a row written by an earlier version can hold more fields
       unread: num(row.unread) ?? 0,
       last_read_at: str(row.last_read_at),
       contact_name: isGroup ? null : this.contactName(lineId, handle),

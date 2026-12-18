@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import type { BrowserContext } from '@playwright/test';
 import { expect, test } from '../lib/conformance.ts';
-import { raw } from '../lib/contract.ts';
+import { operation, problems, raw } from '../lib/contract.ts';
 
 /**
  * Live mode against the fake iSnap (kit/conformance/fake-isnap), which
@@ -43,6 +43,12 @@ async function stored(baseURL: string, terms: string): Promise<{ id: string; bod
   return JSON.parse(a.body.toString('utf8'));
 }
 
+/** A GET of the server's own API, signed in. */
+async function get(baseURL: string, path: string): Promise<{ status: number; body: unknown }> {
+  const a = await raw(baseURL, 'GET', path, cookie ? { cookie } : {});
+  return { status: a.status, body: JSON.parse(a.body.toString('utf8')) };
+}
+
 test.describe('live-smoke', () => {
   test.skip(!FAKE, 'needs the fake iSnap (FAKE_ISNAP_URL): run it through kit/conformance/run.mjs');
 
@@ -82,6 +88,19 @@ test.describe('live-smoke', () => {
     await expect(page.locator('[data-message-id]').filter({ hasText: text })).toBeVisible();
     // The receipt line sits under the newest outbound message.
     await expect(page.locator('[data-receipt]')).toHaveText('Delivered', { timeout: 20_000 });
+  });
+
+  test('a chat with the full iSnap health is served as the view schema says', async ({ baseURL }) => {
+    const { chat_id } = await fake<{ chat_id: string }>('/_fake/inbound', { from: '+12025550117', body: 'Is this the right number?', contact_name: 'Finley Example' });
+    type Chat = { id: string; health: Record<string, unknown> | null };
+    const chat = async () => (await get(baseURL!, `/api/chats/${chat_id}`)).body as Chat;
+    // The server reads a chat it has not seen from iSnap, with its health (`rule` included).
+    await expect.poll(async () => (await chat()).health?.status ?? null, { message: 'the chat and its health are stored' }).toBe('healthy');
+    const one = await get(baseURL!, `/api/chats/${chat_id}`);
+    expect(problems(operation('getChat'), one.status, one.body), 'GET /api/chats/{id}').toEqual([]);
+    const list = await get(baseURL!, '/api/chats');
+    expect((list.body as { items: Chat[] }).items.map((c) => c.id)).toContain(chat_id);
+    expect(problems(operation('listChats'), list.status, list.body), 'GET /api/chats').toEqual([]);
   });
 
   test('after reconnect_required the server reopens the stream and backfills what it missed', async ({ baseURL }) => {
