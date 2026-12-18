@@ -379,7 +379,7 @@ Basic Multilingual Plane counts 2).
 | | at most 1 attachment | else 400 `attachments`/`one_file_per_message` |
 | `PATCH /api/lines/{id}` | the line exists | else 404 |
 | | `owned_since` is null or a date | else 400 `owned_since`/`invalid_date`; stored as UTC with milliseconds. A date is an RFC 3339 date-time (`2026-11-30T09:00:00-05:00`, `…T14:00:00.000Z`; seconds and fraction optional; without an offset it is UTC) or a date alone (`2026-11-30`, UTC midnight: what the UI sends). Other forms are outside the contract: the reference reads what JavaScript's `Date.parse` reads, and a version may refuse them with `invalid_date` |
-| | `label` trimmed ≤ 40; empty or null removes it | else 400 `label`/`too_long` |
+| | `label` trimmed ≤ 40; empty or null removes it (see below) | else 400 `label`/`too_long` |
 | `POST /api/lookup` | `handle` given and ≤ 320 (not trimmed) | else 400 `handle`/`invalid` |
 | `POST /api/search` | `terms` trimmed; fewer than 2 characters answer `[]`; cut at 200 | at most 50 results, newest first |
 | `POST /api/messages/{id}/reactions` | `type` is one of `love`, `like`, `dislike`, `laugh`, `emphasize`, `question` | else 400 `type`/`invalid` |
@@ -387,6 +387,16 @@ Basic Multilingual Plane counts 2).
 | | `first_name` not blank, and one of `phone_numbers`, `emails`, `organization` | else 400 `first_name`/`needs_one_of_phone_email_organization`; a missing `card` counts as an empty one (`card`/`required` is allowed too) |
 | `POST /api/settings/webhooks` | `replay` with `id` and `delivery_id`, `activate` with `id`, or `reconcile` (each a string) | else 400 `validation_failed` with no issues (or the field of the wrong type) |
 | `POST /api/demo` | `reset`, or `inbound` with `chat_id` (a string) | else 400 `validation_failed` with no issues (or the field of the wrong type) |
+
+The label is the key `inbox_label` of the line's metadata on iSnap. Save it
+with `PATCH /v1/lines/{id}` and the body
+`{"metadata": {"inbox_label": <the label, or null to remove it>}}`. iSnap
+merges metadata: a key set to `null` is removed, and a key that is not sent is
+kept. So a label left out of the request is not removed, and no other key goes
+out: the line's metadata belongs to the customer's other software too, and a
+stored copy of it can be old. Save the answer as the line, but it has no
+`health_score`, and `protection` is optional: what it leaves out keeps its
+stored value.
 
 **P-33. Uploads** (`POST /api/attachments`, multipart field `file`):
 1. `Content-Length` over `INBOX_MAX_UPLOAD_BYTES` + 1,000,000: 413 `file_too_large`, before reading the body.
@@ -437,8 +447,14 @@ most once per chat per 10 s (`{sent: false}` otherwise). A stop
 
 **P-38. Lines.** The line list (`GET /v1/lines/my`, filtered by
 `ISNAP_LINE_IDS`) is read at most once per 30 s unless forced, one read at a
-time. After each read, the health of each BYOD line is read for its device
-features, Apple ID flag and degraded or offline state.
+time. An event can be missed (the stream sends nothing from before it
+opened), so each read replaces what events left on the line:
+- **Protection.** A line that the list gives with `protection` takes that state, in place of the one an earlier `line.protection_changed` stored, and it is served with `changed_at: null`. A list without the key changes nothing. A `line.protection_changed` that is applied while the list is being read wins over that list; later ones apply by their `changed_at` (P-52).
+- **Health.** After the list, read `GET /v1/lines/{id}/health` of each BYOD line. Read it for any other line only while its stored event is `line.offline`, `line.degraded` or `line.disconnected`: a healthy rented line costs no call.
+  - A successful read replaces the stored state. `degraded` or `offline` is stored as that line event, and `active` removes a stored event (a `line.connected` may stay). On a BYOD line it also replaces the device features (with `null` too) and `apple_id_flagged` (with `false` too: no event says the flag was cleared).
+  - A read that is refused (403 `rental_health_not_exposed`) or fails keeps the stored state. It is not an error to show, and it is not repeated before the next refresh.
+  - A line event that arrives during the read wins over it.
+  - These reads count in the rate budget, and stop while the jobs are paused (P-55).
 
 **P-39. In the browser** (no server rule): quota refetched at most every
 10 s after `quota.invalidate`; a pending lookup repeated after `retry_after`
@@ -523,6 +539,7 @@ The message is merged into the stored one (P-50).
 - `message.read` for an inbound message with `chat_id`: our own mark-read, from any client: the chat's unread becomes 0, read at the message's `read_at`.
 - `message.fallback_triggered`: record `fallback: {service, at}` and keep the status (a stored copy, or the snapshot set back to queued or scheduled).
 - `message.held`: record `held_at`; a later snapshot keeps it.
+- The hold is the message's own `schedule_reason`, `null` included. `data.schedule_reason` may stand in only when the message has no such key, and never on `message.released`: there it names the hold the message has left, and the message's own is `null` (`MessageReleasedEventData` in the public OpenAPI).
 - `message.sent` with `origin: "device"`: typed on the line's device (P-49); stored with `origin: "device"`.
 - Any other: a new message moves its chat; a status change keeps the chat's place.
 - A snapshot that lists reactions replaces the stored ones; one with none leaves them.
@@ -542,7 +559,7 @@ twice and out of order:
 3. Otherwise the furthest of `sent` < `delivered` < `read`, from the statuses and the timestamps. Copy every timestamp that is set; never clear one.
 4. Before `sent`, the latest snapshot decides between `scheduled` and `queued`. An unknown status counts as `queued`.
 5. Inbound messages stay `delivered`; `read` exists only for outbound.
-6. Body, service, effect, reply, error code and message, files, `chat_id`, `content_retained` and `sender_in_contacts`: the latest snapshot, keeping what it leaves out. `kind`: the latest. `scheduled_for` and `schedule_reason`: the latest. `reason_detail`: the latest, kept only while a hold reason remains. `system` and `reply_lane` stay true once true. `queue_info`, `inbox_send_id` and `origin`: the first one seen.
+6. Body, service, effect, reply, error code and message, files, `chat_id`, `content_retained` and `sender_in_contacts`: the latest snapshot, keeping what it leaves out. `kind`: the latest. `scheduled_for` and `schedule_reason`: the latest. `reason_detail`: the latest; when the latest has none, the stored one is kept only while `schedule_reason` stays the same (the numbers belong to that hold). `system` and `reply_lane` stay true once true. `priority` stays false once false: a held message that enters the reply lane loses it, once and never back. `queue_info`, `inbox_send_id` and `origin`: the first one seen.
 
 **P-51. Placing messages.** A chat's 1:1 key (line, normalized handle) is
 written only for a chat known to be 1:1: never for a group, whose `from` is a
@@ -551,7 +568,8 @@ member. A message with no chat id is placed by its line and contact.
 **P-52. Other events.**
 - `reaction.added` and `reaction.received`: one reaction per author per message (`line` for ours, else the normalized handle), replaced by a later one; `reaction.removed` deletes the author's. The handle is `from_handle` inbound and `actor_handle` outbound; the time is `received_at`, `added_at` or `removed_at`, else the event's `created_at`.
 - `typing_indicator.started` and `.stopped`: a typing frame only, nothing stored.
-- Every `line.*` event is a change of its line. `line.connected`, `.disconnected`, `.offline`, `.degraded` and `.apple_id_flagged`: record the event and its time, refresh attention. `line.connected`, `.terminated` and the variant events also refresh the line list. `line.quota_warning` and `.quota_exceeded`: a quota change. `line.capability_changed`: replace the device features. `line.terminated`: the line is ended. `line.variant_*`: `inbound_only` and `pending_variant`. `line.phone_number_changed` and `line.protection_changed`: applied only when `changed_at` is later than the last applied.
+- Every `line.*` event is a change of its line. `line.connected`, `.disconnected`, `.offline`, `.degraded` and `.apple_id_flagged`: record the event and its time, refresh attention. `line.connected`, `.terminated` and the variant events also refresh the line list. `line.quota_warning` and `.quota_exceeded`: a quota change. `line.capability_changed`: replace the device features (`{}` replaces them too). `line.terminated`: the line is ended. `line.variant_*`: `inbound_only` and `pending_variant`. `line.phone_number_changed` and `line.protection_changed`: applied only when `changed_at` is later than the last applied, both compared in the form of P-62.
+- `line.protection_changed` carries the state in `data.line.protection` and in `data.protection` (`LineProtectionChangedEventData` in the public OpenAPI). The public documents do not give the data of `line.phone_number_changed`: read the number from `data.phone_number` or `data.new_phone_number`, else from the `phone_number` of a `data.line` object, which other line events carry.
 - `binding.released`: the chat of that line and contact gets `binding_released_at` (any reason counts).
 
 **P-53. Webhook receiver** (`POST /api/webhooks/isnap`):
@@ -677,8 +695,14 @@ the reset misses nothing, and `since=1` after a reset gets `resync` (P-28).
 milliseconds, matching `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$` (for
 example `2026-12-01T10:00:00.000Z`). Cursors and `before=` compare these as
 text in SQLite, so any other form breaks the order. Normalize iSnap's
-timestamps to it on ingest. The reference stores iSnap's values as sent, and
-every vector uses this form.
+timestamps to it on ingest. The reference stores iSnap's values as sent,
+except the `changed_at` of line events, which iSnap describes as ISO 8601 in
+UTC with no precision given: it is normalized before it is compared, stored
+and served (P-52). Every other value in the vectors has this form.
+
+Normalize only the fields this contract names, never every key that ends in
+`_at`: `metadata` (a line's, a message's) is the customer's own data, and a
+text in it stays as it is, whatever its key.
 
 **P-63. JSON columns** hold these shapes (`vectors/ingest.json` loads rows of
 every table):
@@ -686,7 +710,7 @@ every table):
 | Column | Shape |
 | - | - |
 | `lines.data` | the iSnap line as `GET /v1/lines/my` returns it: `id`, `phone_number`, `billing_tier`, `byod`, `shared`, `test_line`, `inbound_only`, `capabilities`, `status`, `cancel_at`, `pending_variant`, `metadata`, `health_score`, `protection`, `created_at` |
-| `lines.protection` | `{state, reason, still_sending, changed_at}` from `line.protection_changed` |
+| `lines.protection` | `{state, reason, still_sending, changed_at}` from `line.protection_changed`, until a line list gives the state (P-38) |
 | `lines.capabilities` | the device features `{name: "active" or "degraded" or "disabled"}` |
 | `attention.data` | an `AttentionEntry` |
 | `chats.health` | a `ChatHealth`: the five fields of the view. iSnap's `health` also has `rule` and can gain fields: leave them out when storing, or at the latest when serving (P-6) |

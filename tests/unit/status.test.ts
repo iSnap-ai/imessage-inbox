@@ -52,6 +52,21 @@ describe('status merge (§4.6.3)', () => {
     expect(chain(base, { ...base, status: 'scheduled' }, { ...base, status: 'queued' }).status).toBe('queued');
   });
 
+  it('drops the numbers of a hold when its reason changes, and keeps them while it stays', () => {
+    const budget = view({ status: 'scheduled', schedule_reason: 'unengaged_budget', reason_detail: { used: 20, limit: 20, resets_at: t(5) } });
+    const held = (reason: string) => view({ status: 'scheduled', schedule_reason: reason, reason_detail: null });
+    expect(chain(budget, held('unengaged_budget')).reason_detail).toMatchObject({ used: 20, limit: 20 });
+    expect(chain(budget, held('line_protect'))).toMatchObject({ schedule_reason: 'line_protect', reason_detail: null });
+  });
+
+  it('priority ends when a newer answer says false, and never comes back', () => {
+    const on = view({ priority: true });
+    const off = view({ priority: false });
+    expect(chain(on, on).priority).toBe(true);
+    expect(chain(on, off).priority).toBe(false);
+    expect(chain(on, off, on).priority).toBe(false); // the last one is an older snapshot, arriving late
+  });
+
   it('never clears a timestamp', () => {
     const base = view({});
     const m = chain(base, { ...base, status: 'sent', sent_at: t(1) }, { ...base, status: 'sent', sent_at: null });

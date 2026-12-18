@@ -21,6 +21,16 @@ const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !
 const s = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
 
 /**
+ * A timestamp as it is stored and served: UTC with milliseconds (P-62). iSnap
+ * says ISO 8601 in UTC and no more for some fields, so any precision or offset
+ * is read. Null for text that is not a date.
+ */
+export function isoMs(v: string | null): string | null {
+  const at = v === null ? NaN : Date.parse(v);
+  return Number.isNaN(at) ? null : new Date(at).toISOString();
+}
+
+/**
  * The line an event belongs to: `data.line_id`, `data.message.line_id`, or
  * `data.line.id` (line.connected, .disconnected, .terminated, .variant_changed
  * and the [M] .protection_changed carry a `line` object instead).
@@ -58,7 +68,10 @@ export function messageData(e: EventLike): MessageEventData | null {
     attachments: Array.isArray(m.attachments) ? (m.attachments as RemoteMessage['attachments']) : [],
     reactions: Array.isArray(m.reactions) ? (m.reactions as RemoteMessage['reactions']) : [],
     metadata: isObj(m.metadata) ? m.metadata : isObj(d.metadata) ? d.metadata : null,
-    schedule_reason: s(m.schedule_reason) ?? s(d.schedule_reason),
+    // The message's own value, null included. data.schedule_reason stands in
+    // for a missing key only, and never on message.released, where it names
+    // the hold the message has left.
+    schedule_reason: m.schedule_reason !== undefined || e.event_type === 'message.released' ? s(m.schedule_reason) : s(d.schedule_reason),
     scheduled_for: s(m.scheduled_for) ?? s(d.scheduled_for),
   };
   const origin = d.origin === 'device' ? 'device' : d.origin === 'api' ? 'api' : null;

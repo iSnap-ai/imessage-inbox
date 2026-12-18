@@ -265,8 +265,9 @@ later `ready` as `audio/mp4` with `duration_ms` 4200.
 **D-27. Download:** unknown, or no bytes: 404 `not_found`; past `expires_at`:
 410 `attachment_expired`; not `ready`: 404 `not_found`.
 
-**D-28. Line label** (`PATCH /v1/lines/{id}`): sets `metadata`
-(`null` when empty).
+**D-28. Line label** (`PATCH /v1/lines/{id}`): merges `metadata` into the
+line's, as iSnap does: a key set to `null` is removed, a key that is not sent
+is kept (`null` when none is left).
 
 **D-29. Webhook actions:** replay and turn on only record the call.
 

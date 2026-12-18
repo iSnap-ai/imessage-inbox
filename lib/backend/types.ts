@@ -46,7 +46,7 @@ export interface InboxBackend {
   lineQueue(id: string, q: { status?: 'queued' | 'scheduled'; limit?: number; cursor?: string }): Promise<QueuePage>; // lines.queue
   lineReport(id: string): Promise<LineReportView>; // lines.healthReport(id)
   lineScoreHistory(id: string, since?: string): Promise<ScorePoint[]>; // lines.healthScore(id, { since })
-  patchLineMetadata(id: string, metadata: Record<string, unknown> | null): Promise<RemoteLine>; // lines.patch(id, { metadata }) (O18)
+  patchLineMetadata(id: string, metadata: Record<string, unknown>): Promise<RemoteLine>; // lines.patch(id, { metadata }) (O18): merged, null removes a key
   attention(): Promise<AttentionEntry[]>; // request('GET', '/v1/attention')
 
   // Chats and messages

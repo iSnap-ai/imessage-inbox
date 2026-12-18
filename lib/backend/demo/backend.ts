@@ -281,9 +281,11 @@ export class DemoBackend implements InboxBackend {
     return points.map((p, i) => ({ hour: new Date(Date.now() - (points.length - 1 - i) * 24 * 3600_000).toISOString(), score: p.score, band: p.band }));
   }
 
-  async patchLineMetadata(id: string, metadata: Record<string, unknown> | null): Promise<RemoteLine> {
+  async patchLineMetadata(id: string, metadata: Record<string, unknown>): Promise<RemoteLine> {
     const l = this.line(id);
-    l.metadata = metadata && Object.keys(metadata).length > 0 ? { ...metadata } : null;
+    // Merged as iSnap does: null removes a key, a key that is not sent is kept.
+    const merged = Object.fromEntries(Object.entries({ ...l.metadata, ...metadata }).filter(([, v]) => v !== null));
+    l.metadata = Object.keys(merged).length > 0 ? merged : null;
     this.record('lines.patch', id);
     return this.toLine(l);
   }

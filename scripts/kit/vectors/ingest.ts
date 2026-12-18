@@ -13,6 +13,7 @@ import { messageFromRemote } from '@/lib/events/map';
 import { patchFor } from '@/lib/live';
 import type { Runtime } from '@/lib/runtime';
 import type { RemoteChat, RemoteLine, RemoteMessage } from '@/lib/backend/types';
+import type { CapabilityState } from '@/lib/view';
 
 export const TABLES = ['events_seen', 'inbox_events', 'lines', 'attention', 'chats', 'chat_keys', 'contacts', 'messages', 'reactions', 'pending_sends', 'sync_state', 'change_log', 'archived_files'];
 
@@ -64,6 +65,11 @@ const inbound = (id: string, extra: Partial<RemoteMessage> = {}) =>
 const env = (id: string, type: string, data: Record<string, unknown>) =>
   JSON.stringify({ event_id: id, event_type: type, api_version: 'v1', created_at: T(5), trace_id: '0123456789abcdef0123456789abcdef', data: { metadata: null, line_metadata: null, ...data } });
 
+/** A line's protection as iSnap sends it (the public schema LineProtection). */
+const normal = { state: 'normal', since: null, reason: null, detail: null, still_sending: 'all' };
+const paused = { state: 'paused', since: '2026-12-01T10:00:04.000Z', reason: 'reply_rate_drop', detail: null, still_sending: 'replies_only' };
+const protectionChanged = (from: typeof normal | typeof paused, to: typeof normal | typeof paused, changed_at: string) => ({ line: { ...line(), protection: to }, from: from.state, to: to.state, protection: to, changed_at });
+
 const OURS = 'msg_KitIngest00000000000000001';
 const OURS_SENT = 'msg_KitIngest00000000000000002';
 const IN = 'msg_KitIngest00000000000000011';
@@ -79,6 +85,10 @@ interface Setup {
   reactions?: { parent: string; type: string; direction: 'inbound' | 'outbound'; handle: string | null; reaction_id: string | null }[];
   deferred?: { event_id: string; body: string; waits_for: string }[];
   unread?: Record<string, number>;
+  /** Device features an earlier event or health read left on the line. */
+  features?: Record<string, CapabilityState>;
+  /** The state an earlier line.protection_changed left on the line. */
+  protection?: { value: Record<string, unknown>; changed_at: string };
 }
 
 function build(store: Store, s: Setup): void {
@@ -91,6 +101,8 @@ function build(store: Store, s: Setup): void {
   for (const r of s.reactions ?? []) store.upsertReaction(r.parent, { type: r.type as 'love', emoji: null, direction: r.direction, handle: r.handle, at: T(2) }, r.reaction_id);
   for (const d of s.deferred ?? []) store.deferEvent(d.event_id, d.body, d.waits_for);
   for (const [chatId, n] of Object.entries(s.unread ?? {})) for (let i = 0; i < n; i += 1) store.incUnread(chatId);
+  if (s.features) store.setLineCapabilities(LINE, s.features);
+  if (s.protection) store.setLineProtection(LINE, s.protection.value, s.protection.changed_at);
 }
 
 function dump(store: Store, tables = TABLES): Rows {
@@ -184,6 +196,23 @@ export async function ingestVectors() {
     },
     { name: 'a message event missing fields the reducer needs is ignored', setup: {}, event: env('evt_KitIngest0000000000000131', 'message.sent', { message: { id: OURS, line_id: LINE } }) },
     { name: 'a body that is not an event is rejected', setup: {}, event: '{"hello":"world"}' },
+    {
+      name: 'message.released: the message has no reason any more; data.schedule_reason is the hold it left',
+      setup: { messages: [{ m: msg(OURS, { status: 'scheduled', scheduled_for: T(59), schedule_reason: 'daily_cold_contact_limit', reason_detail: { used: 15, limit: 15, resets_at: T(59) } }), chat_id: CHAT }] },
+      event: env('evt_KitIngest0000000000000132', 'message.released', { message: msg(OURS, { status: 'queued', reason_detail: null }), schedule_reason: 'daily_cold_contact_limit', outcome: 'sent_to_device', held_at: T(1), released_at: T(5) }),
+    },
+    {
+      name: 'line.capability_changed with no features: {} replaces the stored ones',
+      setup: { lines: [line({ byod: true, billing_tier: 'byod_imessage' })], features: { send_text: 'degraded', reactions_out: 'disabled' } },
+      event: env('evt_KitIngest0000000000000133', 'line.capability_changed', { line_id: LINE, runtime_capabilities: {} }),
+    },
+    { name: 'line.protection_changed: changed_at is served in UTC with milliseconds', setup: {}, event: env('evt_KitIngest0000000000000134', 'line.protection_changed', protectionChanged(normal, paused, '2026-12-01T10:00:04Z')) },
+    {
+      name: 'line.protection_changed with an earlier changed_at is not applied: compared as times, not as text',
+      setup: { protection: { value: paused, changed_at: '2026-12-01T10:00:04.500Z' } },
+      event: env('evt_KitIngest0000000000000135', 'line.protection_changed', protectionChanged(paused, normal, '2026-12-01T10:00:04Z')),
+    },
+    { name: 'line.phone_number_changed: the number is read from the line the event carries', setup: {}, event: env('evt_KitIngest0000000000000136', 'line.phone_number_changed', { line: line({ phone_number: '+12025550109' }), changed_at: T(4) }) },
   ];
 
   const cases: IngestCase[] = [];

@@ -15,6 +15,8 @@ import type { MessageStatus, MessageView } from '@/lib/view';
  * 6. Inbound messages stay `delivered`; `read` exists only for outbound.
  * 7. `queue_info` is filled only in the 202 of a new send: keep the stored copy.
  * 8. `message.fallback_triggered` never moves the status (handled by the reducer).
+ * 9. A held message that enters the reply lane gains `reply_lane` and loses
+ *    `priority`, once and never back: one stays true, the other stays false.
  */
 
 const TIMESTAMPS = ['queued_at', 'sent_at', 'delivered_at', 'read_at', 'failed_at', 'cancelled_at'] as const;
@@ -44,11 +46,13 @@ export function mergeMessage(prev: MessageView | null, next: MessageView): Messa
     scheduled_for: next.scheduled_for,
     schedule_reason: next.schedule_reason,
     reply_lane: next.reply_lane || prev.reply_lane,
+    priority: next.priority && prev.priority,
     error_code: next.error_code ?? prev.error_code,
     error_message: next.error_message ?? prev.error_message,
     system: next.system || prev.system,
     content_retained: next.content_retained ?? prev.content_retained,
-    reason_detail: next.reason_detail ?? (next.schedule_reason ? prev.reason_detail : null),
+    // The numbers belong to the hold they came with: another reason drops them.
+    reason_detail: next.reason_detail ?? (next.schedule_reason && next.schedule_reason === prev.schedule_reason ? prev.reason_detail : null),
     sender_in_contacts: next.sender_in_contacts ?? prev.sender_in_contacts,
     chat_id: next.chat_id ?? prev.chat_id,
     inbox_send_id: prev.inbox_send_id ?? next.inbox_send_id,

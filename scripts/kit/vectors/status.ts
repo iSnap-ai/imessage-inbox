@@ -70,9 +70,11 @@ export function statusVectors() {
     { name: 'the body, service, effect and files of a later snapshot win; missing ones are kept', snapshots: [{ body: 'First', service: 'iMessage', effect: { type: 'bubble', name: 'slam' }, attachments: [{ id: 'att_KitMerge00000000000000001', content_type: 'image/png', filename: 'a.png', size_bytes: 10, duration_ms: null }] }, { body: null, service: null, effect: null, attachments: [] }] },
     { name: 'an unknown effect is dropped', snapshots: [{ effect: { type: 'confetti_cannon', name: 'boom' } }] },
     { name: 'reason_detail keeps known keys and is dropped when the hold ends', snapshots: [{ status: 'scheduled', schedule_reason: 'daily_limit', reason_detail: { used: 50, limit: 50, resets_at: t(59), next_at: null, unknown_key: 'x' } }, { status: 'scheduled', schedule_reason: 'daily_limit', reason_detail: null }, { status: 'sent', sent_at: t(1), schedule_reason: null, reason_detail: null }] },
+    { name: 'reason_detail is dropped when the hold takes another reason, even if the new one has no numbers', snapshots: [{ status: 'scheduled', scheduled_for: t(59), schedule_reason: 'unengaged_budget', reason_detail: { used: 20, limit: 20, resets_at: t(59) } }, { status: 'scheduled', scheduled_for: null, schedule_reason: 'line_protect', reason_detail: null }] },
     { name: 'reason_detail with no known key is null', snapshots: [{ status: 'scheduled', schedule_reason: 'other', reason_detail: { something: 1 } }] },
     { name: 'the first inbox_send_id is kept', snapshots: [{}, { metadata: { inbox_send_id: 'kit-key-0002' } }, { metadata: null }] },
     { name: 'system, reply_lane and content_retained', snapshots: [{ system: true, reply_lane: true, content_retained: false }, { system: false, reply_lane: false }] },
+    { name: 'priority ends when a held message enters the reply lane; an older snapshot that arrives late does not bring it back', snapshots: [{ priority: true }, { status: 'scheduled', schedule_reason: 'quiet_hours', priority: true }, { priority: false, reply_lane: true }, { status: 'scheduled', schedule_reason: 'quiet_hours', priority: true, reply_lane: false }] },
     { name: 'an unknown service and kind are read as null and message', snapshots: [{ service: 'Carrier Pigeon', kind: 'sticker' as RemoteMessage['kind'] }] },
   ];
   return {

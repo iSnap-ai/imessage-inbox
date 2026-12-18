@@ -64,11 +64,9 @@ export async function updateLine(rt: Runtime, id: string, patch: { owned_since?:
   if (patch.label !== undefined) {
     const label = patch.label?.trim() || null;
     if (label && label.length > 40) throw new AppError(400, 'validation_failed', [{ path: 'label', code: 'too_long' }]);
-    const metadata = { ...(rt.store.remoteLine(id)?.metadata ?? {}) };
-    if (label) metadata.inbox_label = label;
-    else delete metadata.inbox_label;
-    const updated = await rt.backend.patchLineMetadata(id, Object.keys(metadata).length ? metadata : null);
-    rt.store.saveLine(updated);
+    // iSnap merges metadata: a key set to null is removed, a key that is not
+    // sent is kept. Only our own key goes out, so nobody else's is rewritten.
+    rt.store.savePatchedLine(await rt.backend.patchLineMetadata(id, { inbox_label: label }));
   }
   rt.publish([{ kind: 'line', id: line.id }]);
   return rt.store.lineView(id)!;

@@ -4,7 +4,7 @@ import type { RemoteChat } from '@/lib/backend/types';
 import type { CapabilityState, MessageView, ReactionView } from '@/lib/view';
 import { messageFromRemote } from './map';
 import { mergeMessage } from './status';
-import { isObj, lineIdOf, messageData, obj, reactionData, str, typingData, type EventLike } from './parse';
+import { isObj, isoMs, lineIdOf, messageData, obj, reactionData, str, typingData, type EventLike } from './parse';
 import { normalizeHandle } from '@/lib/phone';
 import type { BusChange } from './bus';
 
@@ -222,17 +222,18 @@ function reduceLine(store: Store, e: EventLike, out: Reduced): void {
       break;
     }
     case 'line.phone_number_changed': {
-      const phone = str(d, 'phone_number') ?? str(d, 'new_phone_number');
-      const changedAt = str(d, 'changed_at') ?? e.created_at;
-      if (phone) store.setLinePhone(lineId, phone, changedAt);
+      // The public docs do not give this event's data: the number is read from
+      // its own key, or from the `line` object that other line events carry.
+      const line = obj(d, 'line');
+      const phone = str(d, 'phone_number') ?? str(d, 'new_phone_number') ?? (line && str(line, 'phone_number'));
+      if (phone) store.setLinePhone(lineId, phone, isoMs(str(d, 'changed_at')) ?? e.created_at);
       break;
     }
     case 'line.protection_changed': {
       // [M] carries only data.line; applied when changed_at is later.
       const line = obj(d, 'line');
       const protection = (line && isObj(line.protection) ? line.protection : null) ?? obj(d, 'protection');
-      const changedAt = str(d, 'changed_at') ?? (protection && typeof protection.changed_at === 'string' ? protection.changed_at : e.created_at);
-      if (protection) store.setLineProtection(lineId, protection, changedAt);
+      if (protection) store.setLineProtection(lineId, protection, isoMs(str(d, 'changed_at') ?? str(protection, 'changed_at')) ?? e.created_at);
       break;
     }
     default:

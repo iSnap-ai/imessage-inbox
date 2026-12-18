@@ -6,6 +6,7 @@ import type {
   CapabilityState,
   ChatHealth,
   ChatView,
+  LineHealthView,
   LineView,
   MessageView,
   Page,
@@ -183,11 +184,19 @@ export class Store {
   }
 
   // ── lines ─────────────────────────────────────────────────────────────────
-  /** Saves a listMine() result. Lines missing from it stay known, with in_list = 0. */
-  saveLineList(lines: RemoteLine[]): string[] {
+  /**
+   * Saves a listMine() result. Lines missing from it stay known, with in_list = 0.
+   *
+   * The list is the truth for a line's protection: it replaces the state a
+   * line.protection_changed left, whose follow-up may have been missed (P-38).
+   * `marks` is what protectionMarks() gave before the list was read: a line
+   * whose mark moved since got its event meanwhile, and that state stays.
+   */
+  saveLineList(lines: RemoteLine[], marks?: Map<string, string | null>): string[] {
     const now = this.iso();
     const ids = new Set(lines.map((l) => l.id));
     const changed: string[] = [];
+    const current = this.protectionMarks();
     for (const line of lines) {
       this.db
         .prepare(
@@ -195,6 +204,8 @@ export class Store {
            ON CONFLICT(id) DO UPDATE SET data = excluded.data, in_list = 1, left_list_at = NULL`,
         )
         .run(line.id, JSON.stringify(line), now);
+      const moved = marks !== undefined && (marks.get(line.id) ?? null) !== (current.get(line.id) ?? null);
+      if (line.protection && !moved) this.db.prepare('UPDATE lines SET protection = NULL WHERE id = ?').run(line.id);
       changed.push(line.id);
     }
     const left = this.db.prepare('SELECT id FROM lines WHERE in_list = 1').all() as { id: string }[];
@@ -211,8 +222,21 @@ export class Store {
     return json<RemoteLine>(row?.data);
   }
 
-  saveLine(line: RemoteLine): void {
-    this.db.prepare('UPDATE lines SET data = ? WHERE id = ?').run(JSON.stringify(line), line.id);
+  /** The changed_at of the last protection event applied to each line. */
+  protectionMarks(): Map<string, string | null> {
+    const rows = this.db.prepare('SELECT id, protection_changed_at FROM lines').all() as Row[];
+    return new Map(rows.map((r) => [String(r.id), str(r.protection_changed_at)]));
+  }
+
+  /**
+   * Saves the answer of PATCH /v1/lines/{id}. Only the two line reads carry
+   * health_score, and protection is optional: what the answer leaves out
+   * keeps its stored value (P-32).
+   */
+  savePatchedLine(line: RemoteLine): void {
+    const stored = this.remoteLine(line.id);
+    const merged: RemoteLine = { ...line, health_score: line.health_score ?? stored?.health_score ?? null, protection: line.protection ?? stored?.protection ?? null };
+    this.db.prepare('UPDATE lines SET data = ? WHERE id = ?').run(JSON.stringify(merged), line.id);
   }
 
   knownLineIds(): Set<string> {
@@ -243,6 +267,32 @@ export class Store {
 
   setAppleIdFlagged(id: string, flagged: boolean): void {
     this.db.prepare('UPDATE lines SET apple_id_flagged = ? WHERE id = ?').run(flagged ? 1 : 0, id);
+  }
+
+  /** What line events and health reads left on a line, as text: it changes when either writes. */
+  lineHealthMark(id: string): string {
+    return JSON.stringify(this.db.prepare('SELECT last_event, last_event_at, apple_id_flagged, capabilities FROM lines WHERE id = ?').get(id) ?? null);
+  }
+
+  /** The line's last event says it cannot send or receive as it should. */
+  lineHasProblem(id: string): boolean {
+    return Boolean(this.db.prepare("SELECT 1 FROM lines WHERE id = ? AND last_event IN ('line.offline', 'line.degraded', 'line.disconnected')").get(id));
+  }
+
+  /**
+   * Saves a successful read of a line's health (P-38), the truth for what it
+   * holds. `active` ends what an earlier offline, degraded or disconnected
+   * event left: the line.connected that would do it can be missed. For a BYOD
+   * line it also has the device features and the Apple ID flag, which no
+   * event says was cleared.
+   */
+  saveLineHealth(id: string, health: Exclude<LineHealthView, { kind: 'not_exposed' }>): void {
+    if (health.kind === 'byod') {
+      this.setLineCapabilities(id, health.runtime_capabilities);
+      this.setAppleIdFlagged(id, health.apple_id_flagged);
+    }
+    if (health.state === 'degraded' || health.state === 'offline') this.setLineEvent(id, `line.${health.state}`, this.iso());
+    else if (health.state === 'active') this.db.prepare("UPDATE lines SET last_event = NULL, last_event_at = NULL WHERE id = ? AND last_event <> 'line.connected'").run(id);
   }
 
   setLineEnded(id: string, at: string): void {
@@ -337,7 +387,8 @@ export class Store {
             state: protection.state,
             reason: protection.reason ?? null,
             still_sending: protection.still_sending ?? null,
-            changed_at: str(row.protection_changed_at),
+            // A state from the list has no changed_at: the column is the last event's.
+            changed_at: row.protection ? str(row.protection_changed_at) : null,
           }
         : null,
       in_list: row.in_list === 1,

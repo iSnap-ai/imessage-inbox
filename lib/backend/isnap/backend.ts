@@ -204,9 +204,10 @@ export class IsnapBackend implements InboxBackend {
     return r.items.map((i) => ({ hour: i.hour, score: i.score, band: i.band }));
   }
 
-  async patchLineMetadata(id: string, metadata: Record<string, unknown> | null): Promise<RemoteLine> {
+  async patchLineMetadata(id: string, metadata: Record<string, unknown>): Promise<RemoteLine> {
     // PATCH /v1/lines/{id}: anyone with the line id can read line metadata (O18).
-    const l = await call(() => this.ui.lines.patch(id, { metadata: metadata ?? {} }, this.o()));
+    // iSnap merges it: null removes a key, a key that is not sent is kept.
+    const l = await call(() => this.ui.lines.patch(id, { metadata }, this.o()));
     return toRemoteLine(l as LineX);
   }
 

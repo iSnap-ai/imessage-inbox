@@ -40,17 +40,21 @@ export class LineSync {
     this.lastRefresh = Date.now();
     this.inflight = (async () => {
       const rt = this.rt();
+      const marks = rt.store.protectionMarks();
       const lines = await rt.backend.listLines();
       const shown = rt.env.lineIds.length > 0 ? lines.filter((l) => rt.env.lineIds.includes(l.id)) : lines;
-      const changed = rt.store.tx(() => rt.store.saveLineList(shown));
-      // BYOD device features drive the gates: read them with the list.
-      for (const line of shown.filter((l) => l.byod)) {
+      const changed = rt.store.tx(() => rt.store.saveLineList(shown, marks));
+      // The health of each BYOD line (its device features drive the gates),
+      // and of any other line whose last event was a problem: the event that
+      // ends it can be missed (P-38).
+      for (const line of shown) {
+        if (!line.byod && !rt.store.lineHasProblem(line.id)) continue;
+        if (Date.now() < rt.pausedUntil) break;
+        const mark = rt.store.lineHealthMark(line.id);
         const health = await rt.backend.lineHealth(line.id).catch(() => null);
-        if (health?.kind === 'byod') {
-          rt.store.setLineCapabilities(line.id, health.runtime_capabilities);
-          if (health.apple_id_flagged) rt.store.setAppleIdFlagged(line.id, true);
-          if (health.state === 'degraded' || health.state === 'offline') rt.store.setLineEvent(line.id, `line.${health.state}`, new Date().toISOString());
-        }
+        // Nothing read changes nothing, and an event that arrived during the read is newer.
+        if (!health || health.kind === 'not_exposed' || rt.store.lineHealthMark(line.id) !== mark) continue;
+        rt.store.saveLineHealth(line.id, health);
       }
       rt.publish(changed.map((id) => ({ kind: 'line', id })));
     })().finally(() => {

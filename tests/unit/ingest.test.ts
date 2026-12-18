@@ -124,6 +124,34 @@ describe('ingest: messages typed on the device (I12)', () => {
   });
 });
 
+describe('a hold ends', () => {
+  const held = { status: 'scheduled', schedule_reason: 'daily_cold_contact_limit', reason_detail: { used: 15, limit: 15, resets_at: '2026-12-01T18:00:00.000Z' }, scheduled_for: '2026-12-01T18:00:00.000Z' };
+  // data.schedule_reason of message.released is the hold the message has left.
+  const released = (outcome: string) => ({ schedule_reason: 'daily_cold_contact_limit', outcome, held_at: '2026-12-01T10:01:00.000Z', released_at: '2026-12-01T11:00:00.000Z' });
+  const off = { schedule_reason: null, reason_detail: null, scheduled_for: null };
+
+  it.each([
+    ['sent_to_device', { status: 'queued' }],
+    ['cancelled', { status: 'cancelled', cancelled_at: '2026-12-01T11:00:00.000Z' }],
+  ])('message.released (%s) leaves no reason and no numbers', async (outcome, state) => {
+    const { deps, store } = withLine();
+    const m = message(held);
+    await ingestRaw(raw(envelope('message.scheduled', { message: m, schedule_reason: held.schedule_reason })), deps);
+    expect(store.messageView(m.id)).toMatchObject({ schedule_reason: 'daily_cold_contact_limit', reason_detail: { used: 15 } });
+    await ingestRaw(raw(envelope('message.released', { message: { ...m, ...off, ...state }, ...released(outcome) })), deps);
+    expect(store.messageView(m.id)).toMatchObject({ status: state.status, schedule_reason: null, reason_detail: null });
+  });
+
+  it('data.schedule_reason stands in for a message without the key, except on message.released', async () => {
+    const { deps, store } = withLine();
+    const { schedule_reason: _r, ...bare } = message(held);
+    await ingestRaw(raw(envelope('message.scheduled', { message: bare, schedule_reason: 'quiet_hours' })), deps);
+    expect(store.messageView(bare.id)?.schedule_reason).toBe('quiet_hours');
+    await ingestRaw(raw(envelope('message.released', { message: { ...bare, status: 'queued', reason_detail: null }, ...released('sent_to_device') })), deps);
+    expect(store.messageView(bare.id)?.schedule_reason).toBeNull();
+  });
+});
+
 describe('reducer', () => {
   it('never writes chat_keys for a group member', async () => {
     const { deps, store } = withLine({ getChat: async () => chat({ id: GROUP, is_group: true, member_count: 3, contact_handle: '+12025550113' }) });

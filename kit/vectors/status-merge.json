@@ -1098,6 +1098,69 @@
       }
     },
     {
+      "name": "reason_detail is dropped when the hold takes another reason, even if the new one has no numbers",
+      "snapshots": [
+        {
+          "status": "scheduled",
+          "scheduled_for": "2026-12-01T10:00:59.000Z",
+          "schedule_reason": "unengaged_budget",
+          "reason_detail": {
+            "used": 20,
+            "limit": 20,
+            "resets_at": "2026-12-01T10:00:59.000Z"
+          }
+        },
+        {
+          "status": "scheduled",
+          "scheduled_for": null,
+          "schedule_reason": "line_protect",
+          "reason_detail": null
+        }
+      ],
+      "merged": {
+        "id": "msg_KitMerge00000000000000001",
+        "line_id": "line_KitMerge0000000000000001",
+        "chat_id": null,
+        "direction": "outbound",
+        "kind": "message",
+        "from": "+12025550100",
+        "to": "+12025550110",
+        "body": "Hello",
+        "status": "scheduled",
+        "service": null,
+        "effect": null,
+        "reply_to_message_id": null,
+        "use_typing_indicator": false,
+        "system": false,
+        "attachments": [],
+        "reactions": [],
+        "scheduled_for": null,
+        "schedule_reason": "line_protect",
+        "reply_lane": false,
+        "priority": false,
+        "cancel_on_reply": false,
+        "ignore_quiet_hours": false,
+        "created_at": "2026-12-01T10:00:00.000Z",
+        "queued_at": "2026-12-01T10:00:00.000Z",
+        "sent_at": null,
+        "delivered_at": null,
+        "read_at": null,
+        "failed_at": null,
+        "cancelled_at": null,
+        "error_code": null,
+        "error_message": null,
+        "content_retained": null,
+        "reason_detail": null,
+        "sender_in_contacts": null,
+        "inbox_send_id": "kit-key-0001",
+        "queue_info": null,
+        "origin": null,
+        "fallback": null,
+        "held_at": null,
+        "sender_name": null
+      }
+    },
+    {
       "name": "reason_detail with no known key is null",
       "snapshots": [
         {
@@ -1253,6 +1316,71 @@
         "error_code": null,
         "error_message": null,
         "content_retained": false,
+        "reason_detail": null,
+        "sender_in_contacts": null,
+        "inbox_send_id": "kit-key-0001",
+        "queue_info": null,
+        "origin": null,
+        "fallback": null,
+        "held_at": null,
+        "sender_name": null
+      }
+    },
+    {
+      "name": "priority ends when a held message enters the reply lane; an older snapshot that arrives late does not bring it back",
+      "snapshots": [
+        {
+          "priority": true
+        },
+        {
+          "status": "scheduled",
+          "schedule_reason": "quiet_hours",
+          "priority": true
+        },
+        {
+          "priority": false,
+          "reply_lane": true
+        },
+        {
+          "status": "scheduled",
+          "schedule_reason": "quiet_hours",
+          "priority": true,
+          "reply_lane": false
+        }
+      ],
+      "merged": {
+        "id": "msg_KitMerge00000000000000001",
+        "line_id": "line_KitMerge0000000000000001",
+        "chat_id": null,
+        "direction": "outbound",
+        "kind": "message",
+        "from": "+12025550100",
+        "to": "+12025550110",
+        "body": "Hello",
+        "status": "scheduled",
+        "service": null,
+        "effect": null,
+        "reply_to_message_id": null,
+        "use_typing_indicator": false,
+        "system": false,
+        "attachments": [],
+        "reactions": [],
+        "scheduled_for": null,
+        "schedule_reason": "quiet_hours",
+        "reply_lane": true,
+        "priority": false,
+        "cancel_on_reply": false,
+        "ignore_quiet_hours": false,
+        "created_at": "2026-12-01T10:00:00.000Z",
+        "queued_at": "2026-12-01T10:00:00.000Z",
+        "sent_at": null,
+        "delivered_at": null,
+        "read_at": null,
+        "failed_at": null,
+        "cancelled_at": null,
+        "error_code": null,
+        "error_message": null,
+        "content_retained": null,
         "reason_detail": null,
         "sender_in_contacts": null,
         "inbox_send_id": "kit-key-0001",

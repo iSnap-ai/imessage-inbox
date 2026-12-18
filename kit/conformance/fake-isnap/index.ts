@@ -26,7 +26,7 @@ export interface Recorded {
   body: unknown;
 }
 
-export type Handler = (r: Recorded, init?: RequestInit) => Response | Promise<Response> | undefined;
+export type Handler = (r: Recorded, init?: RequestInit) => Response | undefined | Promise<Response | undefined>;
 
 const envelope = (success: boolean, data: unknown, error: unknown) =>
   JSON.stringify({ success, data, error, trace_id: 'trace_fake', request_id: 'req_fake' });
