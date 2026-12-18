@@ -7,7 +7,7 @@ import type { MessageView } from '@/lib/view';
 const view = (extra: Parameters<typeof message>[0]) => messageFromRemote(message(extra));
 const chain = (...snaps: MessageView[]) => snaps.reduce<MessageView | null>((prev, s) => mergeMessage(prev, { ...s, id: snaps[0]!.id }), null)!;
 
-describe('status merge (§4.6.3)', () => {
+describe('status merge (P-50)', () => {
   const t = (m: number) => `2026-12-01T10:0${m}:00Z`;
 
   it('keeps delivered when sent arrives after it', () => {

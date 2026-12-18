@@ -4,7 +4,7 @@ import { AppError, handle, json, type Ctx } from '@/lib/http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Sending limits (I2), refreshed at most every 10 s by the client. */
+/** Sending limits, refreshed at most every 10 s by the client. */
 export const GET = handle(async (_req: Request, { params }: Ctx<{ id: string }>) => {
   const { id } = await params;
   const rt = getRuntime();

@@ -6,7 +6,7 @@ import { refusalSentence } from '@/lib/copy/errors';
 import ui from './ui.module.css';
 
 /**
- * I1: iMessage lookup before a new conversation. 800 ms after the number
+ * iMessage lookup before a new conversation. 800 ms after the number
  * becomes valid, or on "Check"; never on every keystroke. A pending answer is
  * repeated after `retry_after` (default 4 s), at most 3 times, then Unknown.
  * Lookup is never required and does not route the send.

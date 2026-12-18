@@ -13,7 +13,7 @@ export const GET = handle(async (_req: Request, { params }: Ctx<{ id: string }>)
   return json(line);
 });
 
-/** owned_since (I13, local) and the line label (O18, PATCH /v1/lines/{id} metadata). */
+/** owned_since (local) and the line label (PATCH /v1/lines/{id} metadata): P-32. */
 export const PATCH = handle(async (req: Request, { params }: Ctx<{ id: string }>) => {
   const { id } = await params;
   const body = await readJson<LinePatchRequest>(req);

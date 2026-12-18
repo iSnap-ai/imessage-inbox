@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS chat_keys (
   PRIMARY KEY (line_id, handle_norm)
 );
 
--- Names come only from message.received `contact_name` (I8).
+-- Names come only from message.received `contact_name` (P-48).
 CREATE TABLE IF NOT EXISTS contacts (
   line_id      TEXT NOT NULL,
   handle_norm  TEXT NOT NULL,

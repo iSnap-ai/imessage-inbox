@@ -30,7 +30,7 @@ const INBOUND: Record<string, string> = {
 };
 const PROTECTION: Record<string, string> = { slowed: 'slowing', paused: 'pausing', protect: 'protecting', down: 'holding' };
 
-/** I10: the line panel. Everything read only, except owned_since (local) and the label (O18). */
+/** The line panel. Everything read only, except owned_since (local) and the label. */
 export function LinePanel({ lineId }: { lineId: string }) {
   const live = useLive();
   const line = live.lines.find((l) => l.id === lineId);
@@ -366,7 +366,7 @@ function Sparkline({ points }: { points: ScorePoint[] }) {
   );
 }
 
-/** I13 owned_since and O18 label. */
+/** `owned_since` and the label. */
 function LineSettings({ lineId, ownedSince, label }: { lineId: string; ownedSince: string | null; label: string | null }) {
   const [owned, setOwned] = useState(ownedSince ? ownedSince.slice(0, 10) : '');
   const [name, setName] = useState(label ?? '');

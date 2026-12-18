@@ -3,7 +3,7 @@ import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 
 // The iSnap SDK holds the API key's power: it may be imported only on the
-// server, in lib/backend/isnap/** and scripts/** (spec §3, §8).
+// server, in lib/backend/isnap/** and scripts/**.
 const sdkFence = {
   'no-restricted-imports': [
     'error',

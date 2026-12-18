@@ -4,7 +4,7 @@ import { liveStore, setPending, stamp, upsertChats, upsertMessages, type Pending
 import { retryAt } from '@/lib/copy/errors';
 
 /**
- * Optimistic, idempotent sends (spec §4.8).
+ * Optimistic, idempotent sends (P-40).
  *
  * - The key is created when the person presses Send and lives with the
  *   bubble. Try again re-posts the same key, so iSnap never sends twice;

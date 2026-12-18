@@ -2,7 +2,7 @@ import type { MessageView } from '@/lib/view';
 import { clock, clockIn, when } from './time';
 
 /**
- * Held messages (status `scheduled`), spec C7. One file so the wording can be
+ * Held messages (status `scheduled`). One file so the wording can be
  * reviewed in one place. The meanings come from the docs ("Held messages" in
  * the sending-limits guide) and from the OpenAPI definition of
  * MessageV1.schedule_reason. D: in the docs; N: in the 2.4.0 types; M: newer.
@@ -29,7 +29,7 @@ export const HOLD_SENTENCES: Record<string, string> = {
   line_down: 'Held: the line is down.', // M
 };
 
-/** An unknown reason is treated as a hold (spec §4.10). */
+/** An unknown reason is treated as a hold. */
 export const GENERIC_HOLD = 'Held. It leaves when the line has room.';
 export const WAITS_FOR_REPLY = 'Waits for the contact to reply.';
 export const BEHIND_EARLIER = 'Waiting behind an earlier message to this contact.';
@@ -42,7 +42,7 @@ export function holdSentence(reason: string | null | undefined): string {
 
 export interface HoldNote {
   sentence: string;
-  /** O9 [M]: reason_detail and message.held, when the API sends them. */
+  /** reason_detail and message.held, when the API sends them. */
   detail: string | null;
   /** "Leaves 9:00 AM their time (Thu 6:00 PM yours)", or "Waits for the contact to reply." */
   leaves: string;
@@ -73,7 +73,7 @@ export function holdNote(m: MessageView, opts: { earlierPending?: boolean; timez
 }
 
 /**
- * O9 [M] hold details: Budget {used, limit, resets_at}, Spacing {next_at},
+ * Hold details: Budget {used, limit, resets_at}, Spacing {next_at},
  * Brake {replied, of}, Spread {recipients, spread_until}. Unknown keys are
  * ignored; `message.held` (sent once after a 60 s hold) adds "Held for a while".
  */

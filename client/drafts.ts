@@ -1,6 +1,6 @@
 'use client';
 /**
- * Drafts, one per chat, in localStorage (spec §5.0). They can hold personal
+ * Drafts, one per chat, in localStorage. They can hold personal
  * data, so sign-out clears them.
  */
 const PREFIX = 'inbox:draft:';

@@ -9,7 +9,7 @@ export function formatHandle(handle: string): string {
   return us ? `(${us[1]}) ${us[2]}-${us[3]}` : handle;
 }
 
-/** Name from message.received, else the formatted handle (I8). Rendered as text, never HTML. */
+/** Name from message.received, else the formatted handle. Rendered as text, never HTML. */
 export function chatName(chat: ChatView): string {
   if (chat.is_group) return chat.contact_name ?? `Group · ${chat.member_count ?? ''}`.trim();
   return chat.contact_name ?? formatHandle(chat.contact_handle);
@@ -20,14 +20,14 @@ export function initial(name: string): string {
   return c ? c.toUpperCase() : '#';
 }
 
-/** C2 label: metadata.inbox_label, else the number, else "Shared line". */
+/** The line label: metadata.inbox_label, else the number, else "Shared line". */
 export function lineLabel(line: LineView): string {
   if (line.label) return line.label;
   if (line.phone_number) return formatHandle(line.phone_number);
   return line.shared ? 'Shared line' : 'Line without a number yet';
 }
 
-/** C2 kind badge. */
+/** The kind badge of a line. */
 export function lineBadge(line: LineView): string {
   if (line.test_line) return 'Test';
   if (line.inbound_only) return 'Inbound-only';
@@ -38,7 +38,7 @@ export function lineBadge(line: LineView): string {
   return 'iPhone';
 }
 
-/** C2 status dot (colours inferred): red, amber or green, with the words for screen readers. */
+/** The status dot of a line: red, amber or green, with the words for screen readers. */
 export function lineDot(line: LineView): { tone: 'bad' | 'warn' | 'ok' | 'off'; label: string } {
   const p = line.protection?.state;
   if (line.ended || !line.in_list) return { tone: 'off', label: line.ended ? 'Ended' : 'Not in your lines' };

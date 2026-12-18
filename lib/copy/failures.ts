@@ -1,5 +1,5 @@
 /**
- * Failed messages, by `error_code` only (spec C8; docs: sending-messages
+ * Failed messages, by `error_code` only (docs: sending-messages
  * "Failures"). `error_message` is shown only in Details. "Send again" is
  * always a new message with a new key: iSnap never resends a failed message.
  */

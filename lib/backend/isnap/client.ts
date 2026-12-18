@@ -3,7 +3,7 @@ import { ISnapClient } from '@isnap/sdk';
 import { Limiter, type Budget } from './limiter';
 
 /**
- * The two SDK clients (spec §4.3), built once per process.
+ * The two SDK clients, built once per process.
  *
  * - interactive: for calls a person waits on. `maxRetryDelayMs` 5 000 makes a
  *   429 with a 60 s `retry_after` throw at once with `retryAfter` set, so the
@@ -27,7 +27,7 @@ export interface ClientOptions {
   apiKey: string;
   baseUrl?: string;
   fetch?: typeof fetch;
-  /** Overall deadline of an interactive call (inferred value: 20 s). */
+  /** Overall deadline of an interactive call (20 s). */
   deadlineMs?: number;
   timeoutMs?: number;
   onRateLimited?: (retryAfterS: number) => void;

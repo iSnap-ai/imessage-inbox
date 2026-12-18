@@ -5,7 +5,7 @@ import { applyRemoteMessage } from '@/lib/events/reducer';
 import { log } from '@/lib/log';
 
 /**
- * Reconcile (spec §4.6, "how to reconcile" in the docs' event catalog). Runs
+ * Reconcile (P-58; "how to reconcile" in the docs' event catalog). Runs
  * after every stream (re)open; in webhook mode once at start, and when a
  * person asks for it (Catch up now). A run that fails is followed by another
  * after the next 5-minute refresh that succeeds, until one does (P-58).

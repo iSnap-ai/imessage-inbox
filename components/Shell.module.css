@@ -1,5 +1,5 @@
 /*
- * Four columns (spec §5.0): lines sidebar, conversation list, thread, contact
+ * Four columns: lines sidebar, conversation list, thread, contact
  * panel. Breakpoints use the container width. Under 800 px one pane shows and
  * the thread slides over the list.
  */

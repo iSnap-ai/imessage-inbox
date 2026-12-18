@@ -45,7 +45,7 @@ export interface BubbleProps {
   onSendAgain: (m: MessageView) => void;
 }
 
-/** One message (spec §5.0 thread, C4, C6, C7, C8, I4, I6, I15). Text is always rendered as text. */
+/** One message. Text is always rendered as text. */
 export function Bubble(props: BubbleProps) {
   const { m, chat, line, parent, runEnd, showSender } = props;
   const [menu, setMenu] = useState(false);
@@ -141,7 +141,7 @@ function Text({ text }: { text: string }) {
   );
 }
 
-/** C11 display: images, audio and video inline from /api/files; everything else downloads. Up to 20 files inbound. */
+/** Files: images, audio and video inline from /api/files; everything else downloads. Up to 20 files inbound. */
 function Files({ m }: { m: MessageView }) {
   const now = useNow(60_000);
   const { app } = useLive();
@@ -302,7 +302,7 @@ function Menu(props: BubbleProps & { ours: TapbackType | undefined; close: () =>
   );
 }
 
-/** The notes under a bubble: 202 queue note, hold (C7), failure (C8), fallback (C6). */
+/** The notes under a bubble: 202 queue note, hold, failure, fallback. */
 function Notes(props: BubbleProps) {
   const { m, line } = props;
   const out = m.direction === 'outbound';

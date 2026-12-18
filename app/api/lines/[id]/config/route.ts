@@ -4,7 +4,7 @@ import { AppError, handle, json, type Ctx } from '@/lib/http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Line config, read only (I10). */
+/** Line config, read only. */
 export const GET = handle(async (_req: Request, { params }: Ctx<{ id: string }>) => {
   const { id } = await params;
   const rt = getRuntime();

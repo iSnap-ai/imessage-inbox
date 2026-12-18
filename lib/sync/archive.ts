@@ -11,7 +11,7 @@ import { errCode } from '@/lib/runtime';
 import { log } from '@/lib/log';
 
 /**
- * I16, off by default (INBOX_ARCHIVE_ATTACHMENTS=false). Received files
+ * The archive, off by default (INBOX_ARCHIVE_ATTACHMENTS=false). Received files
  * expire 72 h after iSnap records them; with the flag on, each file of a
  * message.received is copied into INBOX_DATA_DIR/files/ at once, and the files
  * route serves the copy afterwards. Copying files is copying personal data:

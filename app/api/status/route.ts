@@ -4,7 +4,7 @@ import { handle, json } from '@/lib/http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** API status (O15) and the fleet benchmark (O16) for the footer and settings. */
+/** API status and the fleet benchmark for the footer and settings. */
 export const GET = handle(async (req: Request) => {
   const rt = getRuntime();
   const withFleet = new URL(req.url).searchParams.get('fleet') === '1';

@@ -2,7 +2,7 @@ import type { LiveStatus } from '@/lib/view';
 
 /**
  * In-process bus from the event pipeline to the browser channel (/api/live).
- * One process only (spec §3): a fork that runs several instances needs a
+ * One process only: a fork that runs several instances needs a
  * shared bus.
  */
 export type BusChange =

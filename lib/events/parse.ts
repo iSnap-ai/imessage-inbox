@@ -3,7 +3,7 @@ import { stamp } from '@/lib/timestamps';
 
 /**
  * Hand-written run-time guards for the event fields the reducer reads
- * (§4.6.1 step 1). The SDK types only `message.*` and `reaction.*` data, and
+ * (P-47 step 1). The SDK types only `message.*` and `reaction.*` data, and
  * types `MessageEvent.data` as `{ message }` only, so `chat_id`,
  * `contact_name`, `received_at` and `origin` are read here and checked.
  * A guard returns null when a field the reducer needs is missing.
@@ -24,7 +24,7 @@ const s = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 
 /**
  * The line an event belongs to: `data.line_id`, `data.message.line_id`, or
  * `data.line.id` (line.connected, .disconnected, .terminated, .variant_changed
- * and the [M] .protection_changed carry a `line` object instead).
+ * and the newer .protection_changed carry a `line` object instead).
  */
 export function lineIdOf(e: EventLike): string | null {
   const d = e.data;
@@ -42,7 +42,7 @@ export interface MessageEventData {
   origin: 'api' | 'device' | null;
   fallback_service: string | null;
   triggered_at: string | null;
-  held_at: string | null; // [M] message.held
+  held_at: string | null; // message.held
 }
 
 export function messageData(e: EventLike): MessageEventData | null {

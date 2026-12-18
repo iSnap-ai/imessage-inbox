@@ -8,7 +8,7 @@ import ui from './ui.module.css';
 
 const DOT = { ok: ui.dotOk, warn: ui.dotWarn, bad: ui.dotBad, off: ui.dotOff };
 
-/** C2: the line switcher, with status dots, kind badges, lifecycle notes and unread totals. */
+/** The line switcher, with status dots, kind badges, lifecycle notes and unread totals. */
 export function LineSidebar({ selected, activeLineId }: { selected: string | null; activeLineId?: string }) {
   const { lines } = useLive();
   const total = lines.reduce((n, l) => n + l.unread, 0);

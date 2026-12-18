@@ -1,4 +1,4 @@
-// Runs the Next.js CLI with telemetry off (spec §8), on every platform and
+// Runs the Next.js CLI with telemetry off, on every platform and
 // with no env file. Usage: node scripts/next.mjs dev|build|start [args].
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';

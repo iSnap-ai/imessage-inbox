@@ -1,7 +1,7 @@
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 
 /**
- * Handles (spec §3). iSnap reads a number without a country code as a US
+ * Handles (P-45). iSnap reads a number without a country code as a US
  * number; emails are compared lowercased. Inbound `from` is stored as the
  * device reports it, so comparisons always go through `normalizeHandle`.
  */
@@ -37,7 +37,7 @@ export function formatHandle(handle: string): string {
   return parsed.country === 'US' ? parsed.formatNational() : parsed.formatInternational();
 }
 
-/** The fictional demo range +1 202 555-0100 to 0199 (spec §8). */
+/** The fictional demo range +1 202 555-0100 to 0199. */
 export function isDemoNumber(handle: string): boolean {
   return /^\+120255501\d\d$/.test(normalizeHandle(handle));
 }

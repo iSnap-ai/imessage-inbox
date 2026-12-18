@@ -20,7 +20,7 @@ import { stamp } from '@/lib/timestamps';
 /**
  * Every read and write of the local store. Methods are synchronous
  * (better-sqlite3), so a whole event can be applied inside one transaction
- * together with its `events_seen` row (§4.6.1 step 2).
+ * together with its `events_seen` row (P-47 step 7).
  */
 
 type Row = Record<string, unknown>;
@@ -313,7 +313,7 @@ export class Store {
     this.db.prepare('UPDATE lines SET ended_at = ? WHERE id = ?').run(at, id);
   }
 
-  /** [M] Applied only when `changed_at` is later than the last one applied. */
+  /** Applied only when `changed_at` is later than the last one applied. */
   setLineProtection(id: string, protection: unknown, changedAt: string): boolean {
     const row = this.db.prepare('SELECT protection_changed_at FROM lines WHERE id = ?').get(id) as Row | undefined;
     const last = str(row?.protection_changed_at);
@@ -324,7 +324,7 @@ export class Store {
     return true;
   }
 
-  /** [N] Applied only when `changed_at` is later than the last one applied. */
+  /** Applied only when `changed_at` is later than the last one applied. */
   setLinePhone(id: string, phone: string, changedAt: string): boolean {
     const row = this.db.prepare('SELECT data, phone_changed_at FROM lines WHERE id = ?').get(id) as Row | undefined;
     if (!row) return false;
@@ -437,7 +437,7 @@ export class Store {
   // ── chats ─────────────────────────────────────────────────────────────────
   /**
    * Saves the remote fields of a chat and keeps the local ones. A chat known
-   * to be 1:1 gets a chat_keys row; a group never does (§4.6.2).
+   * to be 1:1 gets a chat_keys row; a group never does (P-51).
    */
   upsertChat(chat: RemoteChat): void {
     const handleNorm = normalizeHandle(chat.contact_handle);
@@ -503,7 +503,7 @@ export class Store {
     this.db.prepare('UPDATE chats SET unread = 0, last_read_at = ? WHERE id = ?').run(at, chatId);
   }
 
-  /** "Mark unread" is local only (C9). */
+  /** "Mark unread" is local only (P-36). */
   markUnread(chatId: string): void {
     this.db.prepare('UPDATE chats SET unread = MAX(unread, 1) WHERE id = ?').run(chatId);
   }
@@ -558,7 +558,7 @@ export class Store {
       params.cAt = cursor.at;
       params.cId = cursor.id;
     }
-    // I13: chats whose last activity predates owned_since are hidden.
+    // P-34: chats whose last activity predates owned_since are hidden.
     where.push('(l.owned_since IS NULL OR c.last_message_at >= l.owned_since)');
     const rows = this.db
       .prepare(
@@ -713,7 +713,7 @@ export class Store {
     return row ? (json<MessageView>(row.data) as MessageView) : null;
   }
 
-  /** API-sent outbound messages to this contact with this body (I12 duplicate-copy check). */
+  /** API-sent outbound messages to this contact with this body (the duplicate-copy check, P-49). */
   apiCopiesOf(lineId: string, to: string, body: string | null): MessageView[] {
     const rows = this.db
       .prepare(
@@ -740,7 +740,7 @@ export class Store {
     return msgs.slice(0, limit);
   }
 
-  /** Earlier outbound messages to the same contact that are not final (C7 note). */
+  /** Earlier outbound messages to the same contact that are not final (for the note under a held message). */
   earlierPending(m: MessageView): boolean {
     const row = this.db
       .prepare(
@@ -758,7 +758,7 @@ export class Store {
     return rows.map((r) => this.withLocal(json<MessageView>(r.data) as MessageView));
   }
 
-  /** Retention (§4.5): drops messages older than the cut-off. */
+  /** Retention (P-58): drops messages older than the cut-off. */
   purgeMessages(olderThanIso: string): number {
     const ids = this.db.prepare('SELECT id FROM messages WHERE created_at < ?').all(olderThanIso) as { id: string }[];
     for (const { id } of ids) this.deleteMessage(id);
@@ -826,7 +826,7 @@ export class Store {
     this.db.prepare('DELETE FROM pending_sends WHERE created_at < ?').run(olderThanIso);
   }
 
-  // ── archived files (I16) ──────────────────────────────────────────────────
+  // ── archived files ────────────────────────────────────────────────────────
   archivedFile(id: string): { path: string; content_type: string; filename: string; size_bytes: number } | null {
     const row = this.db.prepare('SELECT * FROM archived_files WHERE attachment_id = ?').get(id) as Row | undefined;
     if (!row) return null;

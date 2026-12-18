@@ -43,8 +43,7 @@ import { pollFeed } from './feed';
 
 /**
  * IsnapBackend: the InboxBackend on the real iSnap API, through @isnap/sdk
- * 2.4.0. Each method names its SDK call or route. Per-call options follow
- * spec §4.3:
+ * 2.4.0. Each method names its SDK call or route. Per-call options (P-55):
  *
  * | Call                                  | Option                                  |
  * | messages.send                         | the draft's idempotency key             |
@@ -82,7 +81,7 @@ export class IsnapBackend implements InboxBackend {
     return this.clients.background;
   }
 
-  /** Interactive call options: the overall deadline (§4.3). */
+  /** Interactive call options: the overall deadline (P-55). */
   private o(extra: { idempotencyKey?: string; maxRetries?: number; query?: Record<string, string | number | undefined> } = {}) {
     return { signal: this.clients.deadline(), ...extra };
   }
@@ -209,7 +208,7 @@ export class IsnapBackend implements InboxBackend {
   }
 
   async patchLineMetadata(id: string, metadata: Record<string, unknown>): Promise<RemoteLine> {
-    // PATCH /v1/lines/{id}: anyone with the line id can read line metadata (O18).
+    // PATCH /v1/lines/{id}: anyone with the line id can read line metadata.
     // iSnap merges it: null removes a key, a key that is not sent is kept.
     const l = await call(() => this.ui.lines.patch(id, { metadata }, this.o()));
     return toRemoteLine(l as LineX);
@@ -250,7 +249,7 @@ export class IsnapBackend implements InboxBackend {
   }
 
   async listMessages(q: MessageQuery, opts: { interactive?: boolean } = {}): Promise<{ items: RemoteMessage[]; next_cursor: string | null }> {
-    // GET /v1/messages: the same filters on every page; `contact` is [N]; no `kind` filter (voice notes stay).
+    // GET /v1/messages: the same filters on every page; `contact` is in the SDK types, not in the docs; no `kind` filter (voice notes stay).
     // A background call, but for an opened or scrolled thread: a person waits for that one.
     const r = await call(() =>
       (opts.interactive ? this.ui : this.bg).request<CursorPage<MessageX>>('GET', '/v1/messages', undefined, {
@@ -460,7 +459,7 @@ export class IsnapBackend implements InboxBackend {
     };
   }
 
-  // ── webhook subscriptions (I14) ───────────────────────────────────────────
+  // ── webhook subscriptions ────────────────────────────────────────────────
   readonly webhooks: WebhookAdmin = {
     list: async (): Promise<WebhookView[]> => {
       // GET /v1/webhooks

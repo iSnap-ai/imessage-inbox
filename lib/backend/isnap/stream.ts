@@ -4,7 +4,7 @@ import { SseParser } from './sse';
 import { log } from '@/lib/log';
 
 /**
- * The iSnap event stream consumer (spec §4.6), one per process:
+ * The iSnap event stream consumer (P-56), one per process:
  * GET /v1/webhooks/events/stream?event=*
  *
  * Not through the SDK: `client.request()` buffers the whole body and nothing

@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 const INLINE = /^(image\/(jpeg|png|gif|webp)|video\/mp4|audio\/.+)$/;
 
 /**
- * Download (C11): a fresh download_url per request (valid 15 min), streamed
+ * Download (P-24): a fresh download_url per request (valid 15 min), streamed
  * through the server. The URL is a secret while valid and never reaches the
  * browser. A 410 attachment_expired means the file is gone (72 h).
  */

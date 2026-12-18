@@ -7,7 +7,7 @@ import { IconCheck, IconChecks, IconClock } from './Icons';
 import styles from './List.module.css';
 import ui from './ui.module.css';
 
-/** C3 list row: avatar, name, time, preview, our last message's receipt glyph, one state chip, unread. */
+/** A row of the conversation list: avatar, name, time, preview, our last message's receipt glyph, one state chip, unread. */
 export function ChatRow({ chat, href, selected, notDelivered }: { chat: ChatView; href: string; selected: boolean; notDelivered: boolean }) {
   const name = chatName(chat);
   const p = chat.preview;

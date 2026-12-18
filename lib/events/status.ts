@@ -1,7 +1,7 @@
 import type { MessageStatus, MessageView } from '@/lib/view';
 
 /**
- * Status merge (spec §4.6.3; docs: sending-messages "Building the status from
+ * Status merge (P-50; docs: sending-messages "Building the status from
  * events", concepts "Message statuses"). Events arrive late, twice and out of
  * order; this function makes the order irrelevant:
  *

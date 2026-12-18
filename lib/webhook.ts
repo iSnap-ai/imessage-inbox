@@ -4,7 +4,7 @@ import type { Store } from '@/lib/store/queries';
 import { log } from '@/lib/log';
 
 /**
- * The iSnap webhook receiver (spec §4.6; docs: webhooks overview and
+ * The iSnap webhook receiver (P-53, P-54; docs: webhooks overview and
  * delivery). The signature is its only authentication.
  *
  * 1. Verify the raw body (never a re-serialized one) with verifyWebhook,

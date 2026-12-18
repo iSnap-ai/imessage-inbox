@@ -8,7 +8,7 @@ function withLine(extra: Parameters<typeof testDeps>[0] = {}) {
   return t;
 }
 
-describe('ingest: deduplication on event_id (§4.6.1)', () => {
+describe('ingest: deduplication on event_id (P-47)', () => {
   it('applies a duplicate once, even with its JSON keys reordered', async () => {
     const { store, deps } = withLine({ getChat: async () => chat() });
     const m = message({ direction: 'inbound', from: '+12025550110', to: '+12025550100', status: 'delivered' });
@@ -68,7 +68,7 @@ describe('ingest: scope filter', () => {
   });
 });
 
-describe('ingest: owned_since (I13)', () => {
+describe('ingest: owned_since (P-47)', () => {
   it('drops a previous owner\'s message events but keeps received and device-typed ones', async () => {
     const { deps, store } = withLine({ getChat: async () => chat() });
     store.setOwnedSince(LINE, '2026-11-15T00:00:00Z');
@@ -90,7 +90,7 @@ describe('ingest: owned_since (I13)', () => {
   });
 });
 
-describe('ingest: messages typed on the device (I12)', () => {
+describe('ingest: messages typed on the device (P-49)', () => {
   async function setup(oursStatus: 'queued' | 'sent') {
     const t = withLine({ getChat: async () => chat() });
     t.store.upsertChat(chat());

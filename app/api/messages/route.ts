@@ -5,7 +5,7 @@ import { checkFields, handle, json, readJson } from '@/lib/http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Send (§4.8). The body carries the client's idempotency key, held with the draft. */
+/** Send (P-40). The body carries the client's idempotency key, held with the draft. */
 export const POST = handle(async (req: Request) => {
   const body = await readJson<SendRequest>(req);
   checkFields(body as unknown as Record<string, unknown>, {

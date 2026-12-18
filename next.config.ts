@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next';
 
 /**
- * Site headers (spec §8). The CSP allows nothing from another origin: no
+ * Site headers (P-23). The CSP allows nothing from another origin: no
  * analytics, fonts, images or scripts from third parties. Next needs inline
  * scripts for hydration, so script-src keeps 'unsafe-inline' (a nonce-based
  * CSP is a fork task: it makes every page dynamic).

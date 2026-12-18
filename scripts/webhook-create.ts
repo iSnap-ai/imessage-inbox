@@ -1,5 +1,5 @@
 /**
- * Creates the iSnap webhook subscription for this inbox (spec I14).
+ * Creates the iSnap webhook subscription for this inbox.
  *
  *   npm run webhook:create -- --url https://inbox.example.com/api/webhooks/isnap [--env-file .env.local]
  *

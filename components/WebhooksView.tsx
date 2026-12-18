@@ -12,7 +12,7 @@ import ui from './ui.module.css';
 type Data = Awaited<ReturnType<typeof api.webhooks>>;
 
 /**
- * I14: subscriptions, their health and failed deliveries. Creating and rotating
+ * Subscriptions, their health and failed deliveries. Creating and rotating
  * secrets is done by a person with scripts/webhook-create.ts and
  * scripts/webhook-rotate.ts, never from this page.
  */
@@ -20,7 +20,7 @@ export function WebhooksView() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  // I14 actions: hidden when the server does not list webhook_admin.
+  // Actions: hidden when the server does not list webhook_admin.
   const { app } = useLive();
   const admin = hasFeature(app, 'webhook_admin');
   useEffect(() => {

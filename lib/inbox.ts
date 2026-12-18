@@ -17,8 +17,8 @@ import { FEATURES, type SendRequest, type AppInfo, type CardInput, type ChatView
 
 /**
  * The inbox service: what route handlers call. It combines the local store
- * (reads, unread, names, previews) with the backend (every iSnap call). Each
- * function names the spec section it implements.
+ * (reads, unread, names, previews) with the backend (every iSnap call). Rule
+ * numbers (P-40) are those of kit/PORTING.md.
  */
 
 // ── app and lines ───────────────────────────────────────────────────────────
@@ -51,7 +51,7 @@ function chatOr404(rt: Runtime, id: string): ChatView {
   return chat;
 }
 
-/** I13 owned_since (local), and the O18 label (PATCH /v1/lines/{id} metadata). */
+/** P-32: owned_since (local), and the label (PATCH /v1/lines/{id} metadata). */
 export async function updateLine(rt: Runtime, id: string, patch: { owned_since?: string | null; label?: string | null }): Promise<LineView> {
   const line = lineOr404(rt, id);
   if (patch.owned_since !== undefined) {
@@ -73,7 +73,7 @@ export async function updateLine(rt: Runtime, id: string, patch: { owned_since?:
   return rt.store.lineView(id)!;
 }
 
-/** Line queue (I10) with Cancel only on items known to be messages, never reaction entries. */
+/** Line queue, with Cancel only on items known to be messages, never reaction entries. */
 export async function lineQueue(rt: Runtime, id: string, status?: 'queued' | 'scheduled'): Promise<QueuePage> {
   lineOr404(rt, id);
   const page = await rt.backend.lineQueue(id, { status, limit: 50 });
@@ -101,7 +101,7 @@ export function listChats(rt: Runtime, q: { line?: string | null; filter?: ChatF
 }
 
 /**
- * Thread history (§4.9): the store first. When it runs short and the chat is
+ * Thread history (P-35): the store first. When it runs short and the chat is
  * 1:1, fetch the next remote page with GET /v1/messages?line_id&contact&
  * order=desc&limit=50&cursor, with no kind filter. Groups show only what
  * events placed. If `contact` is refused, fall back to line_id plus a
@@ -142,7 +142,7 @@ async function fetchRemotePage(rt: Runtime, chat: ChatView, cursor: string | nul
   });
 }
 
-/** C4: on open, re-read outbound messages that are not final (at most 10). */
+/** P-35: on open, re-read outbound messages that are not final (at most 10). */
 async function refreshOpenMessages(rt: Runtime, items: MessageView[]): Promise<void> {
   const open = items.filter((m) => m.direction === 'outbound' && ['queued', 'scheduled', 'sent'].includes(m.status)).slice(-10);
   for (const m of open) {
@@ -154,7 +154,7 @@ async function refreshOpenMessages(rt: Runtime, items: MessageView[]): Promise<v
 const lastMarkRead = new Map<string, { at: number; newest: string | null }>();
 
 /**
- * C9. Opening a chat clears the local unread count. In `open` mode it also
+ * P-36. Opening a chat clears the local unread count. In `open` mode it also
  * sends read receipts with POST /v1/chats/{chat_id}/read: at most once per
  * open, never on hover or preview, and a repeat within 10 s is dropped (the
  * call is not idempotent) unless a new message arrived since: a message that
@@ -195,7 +195,7 @@ export function markUnread(rt: Runtime, chatId: string): ChatView {
 
 const lastTypingStart = new Map<string, number>();
 
-/** I5. At most one start per chat per 10 s: each call counts against the 100-per-minute limit. */
+/** P-37. At most one start per chat per 10 s: each call counts against the 100-per-minute limit. */
 export async function typing(rt: Runtime, chatId: string, on: boolean): Promise<{ sent: boolean }> {
   chatOr404(rt, chatId);
   if (!on) {
@@ -209,7 +209,7 @@ export async function typing(rt: Runtime, chatId: string, on: boolean): Promise<
   return { sent: true };
 }
 
-// ── sends (§4.8) ────────────────────────────────────────────────────────────
+// ── sends ───────────────────────────────────────────────────────────────────
 
 export type { SendRequest };
 
@@ -299,7 +299,7 @@ async function findBySendId(rt: Runtime, lineId: string, to: string, key: string
 }
 
 /**
- * C10. The 202 of a first message has no chat_id. Find the chat with
+ * P-44. The 202 of a first message has no chat_id. Find the chat with
  * GET /v1/chats?line_id&since=acceptance − 60 s, matching contact_handle:
  * up to 3 tries, 2 s apart; after that the next chat event places it.
  */
@@ -320,7 +320,7 @@ export async function findNewChat(rt: Runtime, lineId: string, to: string, accep
 }
 
 /**
- * I3. Cancel a queued or held message. On 409 too_late_to_cancel, re-read:
+ * P-46. Cancel a queued or held message. On 409 too_late_to_cancel, re-read:
  * when it reads `cancelled`, an earlier call (or an SDK retry) cancelled it.
  */
 export async function cancelMessage(rt: Runtime, id: string): Promise<MessageView> {
@@ -347,7 +347,7 @@ export async function refreshMessage(rt: Runtime, id: string): Promise<MessageVi
   return rt.store.messageView(id);
 }
 
-/** I4. Each action has a new idempotency key: keys are shared with sends on the line. */
+/** P-46. Each action has a new idempotency key: keys are shared with sends on the line. */
 export async function react(rt: Runtime, messageId: string, type: TapbackType | null): Promise<{ removed?: boolean }> {
   const key = randomUUID();
   if (type === null) return rt.backend.removeReaction(messageId, key);
@@ -357,7 +357,7 @@ export async function react(rt: Runtime, messageId: string, type: TapbackType | 
 
 // ── lookup, files, cards, search ────────────────────────────────────────────
 
-/** I1. from_line_id only when the line's own device can check (BYOD lookup_probe active, or not BYOD). */
+/** P-46. from_line_id only when the line's own device can check (BYOD lookup_probe active, or not BYOD). */
 export async function lookup(rt: Runtime, handle: string, lineId?: string) {
   if (!handle || handle.length > 320) throw new AppError(400, 'validation_failed', [{ path: 'handle', code: 'invalid' }]);
   const line = lineId ? rt.store.lineView(lineId) : null;
@@ -370,7 +370,7 @@ const EXT_TYPES: Record<string, string> = {
   pdf: 'application/pdf', vcf: 'text/vcard', txt: 'text/plain',
 };
 
-/** C11 validation before upload: name 1-255, type 1-100, size from the bytes, audio ≤ 52,428,800. */
+/** P-33: validation before upload: name 1-255, type 1-100, size from the bytes, audio ≤ 52,428,800. */
 export async function upload(rt: Runtime, file: File): Promise<{ attachmentId: string; warnings: string[] }> {
   const filename = file.name.trim();
   if (filename.length < 1 || filename.length > 255) throw new AppError(400, 'validation_failed', [{ path: 'filename', code: 'length' }]);
@@ -406,7 +406,7 @@ export async function shareCard(rt: Runtime, chatId: string, card: CardInput, ke
   return rt.backend.shareContactCard(chatId, card, key);
 }
 
-/** O19: local search over stored bodies only. Terms come in a POST body, never a URL. */
+/** P-32: local search over stored bodies only. Terms come in a POST body, never a URL. */
 export function search(rt: Runtime, terms: string): MessageView[] {
   const t = terms.trim();
   if (t.length < 2) return [];

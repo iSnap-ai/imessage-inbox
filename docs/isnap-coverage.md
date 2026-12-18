@@ -17,7 +17,7 @@ All SDK calls live in `lib/backend/isnap/backend.ts` unless stated. The same ope
 | - | - | - | - | - |
 | `GET /v1/lines/my` | `lines.listMine()` | D | Key check (never a send), the line list, the known-line set (`lib/runtime.ts` LineSync) | api-reference/lines/list-my-lines, authentication |
 | `GET /v1/lines/{id}` | `lines.get(id)` | D | Re-reading a rented or BYOD line (404 for shared, test and pool lines) | api-reference/lines |
-| `PATCH /v1/lines/{id}` | `lines.patch(id, { metadata })` | D | Line label (O18), behind a warning. Sends only `inbox_label` (`null` removes it): iSnap merges | guides/managing-lines#metadata |
+| `PATCH /v1/lines/{id}` | `lines.patch(id, { metadata })` | D | Line label, behind a warning. Sends only `inbox_label` (`null` removes it): iSnap merges | guides/managing-lines#metadata |
 | `GET /v1/lines/{id}/health` | `lines.health(id)` | D | Line panel; capability gating. With each line refresh: BYOD lines, and any other line whose last event is offline, degraded or disconnected. Two shapes: 403 `rental_health_not_exposed` or `{ byod: false, state }` | api-reference/lines/get-line-health |
 | `GET /v1/lines/{id}/quota` | `lines.quota(id)` | D | Quota meter next to the composer; `*_frees_at` | guides/sending-limits |
 | `GET /v1/lines/{id}/config` | `lines.getConfig(id)` | D | Read-only config in the line panel | api-reference/lines |
@@ -30,18 +30,18 @@ All SDK calls live in `lib/backend/isnap/backend.ts` unless stated. The same ope
 | `GET /v1/chats/{chat_id}/participants` | `request('GET', …)` (no SDK method) | N | Group members | — |
 | `POST /v1/chats/{chat_id}/read` | `chats.markRead(id, {})` | D | Read receipts, once per open | guides/conversations#read-receipts |
 | `POST` / `DELETE /v1/chats/{chat_id}/typing` | `chats.typingStart(id, {})`, `chats.typingStop(id)` | D | Outgoing typing indicator | guides/conversations#typing-indicators |
-| `POST /v1/chats/{chat_id}/share-contact-card` | `chats.shareContactCard(id, card, { idempotencyKey, maxRetries: 0 })` | D | Contact card (O6) | api-reference/chats/share-contact-card |
+| `POST /v1/chats/{chat_id}/share-contact-card` | `chats.shareContactCard(id, card, { idempotencyKey, maxRetries: 0 })` | D | Contact card | api-reference/chats/share-contact-card |
 | `GET /v1/messages` | `request('GET', '/v1/messages', …, { query })` (manual paging); `contact` filter is N | D | Thread history, reconcile, "Leaving next" (`sort=scheduled_for`) | api-reference/messages/list-messages, pagination |
 | `POST /v1/messages` | `messages.send(body, { idempotencyKey })` | D | Every send; the key is held with the draft | guides/sending-messages, idempotency |
-| `GET /v1/messages/{id}` | `messages.get(id)` | D | Re-reading non-final messages; the device-copy check (I12); 404 → null | api-reference/messages |
+| `GET /v1/messages/{id}` | `messages.get(id)` | D | Re-reading non-final messages; the device-copy check; 404 → null | api-reference/messages |
 | `DELETE /v1/messages/{id}` | `messages.cancel(id)` | D | Cancel a queued or held message | guides/sending-messages |
 | `POST` / `DELETE /v1/messages/{id}/reactions` | `messages.addReaction`, `messages.removeReaction` (a new key per action) | D | Tapbacks | guides/conversations#reactions |
 | `POST /v1/lookup` | `lookup.check({ handle, from_line_id })` | D | iMessage lookup before a new conversation | guides/lookup |
 | `POST /v1/attachments` | `attachments.create(meta, { idempotencyKey })`, then one `PUT` to `upload_url` with no key | D | Upload, by hand so the id is kept | guides/attachments |
 | `GET /v1/attachments/{id}` | `attachments.get(id)` | D | Upload status (polled every 3 s); a fresh `download_url` per download | guides/attachments |
-| `GET /v1/health` | `client.health()` | D | API status in the footer (O15) | — |
-| `GET /v1/version` | `client.version()` | D | API version in the footer (O15) | — |
-| `GET /v1/fleet/health` | `fleet.health()` | N | Fleet benchmark (O16), fleet figures only | — |
+| `GET /v1/health` | `client.health()` | D | API status in the footer | — |
+| `GET /v1/version` | `client.version()` | D | API version in the footer | — |
+| `GET /v1/fleet/health` | `fleet.health()` | N | Fleet benchmark, fleet figures only | — |
 | `GET /v1/webhooks/events/stream` | raw `fetch` (`lib/backend/isnap/stream.ts`): the SDK buffers whole bodies | N | Live events in stream mode (the development default) | — (OpenAPI types and the CLI README only) |
 | `GET /v1/webhooks/events` | `webhooks.events({ since })` (`lib/backend/isnap/feed.ts`) | D | Feed catch-up in webhook mode | webhooks/pulling-events |
 | `GET /v1/webhooks` | `webhooks.list()` | D | Settings: subscriptions | webhooks/overview |

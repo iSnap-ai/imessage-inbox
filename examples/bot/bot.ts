@@ -1,5 +1,5 @@
 /**
- * Optional example (O17): an auto-reply bot on one iSnap line, built with the
+ * Optional example: an auto-reply bot on one iSnap line, built with the
  * Chat SDK adapter from @isnap/sdk/chat-sdk. It is a separate program with its
  * own webhook route and its own subscription: the inbox does not use it.
  *

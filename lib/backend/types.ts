@@ -22,7 +22,7 @@ import type {
 export type { DeliveryView, FleetView, WebhookView };
 
 /**
- * The one data interface (spec §4.2). Route handlers and jobs reach iSnap only
+ * The one data interface. Route handlers and jobs reach iSnap only
  * through it. Two implementations:
  *
  * - IsnapBackend (lib/backend/isnap/backend.ts): the real API through @isnap/sdk.
@@ -46,7 +46,7 @@ export interface InboxBackend {
   lineQueue(id: string, q: { status?: 'queued' | 'scheduled'; limit?: number; cursor?: string }): Promise<QueuePage>; // lines.queue
   lineReport(id: string): Promise<LineReportView>; // lines.healthReport(id)
   lineScoreHistory(id: string, since?: string): Promise<ScorePoint[]>; // lines.healthScore(id, { since })
-  patchLineMetadata(id: string, metadata: Record<string, unknown>): Promise<RemoteLine>; // lines.patch(id, { metadata }) (O18): merged, null removes a key
+  patchLineMetadata(id: string, metadata: Record<string, unknown>): Promise<RemoteLine>; // lines.patch(id, { metadata }): merged, null removes a key
   attention(): Promise<AttentionEntry[]>; // request('GET', '/v1/attention')
 
   // Chats and messages
@@ -71,7 +71,7 @@ export interface InboxBackend {
   getAttachment(id: string): Promise<AttachmentStatusView>; // attachments.get
   openFile(id: string): Promise<{ body: ReadableStream<Uint8Array>; contentType: string; filename: string; size: number | null }>;
 
-  // Status (O15, O16)
+  // Status
   apiStatus(): Promise<{ status: string; version: string | null }>; // client.health() + client.version()
   fleet(): Promise<FleetView | null>; // fleet.health()
 
@@ -80,7 +80,7 @@ export interface InboxBackend {
   /** Reports every 429 rate_limit_exceeded of any call but the opening of the stream, with its retry_after (60 when none), from the first call on. */
   onRateLimited?(fn: (retryAfterS: number) => void): void;
 
-  // Webhook subscriptions (I14). Demo returns fictional rows.
+  // Webhook subscriptions. Demo returns fictional rows.
   webhooks: WebhookAdmin;
 }
 
@@ -120,7 +120,7 @@ export interface ChatQuery {
 
 export interface MessageQuery {
   line_id?: string;
-  contact?: string; // [N]
+  contact?: string; // in the SDK types, not in the docs
   since?: string;
   until?: string;
   sort?: 'created_at' | 'scheduled_for';
@@ -133,7 +133,7 @@ export interface MessageQuery {
 /**
  * Remote shapes: the fields of iSnap's Line, Chat and MessageV1 the inbox
  * reads, typed loosely enough that both backends can produce them and that
- * newer optional fields ([M]) can be read defensively.
+ * newer optional fields can be read defensively.
  */
 export interface RemoteLine {
   id: string;
@@ -149,7 +149,7 @@ export interface RemoteLine {
   pending_variant?: { inbound_only: boolean; effective_at: string } | null;
   metadata: Record<string, unknown> | null;
   health_score?: { score: number | null; band: string; top_factors?: { id: string; label: string }[] } | null;
-  protection?: { state?: string; reason?: string | null; still_sending?: string | null } | null; // [M]
+  protection?: { state?: string; reason?: string | null; still_sending?: string | null } | null; // newer than SDK 2.4.0
   created_at: string;
 }
 
@@ -204,7 +204,7 @@ export interface RemoteMessage {
   cancelled_at: string | null;
   error_code: string | null;
   error_message: string | null;
-  // [M], read defensively
+  // newer than SDK 2.4.0, read defensively
   content_retained?: boolean;
   reason_detail?: Record<string, unknown> | null;
   sender_in_contacts?: boolean | null;

@@ -122,7 +122,7 @@ function toQueueInfo(q: unknown): QueueInfo | null {
   };
 }
 
-/** [M] `reason_detail`: unknown keys are ignored. */
+/** `reason_detail`: unknown keys are ignored. */
 function toReasonDetail(d: unknown): ReasonDetail | null {
   if (!d || typeof d !== 'object') return null;
   const v = d as Record<string, unknown>;

@@ -1,5 +1,5 @@
 /**
- * App access (spec §8): one shared password, and a session in an
+ * App access: one shared password, and a session in an
  * HMAC-signed cookie (HttpOnly, Secure in production, SameSite=Lax, 12 h).
  * With no APP_PASSWORD the app is open: fine for demo mode and local
  * development. Live mode in production refuses to start without it.

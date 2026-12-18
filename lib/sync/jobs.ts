@@ -11,7 +11,7 @@ import { log } from '@/lib/log';
  * the event source (stream, webhook drain or demo simulator), reconcile after
  * every (re)open, the lines refresh every 5 minutes (then a reconcile, when
  * the last one failed), retention and the events_seen trim. Jobs pause after
- * a 429 rate_limit_exceeded (§4.3).
+ * a 429 rate_limit_exceeded (P-55).
  */
 export function startJobs(rt: Runtime): void {
   if (rt.stopJobs) return;
@@ -112,7 +112,7 @@ export function startJobs(rt: Runtime): void {
 
 /**
  * At start and every 60 s: the stored event bodies that can run now. Webhooks
- * left from before a restart or whose processing failed (§4.6), and messages
+ * left from before a restart or whose processing failed (P-53), and messages
  * typed on the device that were kept (P-49).
  */
 export async function drainInbox(rt: Runtime): Promise<void> {

@@ -1,5 +1,5 @@
 /**
- * No test may call the real iSnap API (spec §9). Any fetch to a host other
+ * No test may call the real iSnap API. Any fetch to a host other
  * than localhost throws. Tests that exercise the live adapter pass their own
  * fake `fetch` to the SDK through its `fetch` option.
  */

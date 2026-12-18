@@ -2,7 +2,7 @@ import type { ApiErrorBody, QuotaView } from '@/lib/view';
 import { clock } from './time';
 
 /**
- * Refusal sentences for the composer and other actions (spec §4.12; docs:
+ * Refusal sentences for the composer and other actions (docs:
  * errors and rate limits "Error format"). Branch on `code` with the
  * operation; never show or branch on iSnap's `message`. For an unknown code,
  * decide by status: retry a 429 after Retry-After with the same key, retry
@@ -37,7 +37,7 @@ const SENTENCES: Record<string, string> = {
   trial_scope_violation: 'A trial can only text the paired phone.',
   trial_attachments_unsupported: 'A trial can only send text.',
   unauthorized: 'The API key was refused.',
-  // Reactions, typing and read receipts (§4.11)
+  // Reactions, typing and read receipts
   sms_reactions_not_supported: 'Reactions work only on iMessage messages.',
   multi_attachment_reaction: 'You cannot react to a message with several files.',
   reaction_recipient_unsupported: 'This contact cannot receive reactions.',
@@ -75,7 +75,7 @@ export function refusalSentence(err: ApiError, opts: { quota?: QuotaView | null;
 }
 
 /**
- * What a failed send offers (§4.8):
+ * What a failed send offers:
  * - 'retry_same_key': no answer, a timeout, a 5xx, or a 429. Try again re-posts the same key.
  * - 'edit_discard': any other 4xx. Edit puts the words back; no Try again.
  */
@@ -97,7 +97,7 @@ export function isQuotaCode(code: string): boolean {
   return code in QUOTA_CODES;
 }
 
-/** Permanent 422 codes disable a control; others do not (§4.11). */
+/** Permanent 422 codes disable a control; others do not. */
 export const PERMANENT_422 = {
   reaction: ['sms_reactions_not_supported', 'multi_attachment_reaction', 'reaction_recipient_unsupported'],
   typing: ['sms_typing_not_supported', 'unsupported_handle'], // as in the SDK's chat-sdk adapter

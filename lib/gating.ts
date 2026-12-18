@@ -3,7 +3,7 @@ import { isE164, isEmail, normalizeHandle } from './phone';
 import { PERMANENT_422 } from './copy/errors';
 
 /**
- * Capability gating (spec §4.11). One pure function per action returns
+ * Capability gating. One pure function per action returns
  * whether it is allowed and, when not, the reason to show next to the
  * disabled control. A control is never hidden silently. `notes` explain an
  * allowed action that behaves differently.

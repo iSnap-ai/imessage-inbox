@@ -8,7 +8,7 @@ The sources this app is written against do not all describe the same iSnap. This
 | - | - |
 | docs.isnap.ai | API 2.45.0, SDK 2.2.1 |
 | `@isnap/sdk` on npm (pinned here) | 2.4.0, `MIN_API_VERSION` 2.47.0 |
-| Production `GET /v1/version` (an unauthenticated call made while this app was specified) | 2.142.19 |
+| Production `GET /v1/version` (an unauthenticated call made while this app was planned) | 2.142.19 |
 | Newest OpenAPI types | newer still |
 
 The code is written against the 2.4.0 `.d.ts`. Fields that are only in newer types are read through `lib/backend/isnap/compat.ts` and never crash when absent. Unknown fields, enum values and event types are ignored; an unknown `schedule_reason` or protection state is treated as a hold.
@@ -52,4 +52,4 @@ Seen while building against the published package and the docs:
 - The event stream is under `/v1/webhooks`, but the docs' line-scoped key tables do not say whether it follows the key's lines (the OpenAPI types say it does).
 - The Chat SDK adapter answers 401 to a bad signature while the webhook docs ask receivers for 400; both are fine (neither is 410), but the guidance differs.
 - `CursorPage` and the generated types are not exported, so resumable paging and `GET /v1/attention` need local types.
-- The CLI README shows a `line.active` event type that does not exist, its gap advice points to an events feed that is empty without a subscription, and its stream reconnect ignores `retry_after` on 429 (as reported by the build specification; not re-checked here).
+- The CLI README shows a `line.active` event type that does not exist, its gap advice points to an events feed that is empty without a subscription, and its stream reconnect ignores `retry_after` on 429 (not re-checked here).

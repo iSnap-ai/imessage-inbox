@@ -21,7 +21,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 /**
- * C3: the conversation list. Pages come from the local store; live patches
+ * The conversation list. Pages come from the local store; live patches
  * keep rows current; rows are sorted on the client by last activity. Search
  * is local, by name or number, and the terms never go in a URL.
  */
@@ -120,7 +120,7 @@ export function ChatList({ line, selectedChat }: { line: string | null; selected
   }, []);
 
   const lineName = line ? live.lines.find((l) => l.id === line) : null;
-  // O19: message hits show even when no chat name or number matches.
+  // Message hits show even when no chat name or number matches.
   const hits = search.trim() ? messageHits.filter((m) => m.chat_id) : [];
 
   return (

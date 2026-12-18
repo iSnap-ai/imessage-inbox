@@ -7,7 +7,7 @@ import type { IdMaker, Rng } from './ids';
  * JSON string, exactly as a webhook or the event stream delivers it, so demo
  * events pass the SDK's parseWebhookEvent like real ones.
  *
- * Adversarial delivery (spec §4.4): about 5% of events are delivered twice
+ * Adversarial delivery: about 5% of events are delivered twice
  * with the same event_id, to exercise deduplication.
  */
 export type Sink = (raw: string) => Promise<void>;

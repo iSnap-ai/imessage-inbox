@@ -39,15 +39,15 @@ export interface LineView {
   inbound_only: boolean;
   capabilities: string[];
   status: string; // 'active' | 'reserved' | others
-  cancel_at: string | null; // [N] in SDK 2.4.0 types
-  pending_variant: { inbound_only: boolean; effective_at: string } | null; // [N]
-  label: string | null; // metadata.inbox_label (O18)
-  health_score: { score: number | null; band: string; top_factors: { id: string; label: string }[] } | null; // [N]
-  protection: { state: string; reason: string | null; still_sending: string | null; changed_at: string | null } | null; // [M]
+  cancel_at: string | null;
+  pending_variant: { inbound_only: boolean; effective_at: string } | null;
+  label: string | null; // metadata.inbox_label
+  health_score: { score: number | null; band: string; top_factors: { id: string; label: string }[] } | null;
+  protection: { state: string; reason: string | null; still_sending: string | null; changed_at: string | null } | null; // newer than SDK 2.4.0
   // local
   in_list: boolean; // false once listMine() stopped returning it
   ended: boolean; // after line.terminated
-  owned_since: string | null; // I13
+  owned_since: string | null; // local: earlier messages belong to a previous owner
   apple_id_flagged: boolean;
   last_line_event: string | null; // e.g. 'line.offline', 'line.degraded'
   runtime_capabilities: Record<string, CapabilityState> | null; // BYOD only
@@ -77,19 +77,19 @@ export interface ChatView {
   id: string;
   line_id: string;
   contact_handle: string;
-  is_group: boolean; // [N]
-  member_count: number | null; // [N]
+  is_group: boolean;
+  member_count: number | null;
   outbound_number: string | null;
   last_message_at: string;
-  health: ChatHealth | null; // [N]; null on groups and trial lines
+  health: ChatHealth | null; // null on groups and trial lines
   // local
-  unread: number; // never iSnap's unread_count (C3)
+  unread: number; // never iSnap's unread_count
   last_read_at: string | null;
-  contact_name: string | null; // from message.received only (I8)
+  contact_name: string | null; // from message.received only
   preview: ChatPreview | null; // newest stored message
   last_service: Service; // last known service in this chat
-  binding_released_at: string | null; // shared lines (I11)
-  hidden_by_owned_since: boolean; // I13
+  binding_released_at: string | null; // shared lines
+  hidden_by_owned_since: boolean;
 }
 
 export interface AttachmentRef {
@@ -166,17 +166,17 @@ export interface MessageView {
   cancelled_at: string | null;
   error_code: string | null;
   error_message: string | null; // shown in Details only
-  // [M] read defensively
+  // newer than SDK 2.4.0, read defensively
   content_retained: boolean | null;
   reason_detail: ReasonDetail | null;
   sender_in_contacts: boolean | null;
   // local
-  inbox_send_id: string | null; // metadata.inbox_send_id (§4.8)
+  inbox_send_id: string | null; // metadata.inbox_send_id (P-40)
   queue_info: QueueInfo | null; // from the 202 only
   origin: 'api' | 'device' | null;
-  fallback: { service: string; at: string | null } | null; // message.fallback_triggered (C6)
-  held_at: string | null; // message.held [M]
-  sender_name: string | null; // group sender (I8)
+  fallback: { service: string; at: string | null } | null; // message.fallback_triggered
+  held_at: string | null; // message.held
+  sender_name: string | null; // group sender
 }
 
 export interface QuotaView {
@@ -187,9 +187,9 @@ export interface QuotaView {
   hourly: { used: number; limit: number; frees_at: string | null; warning: boolean };
   minute: { used: number; limit: number; frees_at: string | null; warning: boolean };
   replies: { used: number; limit: number; frees_at: string | null };
-  priority: { used: number; limit: number; remaining: number } | null; // [N]
-  cold_contacts: { used: number; limit: number; remaining: number } | null; // [N]
-  warming: { stage: string; active_days: number; active_days_until_warm: number | null } | null; // [N]
+  priority: { used: number; limit: number; remaining: number } | null;
+  cold_contacts: { used: number; limit: number; remaining: number } | null;
+  warming: { stage: string; active_days: number; active_days_until_warm: number | null } | null;
 }
 
 /** Line health: the BYOD shape, or one of the two shapes of other lines. */
@@ -234,7 +234,7 @@ export interface QueuePage {
     next_scheduled_at: string | null;
     last_scheduled_at: string | null;
     timezone: string | null;
-    waiting_by_reason: Record<string, number> | null; // [M]
+    waiting_by_reason: Record<string, number> | null;
   };
   items: QueueItemView[];
   next_cursor: string | null;
@@ -364,8 +364,8 @@ export type LivePatch =
  * Optional features a server may leave out (other versions of this inbox can
  * ship without them). The UI hides what a server does not list. The list is
  * open: unknown names are ignored.
- * - `archive`: received files copied before they expire (I16).
- * - `webhook_admin`: replay a delivery, turn a subscription on, catch up (I14).
+ * - `archive`: received files copied before they expire.
+ * - `webhook_admin`: replay a delivery, turn a subscription on, catch up.
  */
 export type Feature = 'archive' | 'webhook_admin';
 export const FEATURES: readonly Feature[] = ['archive', 'webhook_admin'];

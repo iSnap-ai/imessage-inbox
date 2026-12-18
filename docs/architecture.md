@@ -56,8 +56,8 @@ A `fetch` wrapper reads the rate-limit headers (never logs them) and spends a ro
 1. Parse with the SDK's `parseWebhookEvent` (the webhook route verifies first with `verifyWebhook`).
 2. Skip families the inbox does not use, storing nothing (`trial.linked` carries a secret).
 3. Scope filter: the line id comes from `data.line_id`, `data.message.line_id` or `data.line.id`, and must be in the known-line set (every line `listMine()` has ever returned). An unknown line triggers one debounced refresh.
-4. `owned_since` (I13) drops a previous owner's events.
-5. Network facts the reducer needs are fetched first: a new chat (`chats.get`, is it a group?), and the device-copy check for messages typed on the line's device (I12).
+4. `owned_since` drops a previous owner's events.
+5. Network facts the reducer needs are fetched first: a new chat (`chats.get`, is it a group?), and the device-copy check for messages typed on the line's device.
 6. One SQLite transaction: insert `event_id` into `events_seen` (a conflict means a duplicate: stop), reduce, append to `change_log`.
 7. Publish on the in-process bus; `/api/live` turns changes into view-model patches.
 

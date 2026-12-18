@@ -16,7 +16,7 @@ const WORDS: Record<string, string> = {
   demo: 'Demo',
 };
 
-/** Footer: the live connection (spec §4.7) and the API status (O15). */
+/** Footer: the live connection and the API status. */
 export function ConnectionIndicator() {
   const { connection, app } = useLive();
   const [apiStatus, setApiStatus] = useState<string>('');

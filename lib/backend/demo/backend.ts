@@ -39,7 +39,7 @@ import { vcard } from './assets';
 type DemoFile = SeedFile & { origin: 'upload' | 'received' | 'sent' };
 
 /**
- * DemoBackend: a fictional iSnap that runs in this process (spec §4.4). It
+ * DemoBackend: a fictional iSnap that runs in this process. It
  * makes no network call. It keeps its own "server" state (lines, chats,
  * messages, files), answers the InboxBackend methods with iSnap's shapes and
  * refusal codes, and drives a simulator that emits events in iSnap's exact

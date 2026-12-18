@@ -5,7 +5,7 @@ import type { ApiErrorBody } from '@/lib/view';
 
 /**
  * Route handler helpers. Errors to the browser carry the code, the status,
- * trace and request ids and retry_after, never iSnap's `message` (spec §8).
+ * trace and request ids and retry_after, never iSnap's `message` (P-10).
  */
 export function json(data: unknown, status = 200, headers?: HeadersInit): Response {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });

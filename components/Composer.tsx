@@ -28,7 +28,7 @@ const EFFECTS: { label: string; effect: Effect }[] = [
 export type ComposerTarget = { chat: ChatView } | { chat: null; to: string };
 
 /**
- * C5 compose and send. Enter sends; Shift+Enter or Option+Enter adds a line;
+ * Compose and send. Enter sends; Shift+Enter or Option+Enter adds a line;
  * on touch keyboards Enter adds a line; an Enter that ends an IME composition
  * never sends; a held Enter sends once. The field grows to 5 lines. The draft
  * is kept per chat. Every control that does not apply shows its reason.
@@ -111,7 +111,7 @@ export function Composer({
     el.style.height = `${el.scrollHeight + 2}px`;
   }, [text]);
 
-  // I5 outgoing typing: start when the field becomes non-empty, refresh every 10 s while focused, stop when it empties, on send and on close.
+  // Outgoing typing: start when the field becomes non-empty, refresh every 10 s while focused, stop when it empties, on send and on close.
   const stopTyping = useCallback(() => {
     if (!chat || !typingOn.current) return;
     typingOn.current = false;
@@ -157,7 +157,7 @@ export function Composer({
     }
   }
 
-  // O7: record a voice note, upload it with an audio type, send with no body.
+  // Record a voice note, upload it with an audio type, send with no body.
   async function toggleRecording() {
     if (recording) {
       recording.stop();

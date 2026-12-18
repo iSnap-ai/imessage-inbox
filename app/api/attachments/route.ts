@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * Upload (C11): the browser posts the file here; the server registers it
+ * Upload (P-33): the browser posts the file here; the server registers it
  * (POST /v1/attachments) and PUTs the bytes to upload_url, which never
  * reaches the browser. The browser then polls GET /api/attachments/{id}.
  */

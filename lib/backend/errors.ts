@@ -2,7 +2,7 @@
  * The error every backend throws, whatever the source. IsnapBackend maps the
  * SDK's APIError and APIConnectionError to it (lib/backend/isnap/errors.ts);
  * DemoBackend throws it directly. It never carries iSnap's human `message`:
- * code paths branch on `code` and the UI shows its own sentence (§4.12).
+ * code paths branch on `code` and the UI shows its own sentence.
  */
 export class BackendError extends Error {
   readonly status: number;
@@ -34,7 +34,7 @@ export class BackendError extends Error {
   }
 }
 
-/** The outcome of a send is unknown: no answer, a timeout or an abort (§4.8). */
+/** The outcome of a send is unknown: no answer, a timeout or an abort. */
 export function connectionError(code = 'connection_error'): BackendError {
   return new BackendError({ status: 0, code, kind: 'connection' });
 }

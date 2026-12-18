@@ -4,7 +4,7 @@ import type { BusChange, BusEvent } from '@/lib/events/bus';
 import type { LivePatch } from '@/lib/view';
 
 /**
- * The browser live channel (spec §4.7). Patches are view models, with only
+ * The browser live channel (P-27 to P-29). Patches are view models, with only
  * the fields the UI renders (no raw payloads, no metadata). Each change patch
  * carries the change_log seq as its SSE id, so a reconnecting EventSource
  * resumes with Last-Event-ID; a seq the log cannot resume from gets `resync`.

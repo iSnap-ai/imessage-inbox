@@ -6,7 +6,7 @@ import type { WebhookActionRequest } from '@/lib/view';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Subscriptions and their failed deliveries (I14). Never request_body_snippet. */
+/** Subscriptions and their failed deliveries. Never request_body_snippet. */
 export const GET = handle(async () => {
   const rt = getRuntime();
   const subscriptions = await rt.backend.webhooks.list();

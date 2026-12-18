@@ -1,7 +1,7 @@
 import 'server-only';
 
 /**
- * Configuration, read once and validated at start (spec §7). The process
+ * Configuration, read once and validated at start (P-59). The process
  * refuses to start on a configuration that would be unsafe:
  * - live mode without ISNAP_API_KEY;
  * - webhook events without a signing secret (never defaulted, never '');
@@ -118,7 +118,7 @@ export function getEnv(): Env {
   return globalEnv.__inboxEnv;
 }
 
-/** Key kind from its format (C1, docs: authentication). */
+/** Key kind from its format (docs: authentication). */
 export function keyKind(key: string): 'api_live' | 'api_test' | 'trial' | 'unknown' {
   if (/^isnap_live_[0-9a-f]{64}$/.test(key)) return 'api_live';
   if (/^isnap_test_[0-9a-f]{64}$/.test(key)) return 'api_test';

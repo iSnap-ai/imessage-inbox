@@ -12,5 +12,5 @@ export const GET = handle(async (_req: Request, { params }: Ctx<{ id: string }>)
   return json(m);
 });
 
-/** Cancel a queued or held message (I3). */
+/** Cancel a queued or held message (P-46). */
 export const DELETE = handle(async (_req: Request, { params }: Ctx<{ id: string }>) => json(await cancelMessage(getRuntime(), (await params).id)));

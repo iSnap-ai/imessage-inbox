@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseWebhookEvent } from '@isnap/sdk';
 import { DemoBackend } from '@/lib/backend/demo/backend';
 
-/** Every event the simulator emits passes the SDK parser, in the exact six-field envelope (§4.4). */
+/** Every event the simulator emits passes the SDK parser, in the exact six-field envelope. */
 describe('demo envelope', () => {
   it('emits only events the SDK parser accepts', async () => {
     const demo = new DemoBackend({ seed: 1, speed: 1000, autoplay: false, failRate: 0 });

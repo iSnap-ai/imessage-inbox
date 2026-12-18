@@ -32,7 +32,7 @@ afterEach(() => {
   liveStore.set({ pending: {}, messages: {} });
 });
 
-describe('client sends (§4.8)', () => {
+describe('client sends (P-40)', () => {
   it('Try again re-posts the same key; Edit and a new send make a new key', async () => {
     next = async () => Promise.reject(refusal(429, 'hourly_limit_exceeded', 3600));
     await send(out('Hello'));

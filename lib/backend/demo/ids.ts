@@ -1,5 +1,5 @@
 /**
- * Seeded randomness and fake ids in iSnap's formats (spec §8): `line_`,
+ * Seeded randomness and fake ids in iSnap's formats: `line_`,
  * `chat_`, `msg_`, `att_` and `evt_` plus 25 letters or digits, and a 32-hex
  * `trace_id`. DEMO_SEED makes every run the same.
  */

@@ -2,17 +2,17 @@ import 'server-only';
 import type { Chat, Line, LineHealth, Message, QueueResponseData, WebhookDelivery, Webhook } from '@isnap/sdk';
 
 /**
- * Version compatibility (spec §4.10). The code is written against the
- * published @isnap/sdk 2.4.0 types. Fields that are only in newer OpenAPI
- * types ([M]) or whose availability is not confirmed ([?]) are declared here
- * as optional, read defensively, and never crash when absent. Unknown fields,
- * enum values and event types are ignored.
+ * Version compatibility. The code is written against the published
+ * @isnap/sdk 2.4.0 types. Fields that are only in newer OpenAPI types, or
+ * whose availability is not confirmed, are declared here as optional, read
+ * defensively, and never crash when absent. Unknown fields, enum values and
+ * event types are ignored.
  *
  * Confirmed by the 2.4.0 `.d.ts`: MessageV1.system, Line.cancel_at,
  * Line.pending_variant, LineHealth.warnings, Chat.is_group, Chat.health.
  */
 
-/** [M] Fields on a message newer than SDK 2.4.0. */
+/** Fields on a message newer than SDK 2.4.0. */
 export type MessageX = Message & {
   reason_detail?: Record<string, unknown> | null;
   content_retained?: boolean;
@@ -20,7 +20,7 @@ export type MessageX = Message & {
   sender_in_contacts?: boolean | null;
 };
 
-/** [M] Line protection, newer than SDK 2.4.0. */
+/** Line protection, newer than SDK 2.4.0. */
 export interface LineProtection {
   state?: string; // normal | slowed | paused | protect | down; unknown values are holds
   reason?: string | null;
@@ -58,14 +58,14 @@ export interface CursorPage<T> {
   next_cursor: string | null;
 }
 
-/** [M] message.held / message.released data. */
+/** message.held and message.released data, newer than SDK 2.4.0. */
 export interface HeldEventData {
   held_at?: string;
   reason_detail?: Record<string, unknown> | null;
   outcome?: 'sent_to_device' | 'cancelled' | 'failed' | string;
 }
 
-/** [M] call.missed / call.answered data (O20, not built). */
+/** call.missed and call.answered data, newer than SDK 2.4.0 (calls are not built). */
 export interface CallEventData {
   call_id?: string;
   caller?: string;
@@ -75,14 +75,14 @@ export interface CallEventData {
   line_id?: string;
 }
 
-/** [M] Queue summary fields newer than 2.4.0. */
+/** Queue summary fields newer than 2.4.0. */
 export type QueueSummaryX = QueueResponseData['summary'] & {
   last_scheduled_at?: string | null;
   waiting_by_reason?: unknown;
 };
 
 /**
- * [M] `summary.waiting_by_reason`. iSnap sends a list of
+ * `summary.waiting_by_reason`, newer than SDK 2.4.0. iSnap sends a list of
  * `{reason, count, next_at}`; the view (QueueSummaryView) is an object
  * `{reason: count}`. An object is kept as it is, entries that are not a
  * reason and a count are skipped, and anything else is null.

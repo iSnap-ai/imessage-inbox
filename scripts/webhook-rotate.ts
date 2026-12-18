@@ -1,5 +1,5 @@
 /**
- * Rotates the signing secret of a subscription (spec I14).
+ * Rotates the signing secret of a subscription.
  *
  *   npm run webhook:rotate -- --id wh_... [--env-file .env.local]
  *

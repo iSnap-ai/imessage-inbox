@@ -14,7 +14,7 @@ const KNOWN_REASONS = [
   'reply_lane_exhausted', 'unengaged_spacing', 'unengaged_budget', 'followup_backoff', 'engagement_brake', 'campaign_spread', 'line_protect', 'line_down',
 ];
 
-describe('hold copy (C7)', () => {
+describe('hold copy', () => {
   it('has a sentence for every known schedule_reason (D, N and M)', () => {
     for (const r of KNOWN_REASONS) expect(HOLD_SENTENCES[r], r).toBeTruthy();
     expect(Object.keys(HOLD_SENTENCES).sort()).toEqual([...KNOWN_REASONS].sort());
@@ -48,7 +48,7 @@ describe('hold copy (C7)', () => {
   });
 });
 
-describe('hold details (O9, [M])', () => {
+describe('hold details', () => {
   it('reads reason_detail shapes and message.held, ignoring unknown keys', () => {
     const base = messageFromRemote(message({ status: 'scheduled', schedule_reason: 'unengaged_budget' }));
     expect(holdDetail({ ...base, reason_detail: { used: 50, limit: 50, resets_at: null } })).toBe('50 of 50 used');
@@ -59,7 +59,7 @@ describe('hold details (O9, [M])', () => {
   });
 });
 
-describe('quiet hours (I10)', () => {
+describe('quiet hours', () => {
   const curve = (quiet: number[]) => Array.from({ length: 24 }, (_, hour) => ({ hour, weight: quiet.includes(hour) ? 0 : 1 }));
   it('reads a range that crosses midnight as one range', () => {
     expect(quietHoursText(curve([22, 23, 0, 1, 2, 3, 4, 5, 6]))).toBe('22:00 to 7:00 (9 hours with no sending)');
@@ -72,7 +72,7 @@ describe('quiet hours (I10)', () => {
   });
 });
 
-describe('failure copy (C8)', () => {
+describe('failure copy', () => {
   it('maps every error_code, by code only', () => {
     expect(failureCopy(null).sentence).toBe("The line's device reported it did not go.");
     expect(failureCopy('carrier_unavailable')).toMatchObject({ sendAgain: 'yes', lineLink: true });
@@ -87,7 +87,7 @@ describe('failure copy (C8)', () => {
 
 const err = (status: number, code: string, extra: Partial<ApiError> = {}): ApiError => ({ status, code, kind: 'api', trace_id: 't', request_id: 'r', retry_after: null, issues: [], ...extra });
 
-describe('refusal copy (§4.12)', () => {
+describe('refusal copy', () => {
   const codes: [string, number, RegExp][] = [
     ['validation_failed', 400, /not valid/],
     ['bad_request', 400, /phone number/],
@@ -139,7 +139,7 @@ describe('refusal copy (§4.12)', () => {
   });
 });
 
-describe('receipts and service notes (C6)', () => {
+describe('receipts and service notes', () => {
   const m = (extra: Parameters<typeof message>[0]) => messageFromRemote(message(extra));
   it('SMS and RCS never show Delivered or Read', () => {
     expect(receiptText(m({ status: 'delivered', service: 'SMS' }))).toBe('Sent');

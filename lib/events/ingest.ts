@@ -20,20 +20,20 @@ import { lineIdOf, messageData, reactionData, type EventLike, type MessageEventD
 import { reduce, type Facts } from './reducer';
 
 /**
- * ingest(event) (spec §4.6.1). Every event source calls it: the iSnap event
+ * ingest(event) (P-47). Every event source calls it: the iSnap event
  * stream, the webhook receiver, the events feed, and the demo simulator.
  *
  * 1. Parse with the SDK's parseWebhookEvent (or take verifyWebhook's output).
  * 2. Skip families the inbox does not use, storing none of their data.
  * 3. Scope filter: drop events for lines outside the known-line set, after one
  *    debounced listMine() refresh.
- * 4. I13: drop a previous owner's events when the line has `owned_since`.
- * 5. Fetch what the reducer needs from the network (a new chat, the I12 check).
+ * 4. Drop a previous owner's events when the line has `owned_since`.
+ * 5. Fetch what the reducer needs from the network (a new chat, the device-copy check).
  * 6. In ONE transaction: insert event_id into events_seen (a conflict means a
  *    duplicate: stop), reduce, append to change_log.
  * 7. Publish to the bus. Log only the type and ids.
  *
- * `deferred`: the event is kept in inbox_events (I12) and runs again later.
+ * `deferred`: the event is kept in inbox_events (P-49) and runs again later.
  * Whoever runs a stored body deletes its row afterwards: see processStored.
  */
 
@@ -45,13 +45,13 @@ export interface IngestDeps {
   /** listMine() refresh, debounced to at most once every 30 s. */
   refreshLines(): Promise<void>;
   refreshAttention(): void;
-  /** Called after a message.received is applied (I16 archive). */
+  /** Called after a message.received is applied (the archive). */
   onReceived?(message: RemoteMessage): void;
 }
 
 export type IngestResult = 'applied' | 'duplicate' | 'ignored' | 'out_of_scope' | 'dropped' | 'deferred' | 'rejected';
 
-/** Account-level signals that a new line may have arrived (C2): refresh, store nothing. */
+/** Account-level signals that a new line may have arrived: refresh, store nothing. */
 const ACCOUNT_SIGNALS = new Set(['pre_order.fulfilled', 'pool.member_added']);
 
 export async function ingestRaw(raw: string, deps: IngestDeps): Promise<IngestResult> {
@@ -88,7 +88,7 @@ export async function ingestEvent(event: WebhookEventBase, raw: string, deps: In
 
   // Route by family with the SDK guards. Families the inbox does not use are
   // acknowledged and ignored, and none of their data is stored: trial.linked
-  // carries a secret pairing code. call.* (O20) is not built.
+  // carries a secret pairing code. call.* is not built.
   const used =
     isMessageEvent(event) || isReactionEvent(event) || isTypingIndicatorEvent(event) || isLineEvent(event) || isBindingEvent(event);
   if (!used) {
@@ -162,7 +162,7 @@ export async function ingestEvent(event: WebhookEventBase, raw: string, deps: In
     const data = messageData(e);
     if (data) deps.onReceived(data.message);
   }
-  // I12: device reports that waited for one of our messages to be sent.
+  // P-49: device reports that waited for one of our messages to be sent.
   for (const id of effects.becameSent) {
     for (const row of store.eventsWaitingFor(id)) await processStored(row, deps);
   }
@@ -174,7 +174,7 @@ function markOnly(store: Store, e: EventLike): void {
 }
 
 /**
- * I13. With `owned_since` set on the line: drop message.* created before it,
+ * P-47. With `owned_since` set on the line: drop message.* created before it,
  * except message.received and device-typed message.sent; drop reaction.*
  * whose parent is not a stored message.
  */
@@ -196,7 +196,7 @@ function droppedByOwnedSince(store: Store, e: EventLike, lineId: string): boolea
 }
 
 /**
- * I12 duplicate-copy check, for every device-typed message.sent whose `to`
+ * P-49, the duplicate-copy check, for every device-typed message.sent whose `to`
  * and body match an API message of ours, whatever its status. If ours is not
  * yet sent, the event waits for it. Then getMessage(device message id): a 404
  * means the device message was a copy of ours. Any other failure decides

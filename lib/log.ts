@@ -1,5 +1,5 @@
 /**
- * Logging with an allowlist (spec §8). Only these fields are ever written:
+ * Logging with an allowlist. Only these fields are ever written:
  * event types, ids, codes, statuses, trace and request ids, durations and
  * counts. Bodies, handles, names, file names, metadata, URLs (upload and
  * download URLs are secrets while valid), headers and search terms never are.

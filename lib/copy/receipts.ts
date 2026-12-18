@@ -2,7 +2,7 @@ import type { MessageView, QueueInfo, Service } from '@/lib/view';
 import { clock, when } from './time';
 
 /**
- * Receipts, service notes and composer words (spec C5, C6, §5.0).
+ * Receipts, service notes and composer words.
  * `sent` means handed to Apple (it can still fail). On iMessage, delivered
  * and read come from Apple; read only if the contact shares read receipts.
  * SMS and RCS have no delivered and no read.

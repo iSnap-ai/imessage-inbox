@@ -21,7 +21,7 @@ import ui from './ui.module.css';
 const RUN_MS = 5 * 60_000;
 
 /**
- * C4: the thread. Bottom-aligned, opens at the newest message, and glides to a
+ * The thread. Bottom-aligned, opens at the newest message, and glides to a
  * new message only when the reader is within 160 px of the end. Runs: same
  * sender, same day, same line, within 5 minutes. The receipt sits only under
  * the last outgoing message, hidden once the contact replies after it.
@@ -76,7 +76,7 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
     void loadPage(null);
   }, [loadPage, live.epoch]);
 
-  // C9: one open per chat visit. The server clears unread and, in `open`
+  // One open per chat visit. The server clears unread and, in `open`
   // mode, sends read receipts once (never on hover or preview). Its answer
   // sets the chat read here as well: the live patch saying so can arrive
   // before the channel is connected, or behind an older list answer.
@@ -132,7 +132,7 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
   );
   const pending = useMemo(() => Object.values(live.pending).filter((p) => p.chatId === chatId), [live.pending, chatId]);
 
-  // C7: the recipient's time zone, when known, comes from the line queue (QueueItem.timezone).
+  // The recipient's time zone, when known, comes from the line queue (QueueItem.timezone).
   const heldCount = messages.filter((m) => m.status === 'scheduled').length;
   const heldLine = chat?.line_id;
   useEffect(() => {
@@ -346,7 +346,7 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
   );
 }
 
-/** An optimistic bubble (§4.8): "sending", or failed with Try again (same key) or Edit and Discard. */
+/** An optimistic bubble: "sending", or failed with Try again (same key) or Edit and Discard. */
 export function PendingBubble({ p, onEdit }: { p: PendingSend; onEdit: (text: string) => void }) {
   const [quota, setQuota] = useState<QuotaView | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -400,7 +400,7 @@ export function PendingBubble({ p, onEdit }: { p: PendingSend; onEdit: (text: st
   );
 }
 
-/** C4 Details: exact times, service, status, error_message (shown only here), line, from and to, metadata. */
+/** Message details: exact times, service, status, error_message (shown only here), line, from and to, metadata. */
 function Details({ m, chat, onClose }: { m: MessageView; chat: ChatView; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {

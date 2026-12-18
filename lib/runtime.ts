@@ -21,9 +21,9 @@ export interface Runtime {
   backend: InboxBackend;
   deps: IngestDeps;
   lines: LineSync;
-  /** Background jobs pause until this time after a 429 rate_limit_exceeded (§4.3). */
+  /** Background jobs pause until this time after a 429 rate_limit_exceeded (P-55). */
   pausedUntil: number;
-  /** The last reconcile failed (§4.6): the 5-minute job runs another. False during a run. */
+  /** The last reconcile failed (P-58): the 5-minute job runs another. False during a run. */
   reconcileFailed: boolean;
   /** The reconcile that is running, if any. Here, not in its module: Next.js loads that twice (the jobs, the routes). */
   reconciling: { run: Promise<void>; again: boolean } | null;
@@ -123,7 +123,7 @@ function createRuntime(env: Env, bus = new Bus(), db = openDatabase(env.dataDir,
     getMessage: (id) => backend.getMessage(id),
     refreshLines: () => rt.lines.refresh(),
     refreshAttention: () => void rt.lines.refreshAttention().catch((e) => log.warn('attention refresh failed', { code: errCode(e) })),
-    // I16: copy received files before they expire (off by default).
+    // The archive: copy received files before they expire (off by default).
     onReceived: (message) => {
       if (env.archiveAttachments) void import('@/lib/sync/archive').then((m) => m.archiveReceived(rt, message));
     },

@@ -4,7 +4,7 @@ import { liveStream } from '@/lib/live';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** The browser's live channel: view-model patches as Server-Sent Events (§4.7). */
+/** The browser's live channel: view-model patches as Server-Sent Events (P-27 to P-29). */
 export function GET(req: Request): Response {
   const lastEventId = req.headers.get('last-event-id') ?? new URL(req.url).searchParams.get('since');
   return new Response(liveStream(getRuntime, lastEventId, req.signal), {

@@ -4,7 +4,7 @@ import type { AppInfo, ChatView, LivePatch, LiveStatus, LineView, MessageView } 
 import { api } from './api';
 
 /**
- * The browser's one state store (spec §4.7), read with useSyncExternalStore.
+ * The browser's one state store, read with useSyncExternalStore.
  * It holds what the server sent: lines, chats, messages, typing, connection.
  * Live patches arrive on one EventSource (/api/live); a reconnecting
  * EventSource resumes with Last-Event-ID, and `resync` refetches.
@@ -209,7 +209,7 @@ function applyPatch(p: LivePatch): void {
     }
     case 'typing': {
       const typing = { ...state.typing };
-      // Expire after 20 s with no `stopped` (inferred).
+      // Expire after 20 s with no `stopped`.
       if (p.typing) typing[p.chat_id] = { handle: p.handle, until: Date.now() + 20_000 };
       else delete typing[p.chat_id];
       set({ typing });

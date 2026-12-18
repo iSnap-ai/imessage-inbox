@@ -30,7 +30,7 @@ function runtime(backend: Partial<InboxBackend>) {
 const accepted = (id: string, key: string, extra: Partial<RemoteMessage> = {}) =>
   message({ id, metadata: { inbox_send_id: key }, queue_info: { queue_position: 0, is_new_contact: false }, ...extra });
 
-describe('sends (§4.8)', () => {
+describe('sends (P-40)', () => {
   it('a repeat with the same key and payload goes to iSnap with the same key; another payload with that key is refused', async () => {
     const keys: string[] = [];
     const { rt } = runtime({ send: async (_i, key) => (keys.push(key), accepted('msg_A0000000000000000000000001', key)) });

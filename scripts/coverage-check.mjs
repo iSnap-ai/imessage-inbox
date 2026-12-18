@@ -1,6 +1,5 @@
 // Every iSnap route string used in lib/backend/isnap/** must be listed in
-// docs/isnap-coverage.md (spec §9 static checks). Path parameters are
-// compared as "{}", so `/v1/chats/${id}/read` matches `/v1/chats/{chat_id}/read`.
+// docs/isnap-coverage.md. Path parameters are compared as "{}", so `/v1/chats/${id}/read` matches `/v1/chats/{chat_id}/read`.
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 

@@ -19,7 +19,7 @@ const WORDS: Record<string, string> = { uploading: 'Uploading…', pending: 'Upl
 const WARNINGS: Record<string, string> = { large_attachment_may_delay_delivery: 'Large file: delivery may take longer.' };
 
 /**
- * C11: polls GET /api/attachments/{id} every 3 s (no event exists, and iSnap
+ * An upload: polls GET /api/attachments/{id} every 3 s (no event exists, and iSnap
  * checks every 30 s) until the file is ready or failed. Send stays disabled
  * until then: a file that is not ready is silently left out.
  */

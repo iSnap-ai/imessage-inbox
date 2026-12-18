@@ -8,7 +8,7 @@ import { BackendError } from '@/lib/backend/errors';
  * iSnap's human `message`, which the UI never shows or branches on.
  *
  * An APIConnectionError, a timeout, or an abort by the overall deadline all
- * mean the outcome is unknown: kind 'connection' (§4.8).
+ * mean the outcome is unknown: kind 'connection'.
  */
 export function toBackendError(err: unknown): BackendError {
   if (err instanceof BackendError) return err;

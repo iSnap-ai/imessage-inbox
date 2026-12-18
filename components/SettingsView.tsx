@@ -17,7 +17,7 @@ const KEY_KIND: Record<string, string> = {
   unknown: 'Unrecognized key format',
 };
 
-/** Settings: mode, key, read receipts, API status (O15), fleet benchmark (O16), webhooks, sign-out. */
+/** Settings: mode, key, read receipts, API status, fleet benchmark, webhooks, sign-out. */
 export function SettingsView() {
   const live = useLive();
   const router = useRouter();

@@ -47,10 +47,10 @@ Nothing in the kit assumes a number of versions.
 server has in `app.features` (an open list; the UI ignores names it does not
 know, and hides what is missing):
 
-| Name | Id | What |
-| - | - | - |
-| `archive` | I16 | Received files copied to `INBOX_DATA_DIR/files/` before they expire, served from the copy (`INBOX_ARCHIVE_ATTACHMENTS=true`). |
-| `webhook_admin` | I14 | `POST /api/settings/webhooks`: replay a delivery, turn a subscription on, catch up now (reconcile). |
+| Name | What |
+| - | - |
+| `archive` | Received files copied to `INBOX_DATA_DIR/files/` before they expire, served from the copy (`INBOX_ARCHIVE_ATTACHMENTS=true`). |
+| `webhook_admin` | `POST /api/settings/webhooks`: replay a delivery, turn a subscription on, catch up now (reconcile). |
 
 Everything else is required. A server without `archive` refuses to start with
 `INBOX_ARCHIVE_ATTACHMENTS=true` (P-59). Conformance tests tagged
@@ -291,7 +291,7 @@ Content-Length: <size, when known>
 - `<name>` is the file name percent-encoded like JavaScript's `encodeURIComponent`, then `'`, `(`, `)` and `*` encoded too (`%27`, `%28`, `%29`, `%2A`).
 - No site `Content-Security-Policy` on this route: its CSP is `sandbox` alone. A framework that adds the site headers to every answer must leave this route out of its CSP; the site's `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY` may stay (the reference sends neither).
 - The bytes stream through the server: the iSnap `download_url` never reaches the browser.
-- With the archive on (I16), an archived copy is served first.
+- With the archive on (P-3), an archived copy is served first.
 
 **P-25. Page paths.** Serve `kit/ui/index.html` unchanged, with
 `Cache-Control: no-cache`, after the checks of P-13, for exactly:

@@ -16,5 +16,5 @@ export const POST = handle(async (req: Request, { params }: Ctx<{ id: string }>)
   return json(await openChat(getRuntime(), (await params).id, { manual: body.manual === true }));
 });
 
-/** DELETE: "Mark unread", local only (C9). */
+/** DELETE: "Mark unread", local only (P-36). */
 export const DELETE = handle(async (_req: Request, { params }: Ctx<{ id: string }>) => json(markUnread(getRuntime(), (await params).id)));

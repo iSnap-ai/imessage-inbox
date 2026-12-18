@@ -10,7 +10,7 @@ import { isoMs, stamp } from '@/lib/timestamps';
 import type { BusChange } from './bus';
 
 /**
- * The reducer (spec §4.6.2): applies one event to the store. It runs inside
+ * The reducer (P-48 to P-52): applies one event to the store. It runs inside
  * the ingest transaction, so it is synchronous; anything that needs the
  * network (a chat lookup, the device-copy check, a listMine refresh) is
  * fetched before (`Facts`) or requested after (`Effects`).
@@ -19,7 +19,7 @@ import type { BusChange } from './bus';
 export interface Facts {
   /** chats.get(chat_id) for a chat id the store has not seen (null when it 404s). */
   chat?: RemoteChat | null;
-  /** I12: the device message is a copy of one of ours (getMessage returned 404). */
+  /** P-49: the device message is a copy of one of ours (getMessage returned 404). */
   deviceCopy?: boolean;
 }
 
@@ -48,7 +48,7 @@ export function reduce(store: Store, e: EventLike, facts: Facts = {}): Reduced {
   else if (type.startsWith('line.')) reduceLine(store, e, out);
   else if (type === 'binding.released') reduceBinding(store, e, out);
   else if (type === 'pre_order.fulfilled' || type === 'pool.member_added') out.effects.refreshLines = true;
-  // webhook.test, call.* (O20, not built) and unknown types: nothing to apply.
+  // webhook.test, call.* (not built) and unknown types: nothing to apply.
 
   return out;
 }
@@ -68,7 +68,7 @@ function reduceMessage(store: Store, e: EventLike, facts: Facts, out: Reduced): 
   }
 
   if (type === 'message.fallback_triggered') {
-    // Records the service tried. Never sets the status on its own (C6): the
+    // Records the service tried. Never sets the status on its own: the
     // same report also produces message.sent or message.failed.
     const base: MessageView = prev ?? { ...incoming, status: incoming.status === 'scheduled' ? 'scheduled' : 'queued', sent_at: null, delivered_at: null, read_at: null };
     store.putMessage({ ...base, fallback: { service: data.fallback_service ?? 'SMS', at: data.triggered_at ?? e.created_at } });
@@ -77,7 +77,7 @@ function reduceMessage(store: Store, e: EventLike, facts: Facts, out: Reduced): 
   }
 
   if (type === 'message.sent' && data.origin === 'device') {
-    // I12: typed on the line's device. A copy of one of ours is dropped.
+    // P-49: typed on the line's device. A copy of one of ours is dropped.
     if (facts.deviceCopy) return;
     incoming.origin = 'device';
   }
@@ -129,7 +129,7 @@ function reduceMessage(store: Store, e: EventLike, facts: Facts, out: Reduced): 
 /**
  * chat_keys gets (line, from) → chat only for a chat known to be 1:1. In a
  * group, `from` is a member's handle: writing it would put that person's
- * later 1:1 messages in the group (§4.6.2).
+ * later 1:1 messages in the group (P-51).
  */
 function placeReceived(store: Store, m: MessageView, chatId: string | null, fetched: RemoteChat | null): void {
   if (!chatId) return;
@@ -231,7 +231,7 @@ function reduceLine(store: Store, e: EventLike, out: Reduced): void {
       break;
     }
     case 'line.protection_changed': {
-      // [M] carries only data.line; applied when changed_at is later.
+      // Carries only data.line; applied when changed_at is later.
       const line = obj(d, 'line');
       const protection = (line && isObj(line.protection) ? line.protection : null) ?? obj(d, 'protection');
       if (protection) store.setLineProtection(lineId, protection, isoMs(str(d, 'changed_at') ?? str(protection, 'changed_at')) ?? e.created_at);
@@ -248,7 +248,7 @@ function reduceBinding(store: Store, e: EventLike, out: Reduced): void {
   const lineId = str(e.data, 'line_id');
   const handle = str(e.data, 'contact_handle');
   if (!lineId || !handle) return;
-  // Any reason, known or not, is a release (I11).
+  // Any reason, known or not, is a release (P-52).
   const chatId = store.setBindingReleased(lineId, handle, stamp(str(e.data, 'released_at')) ?? e.created_at);
   if (chatId) out.changes.push({ kind: 'chat', id: chatId });
 }

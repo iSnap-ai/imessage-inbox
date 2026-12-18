@@ -1,7 +1,7 @@
 import 'server-only';
 
 /**
- * Rate budget (spec §4.3, docs: errors and rate limits). One limiter per
+ * Rate budget (P-55; docs: errors and rate limits). One limiter per
  * process, assuming the budgets are shared with anything else on the account:
  *
  * - general: 100 requests per rolling 60 s;

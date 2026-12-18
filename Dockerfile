@@ -1,4 +1,4 @@
-# One long-running Node process (spec §3). SQLite and the in-process event
+# One long-running Node process. SQLite and the in-process event
 # bus assume a single instance: do not scale this container horizontally.
 FROM node:24-bookworm-slim AS deps
 WORKDIR /app

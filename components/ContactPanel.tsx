@@ -13,7 +13,7 @@ import { IconClose } from './Icons';
 import styles from './Panel.module.css';
 import ui from './ui.module.css';
 
-/** The contact panel: health (I9), participants (I7), shared-line number (I11), lookup (I1), read receipts (C9), contact card (O6). */
+/** The contact panel: health, participants, shared-line number, lookup, read receipts, contact card. */
 export function ContactPanel({ chatId, onClose }: { chatId: string; onClose: () => void }) {
   const live = useLive();
   const chat = live.chats[chatId];

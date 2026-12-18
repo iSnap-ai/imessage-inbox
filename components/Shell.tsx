@@ -18,7 +18,7 @@ export type ShellView = 'thread' | 'new' | 'line';
 
 /**
  * The three-pane shell. URL state holds the line (?line=), the view and the
- * open chat; search terms never go in a URL (spec §5.0).
+ * open chat; search terms never go in a URL.
  */
 export function Shell({ view, chatId, lineId }: { view: ShellView; chatId?: string; lineId?: string }) {
   const live = useLive();

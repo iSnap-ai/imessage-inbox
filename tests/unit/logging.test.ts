@@ -16,7 +16,7 @@ function capture(): string[] {
   return lines;
 }
 
-describe('logs hold ids only (§8)', () => {
+describe('logs hold ids only', () => {
   it('drops every field outside the allowlist', () => {
     const lines = capture();
     log.info('test', { event_id: 'evt_1', body: 'A private sentence', handle: '+12025550110', url: 'https://example.com/upload-secret' });

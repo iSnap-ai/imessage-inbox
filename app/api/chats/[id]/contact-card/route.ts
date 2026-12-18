@@ -6,7 +6,7 @@ import type { ContactCardRequest } from '@/lib/view';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Share a contact card (O6). The client holds the key; a repeat after queueing is a 409. */
+/** Share a contact card (P-46). The client holds the key; a repeat after queueing is a 409. */
 export const POST = handle(async (req: Request, { params }: Ctx<{ id: string }>) => {
   const body = await readJson<ContactCardRequest>(req);
   checkFields(body as unknown as Record<string, unknown>, { key: 'string', card: 'object' });

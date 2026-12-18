@@ -10,7 +10,7 @@ import styles from './Composer.module.css';
 const REPLY_WINDOW_MS = 24 * 3600_000;
 
 /**
- * I2: the sending limits next to the composer, from GET /v1/lines/{id}/quota.
+ * The sending limits next to the composer, from GET /v1/lines/{id}/quota.
  * Refreshed at most every 10 s, after a send and on line.quota_* events.
  * Counters are rolling: nothing resets at midnight. Defaults differ by line
  * kind, so they are read, never hard-coded.

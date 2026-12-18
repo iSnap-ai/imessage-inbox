@@ -29,7 +29,7 @@ function quickE164(input: string): string | null {
 }
 
 /**
- * C10: a draft thread in the thread pane, not a dialog. "From" lists the lines
+ * A draft thread in the thread pane, not a dialog. "From" lists the lines
  * that pass the New conversation gate; others show their reason. An existing
  * chat for (line, number) opens with the words kept.
  */

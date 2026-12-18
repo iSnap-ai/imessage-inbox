@@ -4,7 +4,7 @@ import { AppError, handle, json, type Ctx } from '@/lib/http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Risk report (I10): a higher score means more risk. */
+/** Risk report: a higher score means more risk. */
 export const GET = handle(async (_req: Request, { params }: Ctx<{ id: string }>) => {
   const { id } = await params;
   const rt = getRuntime();

@@ -2,7 +2,7 @@ import 'server-only';
 import type { ISnapClient } from '@isnap/sdk';
 
 /**
- * Events feed catch-up, webhook mode only (spec §4.6; docs: webhooks
+ * Events feed catch-up, webhook mode only (P-57; docs: webhooks
  * "Pulling events"). Every ISNAP_FEED_POLL_SECONDS:
  *
  * 1. Note start = now.
