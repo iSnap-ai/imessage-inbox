@@ -102,20 +102,31 @@ export interface RawAnswer {
   body: Buffer;
 }
 
-/** A request over plain HTTP, with any Host header (fetch cannot set one). */
-export function raw(baseURL: string, method: string, path: string, headers: Record<string, string>, body?: Buffer | string): Promise<RawAnswer> {
+/**
+ * A request over plain HTTP, with any Host header (fetch cannot set one).
+ * With `chunked` the body goes out in pieces and its length is not stated.
+ */
+export function raw(baseURL: string, method: string, path: string, headers: Record<string, string>, body?: Buffer | string, o: { chunked?: boolean } = {}): Promise<RawAnswer> {
   const url = new URL(baseURL);
+  const length: Record<string, string> = body === undefined ? {} : o.chunked ? { 'transfer-encoding': 'chunked' } : { 'content-length': String(Buffer.byteLength(body)) };
   return new Promise((resolve, reject) => {
-    const req = httpRequest({ host: url.hostname, port: url.port, method, path, headers: body === undefined ? headers : { ...headers, 'content-length': String(Buffer.byteLength(body)) } }, (res) => {
+    const req = httpRequest({ host: url.hostname, port: url.port, method, path, headers: { ...headers, ...length } }, (res) => {
       const chunks: Buffer[] = [];
       res.on('data', (c: Buffer) => chunks.push(c));
       res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }));
       res.on('error', reject);
     });
     req.on('error', reject);
-    req.end(body);
+    if (o.chunked && body !== undefined) {
+      const bytes = Buffer.from(body);
+      for (let at = 0; at < bytes.length; at += 65_536) req.write(bytes.subarray(at, at + 65_536));
+      req.end();
+    } else req.end(body);
   });
 }
+
+/** JSON text of exactly `bytes` bytes: the spaces at its end change nothing. */
+export const padded = (json: string, bytes: number): string => json + ' '.repeat(bytes - Buffer.byteLength(json));
 
 /** A multipart/form-data body with file parts. */
 export function multipart(parts: { name: string; filename: string; content_type: string; bytes: Buffer }[]): { body: Buffer; type: string } {

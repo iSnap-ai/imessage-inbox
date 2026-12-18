@@ -1,5 +1,6 @@
 import { expect, test } from '../lib/conformance.ts';
-import { raw, type RawAnswer } from '../lib/contract.ts';
+import type { Page } from '@playwright/test';
+import { multipart, padded, raw, type RawAnswer } from '../lib/contract.ts';
 import { cacheProblem } from '../lib/headers.ts';
 
 /**
@@ -20,6 +21,19 @@ async function signIn(baseURL: string): Promise<{ answer: RawAnswer; cookie: str
   const answer = await raw(baseURL, 'POST', '/api/login', { 'content-type': 'application/json' }, JSON.stringify({ password: PASSWORD }));
   const set = cookies(answer).find((c) => c.startsWith('inbox_session='));
   return { answer, cookie: set ? set.split(';')[0]! : '' };
+}
+
+/** The demo's write log: what reached the (made-up) iSnap. */
+async function calls(baseURL: string, cookie: string): Promise<unknown[]> {
+  const a = await raw(baseURL, 'GET', '/api/demo', { cookie });
+  expect(a.status, 'GET /api/demo').toBe(200);
+  return (JSON.parse(a.body.toString('utf8')) as { calls: unknown[] }).calls;
+}
+
+async function signInOn(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
 test.describe('auth', () => {
@@ -133,6 +147,51 @@ test.describe('auth', () => {
     expect(login.status, 'the login route is checked too').toBe(403);
   });
 
+  test('the origin check covers every path, and no spelling of one gets past it', async ({ baseURL }) => {
+    const { cookie } = await signIn(baseURL!);
+    const before = await calls(baseURL!, cookie);
+    const lookup = JSON.stringify({ handle: '+12025550142' });
+    const json = { cookie, origin: FOREIGN, 'content-type': 'application/json' };
+    for (const path of ['/inbox', '/nothing-here', '/assets/nothing.js', '/api/app-health']) {
+      const a = await raw(baseURL!, 'POST', path, json, lookup);
+      expect(a.status, path).toBe(403);
+    }
+    for (const path of ['/%61pi/lookup', '/api/%6Cookup', '/api;x/lookup', '/api/lookup/', '//api/lookup', '/%61pi/settings/webhooks']) {
+      const a = await raw(baseURL!, 'POST', path, json, lookup);
+      expect([307, 308, 400, 403, 404, 405], `${path} answered ${a.status}`).toContain(a.status); // a redirect to the right spelling meets the check there
+    }
+    expect(await calls(baseURL!, cookie), 'nothing was looked up').toEqual(before);
+  });
+
+  test('without a session no file is taken, however its path is spelled', async ({ baseURL }) => {
+    const { cookie } = await signIn(baseURL!);
+    const before = await calls(baseURL!, cookie);
+    const form = multipart([{ name: 'file', filename: 'note.txt', content_type: 'text/plain', bytes: Buffer.from('note') }]);
+    const a = await raw(baseURL!, 'POST', '/api/attachments', { 'content-type': form.type }, form.body);
+    expect(a.status).toBe(401);
+    expect(JSON.parse(a.body.toString('utf8')).error.code).toBe('not_signed_in');
+    const foreign = await raw(baseURL!, 'POST', '/api/attachments', { cookie, origin: FOREIGN, 'content-type': form.type }, form.body);
+    expect(foreign.status).toBe(403);
+    for (const path of ['/api/attachments/', '/%61pi/attachments', '/api/attachment%73']) {
+      const odd = await raw(baseURL!, 'POST', path, { 'content-type': form.type }, form.body);
+      expect(odd.status, path).toBeGreaterThanOrEqual(300);
+    }
+    expect(await calls(baseURL!, cookie), 'no file was taken').toEqual(before);
+  });
+
+  test('signing in reads a body of 4,000,000 bytes and no more, also one that states no length', async ({ baseURL }) => {
+    const right = JSON.stringify({ password: PASSWORD });
+    for (const chunked of [false, true]) {
+      const where = chunked ? 'no length stated' : 'length stated';
+      const fits = await raw(baseURL!, 'POST', '/api/login', { 'content-type': 'application/json' }, padded(right, 4_000_000), { chunked });
+      expect(fits.status, `the limit itself, ${where}`).toBe(200);
+      const over = await raw(baseURL!, 'POST', '/api/login', { 'content-type': 'application/json' }, padded(right, 4_000_001), { chunked });
+      expect([400, 413], `one byte more, ${where}: ${over.status}`).toContain(over.status);
+      if (over.status === 400) expect(JSON.parse(over.body.toString('utf8')).error.code).toBe('invalid_json');
+      expect(cookies(over), 'no session').toEqual([]);
+    }
+  });
+
   test('/login loads its script and styles with no session, and signing in opens the inbox', async ({ baseURL, page }) => {
     const login = await raw(baseURL!, 'GET', '/login', {});
     expect(login.status).toBe(200);
@@ -147,5 +206,54 @@ test.describe('auth', () => {
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/inbox$/);
     await expect(page.getByRole('list', { name: 'Conversation list' })).toBeVisible();
+  });
+
+  test('signing in leads to a page of this inbox only', async ({ page }) => {
+    test.setTimeout(120_000);
+    const left: string[] = [];
+    // Nothing may leave for the other host; if a page tries, the request stays here.
+    await page.route((url) => url.hostname === 'elsewhere.example.com', (route) => (left.push(route.request().url()), route.abort()));
+    await signInOn(page, '/login?next=%2Fsettings');
+    await expect(page).toHaveURL(/\/settings$/);
+    for (const next of ['%2F%2Felsewhere.example.com', '%2F%5Celsewhere.example.com', '%2F%09%2Felsewhere.example.com', '%2F%0A%2Felsewhere.example.com', 'https%3A%2F%2Felsewhere.example.com']) {
+      await signInOn(page, `/login?next=${next}`);
+      await expect(page, next).toHaveURL(/^http:\/\/[^/]+\/inbox$/);
+    }
+    expect(left).toEqual([]);
+  });
+
+  test('signing out leaves no message in the page: going back shows none, also with no network', async ({ page, context }) => {
+    await signInOn(page, '/login');
+    await expect(page).toHaveURL(/\/inbox$/);
+    await page.getByRole('list', { name: 'Conversation list' }).getByRole('link').first().click();
+    await expect(page.locator('[data-message-id]').first()).toBeVisible();
+    await page.getByRole('link', { name: 'Settings' }).first().click();
+    const out = page.getByRole('button', { name: /^Sign out/ });
+    await expect(out).toBeVisible();
+    await page.evaluate(() => Object.assign(window, { signedInPage: true }));
+    await out.click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByLabel('Password')).toBeVisible();
+    expect(await page.evaluate(() => 'signedInPage' in window), 'the page that held the messages is gone').toBe(false);
+    await context.setOffline(true);
+    await page.goBack({ timeout: 10_000 }).catch(() => null); // with no network the browser may have no page to show
+    await page.waitForTimeout(500);
+    await expect(page.locator('[data-message-id]')).toHaveCount(0);
+    await context.setOffline(false);
+    await page.goto('/inbox');
+    await expect(page, 'the session is over').toHaveURL(/\/login\?next=%2Finbox$/);
+  });
+
+  test('an id in the address is used as it stands: no link to the inbox signs anyone out', async ({ page }) => {
+    await signInOn(page, '/login');
+    await expect(page).toHaveURL(/\/inbox$/);
+    const asked: string[] = [];
+    page.on('request', (r) => void asked.push(new URL(r.url()).pathname));
+    for (const path of ['/inbox/..%2Flogout%3F', '/inbox/..%5Clogout%3F', '/inbox/..%2F..%2Fapi%2Flogout%3F', '/lines/..%2Flogout%3F', '/lines/..%5Clogout%23']) {
+      await page.goto(path); // a server may refuse an address with an encoded slash; that is fine too
+      await page.waitForTimeout(1_000);
+      expect(asked.filter((p) => p.startsWith('/api/logout')), path).toEqual([]);
+      expect(await page.evaluate(() => fetch('/api/app').then((r) => r.status)), `${path}: still signed in`).toBe(200);
+    }
   });
 });

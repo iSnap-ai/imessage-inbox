@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import type { BrowserContext } from '@playwright/test';
 import { expect, test } from '../lib/conformance.ts';
-import { operation, problems, raw } from '../lib/contract.ts';
+import { operation, padded, problems, raw } from '../lib/contract.ts';
 
 /**
  * Live mode against the fake iSnap (kit/conformance/fake-isnap), which
@@ -57,12 +57,12 @@ async function reconciled(): Promise<number> {
 }
 /** The reads of the line's health since a point in the fake's log. */
 /** Posts an event to the webhook receiver, signed with the docs secret, unless another signature or time is given. */
-function webhook(baseURL: string, event: { event_id: string }, o: { signature?: (good: string) => string; at?: string } = {}) {
-  const body = JSON.stringify(event);
+function webhook(baseURL: string, event: { event_id: string }, o: { signature?: (good: string) => string; at?: string; bytes?: number; chunked?: boolean } = {}) {
+  const body = o.bytes ? padded(JSON.stringify(event), o.bytes) : JSON.stringify(event);
   const ts = String(Math.floor(Date.now() / 1000));
   const key = Buffer.from(SECRET.slice('whsec_'.length), 'base64');
   const good = `v1,${createHmac('sha256', key).update(`${event.event_id}.${ts}.${body}`).digest('base64')}`;
-  return raw(baseURL, 'POST', '/api/webhooks/isnap', { 'content-type': 'application/json', 'webhook-id': event.event_id, 'webhook-timestamp': o.at ?? ts, 'webhook-signature': o.signature?.(good) ?? good }, body);
+  return raw(baseURL, 'POST', '/api/webhooks/isnap', { 'content-type': 'application/json', 'webhook-id': event.event_id, 'webhook-timestamp': o.at ?? ts, 'webhook-signature': o.signature?.(good) ?? good }, body, { chunked: o.chunked });
 }
 const id = (prefix: string) => `${prefix}_Smoke${randomUUID().replace(/-/g, '').slice(0, 20)}`;
 const healthReads = async (from: number) => (await requests()).slice(from).filter((r) => r.path === `/v1/lines/${LINE}/health`).length;
@@ -202,6 +202,19 @@ test.describe('live-smoke', () => {
     expect(await search('(202) 555-0118'), 'a number, its signs left out').toEqual([chat_id]);
   });
 
+  test('a search finds an email by its own text, and %, _ and \\ are ordinary characters', async ({ baseURL }) => {
+    const email = 'john_doe-1@example.com';
+    const { chat_id } = await fake<{ chat_id: string }>('/_fake/inbound', { from: email, body: 'Hello by mail', contact_name: 'Iris Example' });
+    const search = async (terms: string) => {
+      const a = await raw(baseURL!, 'POST', '/api/chats', { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, JSON.stringify({ search: terms }));
+      expect(a.status, 'POST /api/chats').toBe(200);
+      return (JSON.parse(a.body.toString('utf8')).items as { id: string }[]).map((c) => c.id);
+    };
+    await expect.poll(() => search(email), { message: 'the whole address' }).toEqual([chat_id]);
+    for (const terms of ['John_Doe-1@', 'doe-1', 'john_', 'n_d']) expect(await search(terms), terms).toEqual([chat_id]);
+    for (const terms of ['%', '_', '\\', 'john%', 'j_hn_doe', 'johnxdoe']) expect(await search(terms), terms).toEqual([]);
+  });
+
   test('opening a thread does not wait out a refusal: what is stored is shown', async ({ baseURL }) => {
     const { chat_id } = await fake<{ chat_id: string }>('/_fake/inbound', { from: '+12025550119', body: 'Stored already', contact_name: 'Gray Example' });
     await expect.poll(async () => (await stored(baseURL!, 'Stored already')).length).toBe(1);
@@ -219,17 +232,17 @@ test.describe('live-smoke', () => {
     const { chat_id } = await fake<{ chat_id: string }>('/_fake/inbound', { from: contact, body: 'Are you there?', contact_name: 'Harper Example' });
     await expect.poll(async () => (await stored(baseURL!, 'Are you there?')).length).toBe(1);
     const text = `Typed twice ${randomUUID().slice(0, 8)}`;
+    // The device reports a message with the same text, and iSnap knows it: it is not the copy of ours.
+    const now = new Date().toISOString();
+    const typed = {
+      id: id('msg'), line_id: LINE, direction: 'outbound', kind: 'message', to: contact, from: '+12025550100', body: text, channel: 'auto', service: 'iMessage', status: 'sent',
+      reply_to_message_id: null, metadata: null, attachments: [], reactions: [], scheduled_for: null, schedule_reason: null, created_at: now, queued_at: null, sent_at: now, delivered_at: null,
+      read_at: null, failed_at: null, cancelled_at: null, error_code: null, error_message: null,
+    };
     await fake('/_fake/hold', { on: true });
     try {
       const sent = await raw(baseURL!, 'POST', '/api/messages', { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, JSON.stringify({ key: randomUUID(), chat_id, body: text }));
       expect(sent.status, 'POST /api/messages').toBe(202);
-      // The device reports a message with the same text, and iSnap knows it: it is not the copy of ours.
-      const now = new Date().toISOString();
-      const typed = {
-        id: id('msg'), line_id: LINE, direction: 'outbound', kind: 'message', to: contact, from: '+12025550100', body: text, channel: 'auto', service: 'iMessage', status: 'sent',
-        reply_to_message_id: null, metadata: null, attachments: [], reactions: [], scheduled_for: null, schedule_reason: null, created_at: now, queued_at: null, sent_at: now, delivered_at: null,
-        read_at: null, failed_at: null, cancelled_at: null, error_code: null, error_message: null,
-      };
       await fake('/_fake/answer', { path: `/v1/messages/${typed.id}`, status: 200, body: { ...envelope(null), success: true, data: typed } });
       const event = { api_version: 'v1', event_id: id('evt'), event_type: 'message.sent', created_at: now, trace_id: '0'.repeat(32), data: { metadata: null, line_metadata: null, message: typed, chat_id, origin: 'device' } };
       expect((await webhook(baseURL!, event)).status).toBe(204);
@@ -240,6 +253,9 @@ test.describe('live-smoke', () => {
       await fake('/_fake/hold', { on: false });
     }
     await expect.poll(async () => (await stored(baseURL!, text)).length, { message: 'both, once ours is sent' }).toBe(2);
+    // Delivered: else every later reconcile of this suite reads it again, out of the budget of P-55.
+    const delivered_at = new Date().toISOString();
+    await fake('/_fake/event', { event_type: 'message.delivered', data: { message: { ...typed, status: 'delivered', delivered_at }, chat_id } });
   });
 
   test('after reconnect_required the server reopens the stream and backfills what it missed', async ({ baseURL }) => {
@@ -396,6 +412,17 @@ test.describe('live-smoke', () => {
       const bad = await webhook(baseURL!, event, o);
       expect(bad.status, name).toBe(400);
       expect(bad.body.length, `${name}: empty body`).toBe(0);
+    }
+  });
+
+  test('a webhook has at most 5,000,000 bytes, also one that states no length', async ({ baseURL }) => {
+    for (const chunked of [false, true]) {
+      const where = chunked ? 'no length stated' : 'length stated';
+      const event = { api_version: 'v1', event_id: id('evt'), event_type: 'webhook.test', created_at: new Date().toISOString(), trace_id: '0'.repeat(32), data: {} };
+      const fits = await webhook(baseURL!, event, { bytes: 5_000_000, chunked });
+      expect(fits.status, `the limit itself, ${where}`).toBe(204);
+      const over = await webhook(baseURL!, { ...event, event_id: id('evt') }, { bytes: 5_000_001, chunked });
+      expect([over.status, over.body.length], `one byte more, ${where}: 400 and an empty body`).toEqual([400, 0]);
     }
   });
 });

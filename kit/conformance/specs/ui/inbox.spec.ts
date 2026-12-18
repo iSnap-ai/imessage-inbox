@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { APIRequestContext, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -214,6 +215,72 @@ test('11. an image upload blocks Send until ready, then shows and downloads', as
   const file = await request.get(src!);
   expect(file.status()).toBe(200);
   expect(file.headers()['content-type']).toBe('image/png');
+});
+
+test('a file over the upload limit is refused at once, with the words for the server\'s refusal, and nothing is sent', async ({ page, request }) => {
+  const max = 1_000;
+  await page.route('**/api/app', async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    await route.fulfill({ response: res, json: { ...body, app: { ...body.app, max_upload_bytes: max } } });
+  });
+  const posts: string[] = [];
+  let refuse = false;
+  await page.route('**/api/attachments', async (route) => {
+    posts.push(route.request().method());
+    if (!refuse) return route.fallback();
+    await route.fulfill({ status: 413, json: { error: { status: 413, code: 'file_too_large', kind: 'app', trace_id: null, request_id: null, retry_after: null, issues: [] } } });
+  });
+  await openChat(page, request, AVERY);
+  const attach = (bytes: number) => page.getByTestId('attach').setInputFiles({ name: 'clip.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(bytes, 7) });
+  const chip = page.locator('[data-attachment-status]');
+  await attach(max + 1);
+  await expect(chip).toHaveAttribute('data-attachment-status', 'failed');
+  const words = await chip.getByRole('status').innerText();
+  expect(words).toMatch(/too large/);
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  expect(posts, 'nothing was sent').toEqual([]);
+  await chip.getByRole('button', { name: /^Remove/ }).click();
+
+  refuse = true;
+  await attach(max); // the limit itself goes to the server, which says no here
+  await expect(chip).toHaveAttribute('data-attachment-status', 'failed');
+  expect(posts).toEqual(['POST']);
+  expect(await chip.getByRole('status').innerText()).toBe(words);
+});
+
+/** A thread of 20 such messages opens in well under a second; the limit leaves room for a slow machine. */
+const LONG_THREAD_MS = 12_000;
+
+test('long runs of punctuation after a link do not hold up the page', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const id = await chatId(request, AVERY);
+  for (let i = 1; i <= 20; i += 1) {
+    const sent = await request.post('/api/messages', { data: { key: randomUUID(), chat_id: id, body: `https://${'.'.repeat(4_980)}end${i}` } });
+    expect(sent.status()).toBe(202);
+  }
+  const started = Date.now();
+  await page.goto(`/inbox/${id}`);
+  await expect(bubble(page, 'end20')).toBeVisible({ timeout: 60_000 });
+  await composer(page).fill('Still quick');
+  await expect(composer(page)).toHaveValue('Still quick');
+  expect(Date.now() - started, 'ms until the thread takes typing').toBeLessThan(LONG_THREAD_MS);
+});
+
+test('characters that turn the direction of a text round are left out of a message and a file name', async ({ page, request }) => {
+  const up = await request.post('/api/attachments', { multipart: { file: { name: 'invoice\u202Efdp.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') } } });
+  expect(up.status()).toBe(201);
+  const { attachmentId } = await up.json();
+  await expect.poll(async () => (await (await request.get(`/api/attachments/${attachmentId}`)).json()).status, { timeout: 20_000 }).toBe('ready');
+  const body = 'Look \u202Ehttps://example.com/moc.elpmaxe//:sptth \u2066now\u2069';
+  const sent = await request.post('/api/messages', { data: { key: randomUUID(), chat_id: await chatId(request, AVERY), body, attachments: [attachmentId] } });
+  expect(sent.status()).toBe(202);
+  await openChat(page, request, AVERY);
+  const shown = page.locator(`[data-message-id="${(await sent.json()).message.id}"]`);
+  await expect(shown.locator('a[href="https://example.com/moc.elpmaxe//:sptth"]')).toHaveText('https://example.com/moc.elpmaxe//:sptth');
+  await expect(shown).toContainText('invoicefdp.pdf');
+  const all = await page.locator('body').innerText();
+  expect(/[\u202A-\u202E\u2066-\u2069]/.test(all), 'a character that turns the direction round').toBe(false);
 });
 
 test('12. typing dots appear on the Android line only', async ({ page, request }) => {

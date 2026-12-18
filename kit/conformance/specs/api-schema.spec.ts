@@ -105,6 +105,16 @@ test.describe('api-schema', () => {
     await check(request, 'webhookAction', '/api/settings/webhooks', { data: { action: 'reconcile' } });
   });
 
+  test('a file of 12 MB arrives whole', async ({ request, baseURL }) => {
+    const bytes = 12_000_000;
+    const form = multipart([{ name: 'file', filename: 'clip.mp4', content_type: 'video/mp4', bytes: Buffer.alloc(bytes, 7) }]);
+    const a = await raw(baseURL!, 'POST', '/api/attachments', { 'content-type': form.type }, form.body);
+    expect(a.status, a.body.toString('utf8').slice(0, 200)).toBe(201);
+    const { attachmentId } = JSON.parse(a.body.toString('utf8')) as { attachmentId: string };
+    const file = await check(request, 'attachmentStatus', `/api/attachments/${attachmentId}`);
+    expect(file.size_bytes).toBe(bytes);
+  });
+
   test('errors use the one envelope, with known codes', async ({ request }) => {
     const avery = ((await (await request.get('/api/chats')).json()).items as Chat[]).find((c) => c.contact_handle === AVERY && !c.is_group)!;
     const cases: [string, string, string, unknown][] = [

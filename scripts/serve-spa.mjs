@@ -48,7 +48,7 @@ function asset(req, res, path) {
 
 createServer((req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
-  if (path.startsWith('/assets/')) return asset(req, res, path);
+  if (path.startsWith('/assets/') && ['GET', 'HEAD'].includes(req.method)) return asset(req, res, path);
   const forward = path === '/' || path.startsWith('/api/');
   const up = request({ host: '127.0.0.1', port: nextPort, method: req.method, path: req.url, headers: req.headers }, (u) => {
     if (!forward && (u.statusCode < 300 || u.statusCode === 404)) {
