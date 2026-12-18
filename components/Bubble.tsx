@@ -10,7 +10,7 @@ import { fallbackNote, queueNote } from '@/lib/copy/receipts';
 import { refusalSentence } from '@/lib/copy/errors';
 import { fromNow } from '@/lib/copy/time';
 import { api, ApiFailure } from '@/client/api';
-import { upsertMessages, useLive } from '@/client/live';
+import { stamp, upsertMessages, useLive } from '@/client/live';
 import { useNow } from '@/client/useNow';
 import { bytes, formatHandle } from '@/client/format';
 import { IconAlert, IconFile, IconMore } from './Icons';
@@ -327,8 +327,9 @@ function HoldNote({ m, earlierPending, onRestore, timezone }: BubbleProps) {
     setBusy(true);
     setError(null);
     try {
+      const since = stamp();
       const cancelled = await api.cancel(m.id);
-      upsertMessages([cancelled]);
+      upsertMessages([cancelled], since);
       if (m.body) onRestore(m.body); // the words return to the composer
     } catch (err) {
       setError(err instanceof ApiFailure ? refusalSentence(err.error) : 'It already left.');

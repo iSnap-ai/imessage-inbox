@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { ChatView, MessageView, QuotaView, TapbackType } from '@/lib/view';
 import { api, ApiFailure } from '@/client/api';
-import { numbered, setThread, upsertChats, upsertMessages, useLive, type PendingSend } from '@/client/live';
+import { markChatRead, numbered, setThread, stamp, upsertChats, upsertMessages, useLive, type PendingSend } from '@/client/live';
 import { chatName, formatHandle, lineLabel } from '@/client/format';
 import { canSend } from '@/lib/gating';
 import { receiptText } from '@/lib/copy/receipts';
@@ -44,7 +44,8 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
   const messagesBox = useRef<HTMLDivElement>(null);
   const nearEnd = useRef(true);
   const scrolledOnce = useRef<string | null>(null);
-  const openDone = useRef(false);
+  /** The chat whose first open has answered: only then can a new message be read here. */
+  const [openDone, setOpenDone] = useState<string | null>(null);
   const [visible, setVisible] = useState(true);
   const opened = useRef<string | null>(null);
 
@@ -53,10 +54,14 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
     async (before: string | null) => {
       const req = numbered(`thread:${chatId}:${before ?? 'first'}`);
       try {
-        if (!live.chats[chatId]) upsertChats([await api.chat(chatId)]);
+        if (!live.chats[chatId]) {
+          const since = stamp();
+          upsertChats([await api.chat(chatId)], since);
+        }
+        const since = stamp();
         const page = await api.thread(chatId, before);
         if (!req.isLatest()) return;
-        upsertMessages(page.items);
+        upsertMessages(page.items, since);
         setThread(chatId, { hasMore: page.has_more, loaded: true });
         setError(false);
       } catch {
@@ -72,22 +77,26 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
   }, [loadPage, live.epoch]);
 
   // C9: one open per chat visit. The server clears unread and, in `open`
-  // mode, sends read receipts once (never on hover or preview).
+  // mode, sends read receipts once (never on hover or preview). Its answer
+  // sets the chat read here as well: the live patch saying so can arrive
+  // before the channel is connected, or behind an older list answer.
   useEffect(() => {
     if (opened.current === chatId) return;
     opened.current = chatId;
-    openDone.current = false;
+    setOpenDone(null);
     nearEnd.current = true;
     setReplyTo(null);
     setReadNote(null);
+    const since = stamp();
     void api
       .open(chatId)
       .then((r) => {
+        markChatRead(chatId, since);
         if (r.refused) setRefused((s) => new Set([...s, r.refused!]));
         if (r.here_only) setReadNote('Marked read here only: no receipt reaches the contact on this line.');
       })
       .catch(() => undefined)
-      .finally(() => (openDone.current = true));
+      .finally(() => setOpenDone(chatId));
   }, [chatId]);
 
   // A message that arrives while the thread is open and on screen is read
@@ -100,15 +109,19 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
   }, []);
   const unreadNow = chat?.unread ?? 0;
   useEffect(() => {
-    if (!openDone.current || unreadNow === 0 || !visible) return;
+    if (openDone !== chatId || unreadNow === 0 || !visible) return;
     const t = setTimeout(() => {
+      const since = stamp();
       void api
         .open(chatId)
-        .then((r) => r.refused && setRefused((s) => new Set([...s, r.refused!])))
+        .then((r) => {
+          markChatRead(chatId, since);
+          if (r.refused) setRefused((s) => new Set([...s, r.refused!]));
+        })
         .catch(() => undefined);
     }, 300);
     return () => clearTimeout(t);
-  }, [unreadNow, visible, chatId]);
+  }, [openDone, unreadNow, visible, chatId]);
 
   const messages = useMemo(
     () =>
@@ -160,8 +173,9 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
   }, [messages.length, pending.length, meta?.loaded, typingNow, chatId]);
 
   const hasChat = Boolean(chat);
-  // Images, players and notes change the height after the first paint: stay
-  // pinned to the newest message while the reader has not scrolled up.
+  // Images, players and notes change the height after the first paint, and
+  // the scroller itself shrinks when the composer or a notice appears below
+  // it: stay pinned to the newest message while the reader has not scrolled up.
   useEffect(() => {
     const box = messagesBox.current;
     const el = scroller.current;
@@ -170,6 +184,7 @@ export function Thread({ chatId, onOpenPanel }: { chatId: string; onOpenPanel: (
       if (nearEnd.current) el.scrollTop = el.scrollHeight;
     });
     ro.observe(box);
+    ro.observe(el);
     return () => ro.disconnect();
   }, [chatId, hasChat]);
 

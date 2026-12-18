@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { LineConfigView, LineHealthView, LineReportView, QueuePage, QuotaView, ScorePoint } from '@/lib/view';
 import { api, ApiFailure } from '@/client/api';
-import { setLines, useLive } from '@/client/live';
+import { stamp, upsertLines, useLive } from '@/client/live';
 import { bytes, formatHandle, lineBadge, lineDot, lineLabel, shortDate } from '@/client/format';
 import { holdSentence } from '@/lib/copy/holds';
 import { refusalSentence } from '@/lib/copy/errors';
@@ -362,14 +362,14 @@ function Sparkline({ points }: { points: ScorePoint[] }) {
 
 /** I13 owned_since and O18 label. */
 function LineSettings({ lineId, ownedSince, label }: { lineId: string; ownedSince: string | null; label: string | null }) {
-  const live = useLive();
   const [owned, setOwned] = useState(ownedSince ? ownedSince.slice(0, 10) : '');
   const [name, setName] = useState(label ?? '');
   const [status, setStatus] = useState<string | null>(null);
   async function save(patch: { owned_since?: string | null; label?: string | null }) {
     try {
+      const since = stamp();
       const updated = await api.patchLine(lineId, patch);
-      setLines(live.lines.map((l) => (l.id === updated.id ? updated : l)));
+      upsertLines([updated], since);
       setStatus('Saved.');
     } catch (err) {
       setStatus(err instanceof ApiFailure ? refusalSentence(err.error) : 'Not saved.');

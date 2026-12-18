@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api } from '@/client/api';
-import { numbered, upsertChats, useLive } from '@/client/live';
+import { numbered, stamp, upsertChats, useLive } from '@/client/live';
 import { chatName, lineLabel } from '@/client/format';
 import type { ChatView, MessageView } from '@/lib/view';
 import { ChatRow } from './ChatRow';
@@ -42,10 +42,11 @@ export function ChatList({ line, selectedChat }: { line: string | null; selected
   const load = useCallback(
     (more: string | null) => {
       const req = numbered('chat-list');
+      const since = stamp();
       return api.chats({ line, filter, cursor: more }).then(
         (page) => {
           if (!req.isLatest()) return;
-          upsertChats(page.items);
+          upsertChats(page.items, since);
           setCursor(page.next_cursor);
           setState('ready');
         },
@@ -67,9 +68,10 @@ export function ChatList({ line, selectedChat }: { line: string | null; selected
     if (!terms) return;
     const t = setTimeout(async () => {
       const req = numbered('chat-search');
+      const since = stamp();
       const [chats, hits] = await Promise.all([api.chats({ line, filter, search: terms }).catch(() => null), api.search(terms).catch(() => [])]);
       if (!req.isLatest() || !chats) return;
-      upsertChats(chats.items);
+      upsertChats(chats.items, since);
       setSearchIds(chats.items.map((c) => c.id));
       setMessageHits(hits.slice(0, 20));
     }, 250);

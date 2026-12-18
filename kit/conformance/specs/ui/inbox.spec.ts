@@ -44,6 +44,30 @@ async function openChat(page: Page, request: APIRequestContext, handle: string, 
   return id;
 }
 
+/**
+ * Holds the page's first `/api/live` request back for `ms`, so whatever the
+ * page loads and changes first happens before the live channel connects.
+ * Resolves once the channel has answered and had a moment to subscribe.
+ */
+async function slowLive(page: Page, ms: number): Promise<() => Promise<void>> {
+  let first = true;
+  const answered = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/live');
+  await page.route(
+    (url) => url.pathname === '/api/live',
+    async (route) => {
+      if (first) {
+        first = false;
+        await new Promise((r) => setTimeout(r, ms));
+      }
+      await route.continue();
+    },
+  );
+  return async () => {
+    await answered;
+    await page.waitForTimeout(300);
+  };
+}
+
 const bubble = (page: Page, text: string) => page.locator('[data-message-id]').filter({ hasText: text });
 const composer = (page: Page) => page.getByRole('textbox', { name: /^Message/ });
 
@@ -229,16 +253,12 @@ test('13. line switcher and line panel: health, inbound notes, attention, queue 
 });
 
 test('14. dropping the live channel shows "Reconnecting", then resyncs with no duplicate bubbles', async ({ page, request }) => {
-  // Open the thread from the list once the live channel is up, so the browser
-  // has seen a change with an id before the drop: the UI resumes only from
-  // ids it saw on data frames (a known UI gap, listed in the kit problems).
-  const id = await chatId(request, AVERY);
-  await page.goto('/inbox');
-  await expect(page.locator('[data-connection="live"]')).toBeVisible();
-  await page.locator(`[data-chat-row="${id}"]`).click();
-  await expect(page.locator('[data-message-id]').first()).toBeVisible();
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(500);
+  // Opened straight from its URL, with the channel slow to connect: it drops
+  // before the browser has seen any change with an id (only the bare id), and
+  // the reply sent meanwhile must still show once it is back.
+  const connected = await slowLive(page, 1_500);
+  await openChat(page, request, AVERY);
+  await connected();
   await expect(page.locator('[data-connection="live"]')).toBeVisible();
   await page.evaluate(() => (window as unknown as { __inboxDropLive: () => void }).__inboxDropLive());
   await expect(page.locator('[data-connection="reconnecting"]')).toBeVisible();
@@ -271,17 +291,15 @@ test('15. no serious accessibility violations, and reduced motion is respected',
 
 test.describe('QA fixes', () => {
   test('a message that arrives while its thread is open is read there', async ({ page, request }) => {
-    // The thread is read once, then loaded again, so the browser starts from
-    // unread 0: on a first visit the browser can miss the chat's unread 0
-    // (a known UI race, listed in the kit problems).
+    // A first visit straight from the URL, with the live channel slow to
+    // connect: the thread's open answers first, so the browser never gets the
+    // patch that clears the unread count, and must still read the reply.
+    const connected = await slowLive(page, 1_500);
     const id = await openChat(page, request, AVERY);
     const reads = async () => (await (await request.get('/api/demo')).json()).calls.filter((c: { op: string; id: string }) => c.op === 'chats.markRead' && c.id === id).length;
     await expect.poll(reads).toBe(1);
-    await expect.poll(async () => (await chats(request)).find((c) => c.id === id)!.unread).toBe(0);
-    await page.reload();
-    await expect(page.locator('[data-connection="live"]')).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(500);
+    await expect(page.locator(`[data-chat-row="${id}"]`).getByLabel(/unread/i)).toHaveCount(0);
+    await connected();
     await page.getByRole('button', { name: 'Simulate a reply' }).click();
     await expect.poll(reads).toBe(2);
     await expect.poll(async () => (await chats(request)).find((c) => c.id === id)!.unread).toBe(0);
@@ -323,8 +341,18 @@ test.describe('QA fixes', () => {
     await expect(page).toHaveURL(new RegExp(`/lines/${iphone}`));
     await expect(page.getByText('New contacts (24 h)')).toBeVisible();
 
+    // The lines (from /api/app) arrive after the messages: the composer then
+    // appears under the thread and shrinks it, and files load after the first
+    // scroll. The thread keeps itself at its newest message.
+    await page.route(
+      (url) => url.pathname === '/api/app',
+      async (route) => {
+        await new Promise((r) => setTimeout(r, 1_000));
+        await route.continue();
+      },
+    );
     await openChat(page, request, RILEY);
-    // Files load after the first scroll; the thread keeps itself at the end.
+    await expect(composer(page)).toBeVisible();
     const gap = () =>
       page.getByLabel('Messages').evaluate((el) => {
         const s = el.parentElement!;

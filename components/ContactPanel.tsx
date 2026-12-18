@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { CardInput, LookupView, Participant } from '@/lib/view';
 import { api, ApiFailure } from '@/client/api';
-import { upsertChats, useLive } from '@/client/live';
+import { stamp, upsertChats, useLive } from '@/client/live';
 import { chatName, formatHandle, lineLabel } from '@/client/format';
 import { canMarkRead, canShareContactCard, capActive, isImessageLine } from '@/lib/gating';
 import { refusalSentence } from '@/lib/copy/errors';
@@ -134,12 +134,13 @@ export function ContactPanel({ chatId, onClose }: { chatId: string; onClose: () 
           <button
             type="button"
             className={ui.button}
-            onClick={() =>
+            onClick={() => {
+              const since = stamp();
               void api.markUnread(chatId).then((c) => {
-                upsertChats([c]);
+                upsertChats([c], since);
                 setStatus('Marked unread here. Nothing is sent to the contact.');
-              })
-            }
+              });
+            }}
           >
             Mark unread
           </button>

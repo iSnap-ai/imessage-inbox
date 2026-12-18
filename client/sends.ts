@@ -1,6 +1,6 @@
 'use client';
 import { api, ApiFailure, connectionFailure } from './api';
-import { liveStore, setPending, upsertChats, upsertMessages, type PendingSend } from './live';
+import { liveStore, setPending, stamp, upsertChats, upsertMessages, type PendingSend } from './live';
 import { retryAt } from '@/lib/copy/errors';
 
 /**
@@ -43,6 +43,7 @@ export function send(out: Outgoing, key = newKey()): Promise<{ messageId: string
 async function post(p: PendingSend): Promise<{ messageId: string; chatId: string | null } | null> {
   const existingChat = !p.chatId.startsWith('new:');
   try {
+    const since = stamp();
     const res = await api.send({
       key: p.key,
       ...(existingChat ? { chat_id: p.chatId } : { line_id: p.lineId, to: p.to }),
@@ -51,9 +52,15 @@ async function post(p: PendingSend): Promise<{ messageId: string; chatId: string
       reply_to_message_id: p.replyTo ?? undefined,
       ...p.options,
     });
-    upsertMessages([res.message]);
+    upsertMessages([res.message], since);
     setPending(null, p.key);
-    if (res.chat_id && !liveStore.get().chats[res.chat_id]) void api.chat(res.chat_id).then((c) => upsertChats([c])).catch(() => undefined);
+    if (res.chat_id && !liveStore.get().chats[res.chat_id]) {
+      const asked = stamp();
+      void api
+        .chat(res.chat_id)
+        .then((c) => upsertChats([c], asked))
+        .catch(() => undefined);
+    }
     return { messageId: res.message.id, chatId: res.chat_id };
   } catch (err) {
     const error = err instanceof ApiFailure ? err.error : connectionFailure();
