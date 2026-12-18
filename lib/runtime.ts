@@ -22,6 +22,8 @@ export interface Runtime {
   lines: LineSync;
   /** Background jobs pause until this time after a 429 rate_limit_exceeded (§4.3). */
   pausedUntil: number;
+  /** The last reconcile failed (§4.6): the 5-minute job runs another. False during a run. */
+  reconcileFailed: boolean;
   stopJobs: (() => void) | null;
   publish(changes: BusChange[]): void;
 }
@@ -82,6 +84,7 @@ function createRuntime(env: Env, bus = new Bus(), db = openDatabase(env.dataDir)
     bus,
     backend,
     pausedUntil: 0,
+    reconcileFailed: false,
     stopJobs: null,
     lines: undefined as unknown as LineSync,
     deps: undefined as unknown as IngestDeps,

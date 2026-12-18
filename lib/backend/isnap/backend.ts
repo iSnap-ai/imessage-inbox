@@ -32,6 +32,7 @@ import type {
   TapbackType,
 } from '@/lib/view';
 import { keyKind, type Env } from '@/lib/env';
+import { attentionEntry, pendingVariant } from '@/lib/events/map';
 import { log } from '@/lib/log';
 import { createClients, type ClientOptions, type Clients } from './client';
 import { call, invalidResponse, isNotFound, requiredList, toBackendError } from './errors';
@@ -154,7 +155,7 @@ export class IsnapBackend implements InboxBackend {
       timezone: c.config.timezone,
       default_use_typing_indicator: c.config.default_use_typing_indicator,
       reply_window_hours: c.config.reply_window_hours ?? null,
-      activity_curve: c.config.activity_curve ?? [],
+      activity_curve: (c.config.activity_curve ?? []).map((h) => ({ hour: h.hour, weight: h.weight })),
     };
   }
 
@@ -215,7 +216,7 @@ export class IsnapBackend implements InboxBackend {
 
   async attention(): Promise<AttentionEntry[]> {
     // GET /v1/attention: no SDK method.
-    return requiredList(await call(() => this.bg.request<{ entries?: AttentionEntry[] }>('GET', '/v1/attention')), 'entries');
+    return requiredList(await call(() => this.bg.request<{ entries?: AttentionEntry[] }>('GET', '/v1/attention')), 'entries').map(attentionEntry);
   }
 
   // ── chats and messages ────────────────────────────────────────────────────
@@ -244,7 +245,7 @@ export class IsnapBackend implements InboxBackend {
     const r = await call(() =>
       this.ui.request<{ items?: RemoteParticipant[] }>('GET', `/v1/chats/${encodeURIComponent(chatId)}/participants`, undefined, this.o({ query: { at } })),
     );
-    return requiredList(r, 'items');
+    return requiredList(r, 'items').map((p) => ({ handle: p.handle, joined_at: p.joined_at }));
   }
 
   async listMessages(q: MessageQuery): Promise<{ items: RemoteMessage[]; next_cursor: string | null }> {
@@ -508,7 +509,7 @@ function toRemoteLine(l: LineX): RemoteLine {
     capabilities: l.capabilities,
     status: l.status,
     cancel_at: l.cancel_at ?? null,
-    pending_variant: l.pending_variant ?? null,
+    pending_variant: pendingVariant(l.pending_variant),
     metadata: l.metadata,
     health_score: l.health_score
       ? { score: l.health_score.score, band: l.health_score.band, top_factors: (l.health_score.top_factors ?? []).map((f) => ({ id: f.id, label: f.label })) }

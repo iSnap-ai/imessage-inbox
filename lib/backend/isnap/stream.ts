@@ -18,7 +18,8 @@ import { log } from '@/lib/log';
  * |                                     | not JSON: back off, as for a drop)          |
  * | key_revoked                         | stop for good: auth_error                   |
  * | HTTP 401                            | auth_error; stop                            |
- * | 429 rate_limit_exceeded             | wait error.retry_after (60 s); pause jobs   |
+ * | 429 rate_limit_exceeded             | stream_limit; wait error.retry_after (60 s); |
+ * |                                     | pause the jobs                              |
  * | 429 event_stream_limit_exceeded     | stream_limit; back off 1 s doubling to 30 s |
  * | 5xx or a dropped connection         | back off 1 s doubling to 30 s               |
  *

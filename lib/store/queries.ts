@@ -13,6 +13,7 @@ import type {
   ReactionView,
   Service,
 } from '@/lib/view';
+import { attentionEntry, pendingVariant } from '@/lib/events/map';
 import { normalizeHandle } from '@/lib/phone';
 
 /**
@@ -334,13 +335,14 @@ export class Store {
   replaceAttention(entries: AttentionEntry[]): void {
     this.db.prepare('DELETE FROM attention').run();
     for (const entry of entries) {
-      this.db.prepare('INSERT OR REPLACE INTO attention (line_id, data) VALUES (?, ?)').run(entry.line_id, JSON.stringify(entry));
+      this.db.prepare('INSERT OR REPLACE INTO attention (line_id, data) VALUES (?, ?)').run(entry.line_id, JSON.stringify(attentionEntry(entry)));
     }
   }
 
   attention(): AttentionEntry[] {
     const rows = this.db.prepare('SELECT data FROM attention').all() as Row[];
-    return rows.map((r) => json<AttentionEntry>(r.data)).filter((e): e is AttentionEntry => e !== null);
+    // A row written by an earlier version can hold more fields.
+    return rows.map((r) => json<AttentionEntry>(r.data)).filter((e): e is AttentionEntry => e !== null).map(attentionEntry);
   }
 
   lineView(id: string): LineView | null {
@@ -373,7 +375,7 @@ export class Store {
       capabilities,
       status: data.status,
       cancel_at: data.cancel_at ?? null,
-      pending_variant: data.pending_variant ?? null,
+      pending_variant: pendingVariant(data.pending_variant),
       label,
       health_score: data.health_score
         ? {

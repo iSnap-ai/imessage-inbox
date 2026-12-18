@@ -203,3 +203,36 @@ describe('IsnapBackend: requests', () => {
     expect(JSON.stringify(await backend.getAttachment('att_1'))).not.toContain('secret');
   });
 });
+
+/** P-6: in live mode a view is built from its named fields. iSnap can add a field to any object at any time. */
+describe('IsnapBackend: a field iSnap adds later never reaches a view', () => {
+  const LATER = 'added_later';
+  /** The object and every object inside it, each with one field more. */
+  const grown = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(grown) : v && typeof v === 'object' ? { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, grown(x)])), [LATER]: { nested: true } } : v;
+  const cases: [string, (b: IsnapBackend) => Promise<unknown>, unknown][] = [
+    ['attention', (b) => b.attention(), { entries: [{ line_id: 'line_1', phone_number: null, ownership: 'byod', since: null, reasons: ['offline'], detail_withheld: true }] }],
+    ['participants', (b) => b.participants('chat_1'), { items: [{ handle: '+12025550113', joined_at: '2026-11-01T00:00:00.000Z' }] }],
+    ['lineConfig', (b) => b.lineConfig('line_1'), { config: { quota_overflow_behavior: 'queue', timezone: 'UTC', default_use_typing_indicator: false, reply_window_hours: 24, activity_curve: [{ hour: 9, weight: 1 }] } }],
+    ['lineHealth', (b) => b.lineHealth('line_1'), { line_id: 'line_1', byod: true, state: 'active', last_heartbeat_at: null, daily_quota_remaining: 1, apple_id_flagged: false, last_error: null, last_offline_at: null, bridge_version: null, runtime_capabilities: null, device_state: null, storage_free_bytes: null, warnings: null }],
+    ['lineQuota', (b) => b.lineQuota('line_1'), { line_id: 'line_1', buckets_warning: {}, priority: { limit: 1, used: 0, remaining: 1 }, cold_contacts: { limit: 1, used: 0, remaining: 1 }, warming: { stage: 'warm', active_days: 1, active_days_until_warm: null } }],
+    ['lineQueue', (b) => b.lineQueue('line_1', {}), { summary: { total_queued: 1, waiting_by_reason: [{ reason: 'quiet_hours', count: 1, next_at: null }] }, items: [{ id: 'msg_1', to: '+12025550110', body: 'Hi', status: 'queued' }], has_more: false, next_cursor: null }],
+    ['lineReport', (b) => b.lineReport('line_1'), { score: 1, band: 'low', summary: 'Fine.', items: [{ factor_id: 'x', explanation: 'y', action: 'z' }] }],
+    ['lineScoreHistory', (b) => b.lineScoreHistory('line_1'), { items: [{ hour: '2026-12-01T09:00:00.000Z', score: 1, band: 'low' }] }],
+    ['lookup', (b) => b.lookup('+12025550150'), { handle: '+12025550150', imessage: true, pending: false, retry_after: null }],
+    ['getAttachment', (b) => b.getAttachment('att_1'), { id: 'att_1', status: 'ready', filename: 'a.png', content_type: 'image/png', size_bytes: 1, expires_at: null, uploaded_at: null, warnings: [] }],
+    ['webhooks.list', (b) => b.webhooks.list(), { webhooks: [{ id: 'wh_1', url: 'https://hooks.example.com/isnap', events: ['*'], active: true }] }],
+    ['webhooks.deliveries', (b) => b.webhooks.deliveries('wh_1'), { items: [{ id: 'whd_1', event_type: 'message.sent', status: 'success' }], has_more: false, next_cursor: null }],
+    ['fleet', (b) => b.fleet(), { summary: { median: 1, lowest_tenth: 1, back_per_100: 1, rated: 1, one_way: 0 } }],
+    ['getLine', (b) => b.getLine('line_1'), { id: 'line_1', phone_number: '+12025550100', pending_variant: { inbound_only: true, effective_at: '2027-01-02T10:00:00.000Z' }, health_score: { score: 1, band: 'low', top_factors: [{ id: 'x', label: 'X', contribution: 1 }] } }],
+  ];
+  it.each(cases)('%s', async (_name, read, data) => {
+    const { backend } = live([() => ok(grown(data))]);
+    expect(JSON.stringify(await read(backend))).not.toContain(LATER);
+  });
+
+  it('apiStatus', async () => {
+    const { backend } = live([(r) => (r.path === '/v1/version' ? ok({ version: '1', [LATER]: 1 }) : new Response(JSON.stringify({ status: 'ok', [LATER]: 1 }), { status: 200 }))]);
+    expect(await backend.apiStatus()).toEqual({ status: 'ok', version: '1' });
+  });
+});

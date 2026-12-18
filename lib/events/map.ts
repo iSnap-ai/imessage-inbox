@@ -1,5 +1,5 @@
-import type { RemoteMessage } from '@/lib/backend/types';
-import type { AttachmentRef, Effect, MessageStatus, MessageView, QueueInfo, ReactionView, ReasonDetail, Service } from '@/lib/view';
+import type { RemoteLine, RemoteMessage } from '@/lib/backend/types';
+import type { AttachmentRef, AttentionEntry, Effect, LineView, MessageStatus, MessageView, QueueInfo, ReactionView, ReasonDetail, Service } from '@/lib/view';
 
 /** Maps an iSnap MessageV1 (from the API or an event) to the view shape. Local fields start empty. */
 export function messageFromRemote(m: RemoteMessage, chatId: string | null = null): MessageView {
@@ -48,6 +48,23 @@ export function messageFromRemote(m: RemoteMessage, chatId: string | null = null
     sender_name: null,
   };
 }
+
+/**
+ * The view's AttentionEntry out of an entry, as iSnap sends it or as a row
+ * holds it. iSnap can add fields to any object; a view never passes one on
+ * (kit/PORTING.md P-6).
+ */
+export const attentionEntry = (e: AttentionEntry): AttentionEntry => ({
+  line_id: e.line_id,
+  phone_number: e.phone_number,
+  ownership: e.ownership,
+  since: e.since,
+  reasons: e.reasons,
+  detail_withheld: e.detail_withheld,
+});
+
+/** A line's pending_variant, from iSnap or from a row, with the fields of the view (P-6). */
+export const pendingVariant = (v: RemoteLine['pending_variant']): LineView['pending_variant'] => (v ? { inbound_only: v.inbound_only, effective_at: v.effective_at } : null);
 
 export function reactionsFromRemote(m: RemoteMessage): ReactionView[] {
   return (m.reactions ?? []).map((r) => ({

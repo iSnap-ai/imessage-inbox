@@ -195,8 +195,12 @@ test.describe('live-smoke', () => {
   test('a label is saved and removed without touching the score, the protection or the other metadata', async ({ baseURL }) => {
     // Another program's keys: names ending in _at, dates in forms of their own (P-62).
     const others = { crm_synced_at: '2026-03-04T09:30:00+01:00', renewed_at: '2026-03-04' };
+    // `added_later`: iSnap can add a field to any object, and servedLine refuses one the view does not have (P-6).
+    const added_later = 'not in the contract';
     await fake('/_fake/line', {
       metadata: others,
+      pending_variant: { inbound_only: true, effective_at: '2027-01-02T10:00:00.000Z', added_later },
+      added_later,
       protection: PAUSED,
       health_score: { score: 34, band: 'medium', version: 1, computed_at: '2026-12-01T09:05:00.000Z', top_factors: [{ id: 'reply_rate_drop', label: 'Fewer replies', contribution: 22.5 }] },
     });
@@ -214,7 +218,7 @@ test.describe('live-smoke', () => {
   });
 
   test('a paused or offline line whose end was missed recovers at the next lines refresh', async ({ baseURL }) => {
-    await fake('/_fake/line', { protection: NORMAL });
+    await fake('/_fake/line', { protection: NORMAL, pending_variant: null });
     expect(await healthReads(await reconciled()), 'a healthy rented line costs no health read').toBe(0);
     await protectionEvent(NORMAL, PAUSED);
     await fake('/_fake/event', { event_type: 'line.offline', data: { line_id: LINE } });
@@ -278,6 +282,8 @@ test.describe('live-smoke', () => {
     const { at } = (await requests()).findLast((r) => r.status === 429)!;
     await new Promise((r) => setTimeout(r, 1_000));
     expect([await openStreams(), await streamOpens()], 'the open stream stays open').toEqual([1, opens]);
+    const connection = async () => ((await get(baseURL!, '/api/status')).body as { connection: { state: string } }).connection.state;
+    await expect.poll(connection, { message: 'the connection status says how events arrive, not that a call was refused (P-31)' }).toBe('live');
 
     await fake('/_fake/reconnect', { retry_after_ms: 0 });
     await expect.poll(streamOpens, { timeout: 30_000 }).toBeGreaterThan(opens);

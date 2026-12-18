@@ -63,7 +63,7 @@ A `fetch` wrapper reads the rate-limit headers (never logs them) and spends a ro
 
 The status merge (`lib/events/status.ts`) makes order irrelevant: cancelled is final, a set `failed_at` wins, the furthest of sent/delivered/read is kept, timestamps are never cleared, and `message.fallback_triggered` never sets a status.
 
-Reconcile (`lib/sync/reconcile.ts`) runs after every stream (re)open and at start, because the stream sends nothing from before it opened and the events feed is empty without a subscription: it rereads chats and messages since the last sync, re-reads open outbound messages, then lines and attention.
+Reconcile (`lib/sync/reconcile.ts`) runs after every stream (re)open, and in webhook mode once at start, because the stream sends nothing from before it opened and the events feed is empty without a subscription: it rereads chats and messages since the last sync, re-reads open outbound messages, then lines and attention. When a run fails, the 5-minute job runs another once its refresh succeeds, until one does.
 
 ## Sends
 

@@ -76,7 +76,7 @@ export interface InboxBackend {
 
   // Events: one source per process. `sink` receives each event body exactly as delivered (a JSON string).
   startEvents(sink: (raw: string) => Promise<void>, onStatus: (s: EventSourceStatus) => void, ctx?: EventSourceContext): { stop(): void };
-  /** Reports every 429 rate_limit_exceeded of any call, with its retry_after (60 when none), from the first call on. */
+  /** Reports every 429 rate_limit_exceeded of any call but the opening of the stream, with its retry_after (60 when none), from the first call on. */
   onRateLimited?(fn: (retryAfterS: number) => void): void;
 
   // Webhook subscriptions (I14). Demo returns fictional rows.
@@ -107,7 +107,7 @@ export type EventSourceStatus =
   | { state: 'reconnecting' }
   | { state: 'auth_error' }
   | { state: 'stream_limit'; retryAfterS: number | null }
-  | { state: 'rate_limited'; retryAfterS: number }; // pause background jobs (§4.3)
+  | { state: 'rate_limited'; retryAfterS: number }; // the stream's own opening got a 429 rate_limit_exceeded: stream_limit, and pause the jobs
 
 export interface ChatQuery {
   line_id?: string;

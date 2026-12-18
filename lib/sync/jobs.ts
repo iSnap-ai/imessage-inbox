@@ -9,8 +9,9 @@ import { log } from '@/lib/log';
 /**
  * Background jobs, started once per process from instrumentation.ts:
  * the event source (stream, webhook drain or demo simulator), reconcile after
- * every (re)open, the lines refresh every 5 minutes, retention and the
- * events_seen trim. Jobs pause after a 429 rate_limit_exceeded (§4.3).
+ * every (re)open, the lines refresh every 5 minutes (then a reconcile, when
+ * the last one failed), retention and the events_seen trim. Jobs pause after
+ * a 429 rate_limit_exceeded (§4.3).
  */
 export function startJobs(rt: Runtime): void {
   if (rt.stopJobs) return;
@@ -33,6 +34,11 @@ export function startJobs(rt: Runtime): void {
     );
   };
 
+  const pause = (retryAfterS: number) => {
+    rt.pausedUntil = Math.max(rt.pausedUntil, Date.now() + retryAfterS * 1000);
+  };
+
+  // P-31: the status says how events reach the inbox. Only the event source sets it.
   const onStatus = (s: EventSourceStatus) => {
     switch (s.state) {
       case 'opened':
@@ -49,14 +55,15 @@ export function startJobs(rt: Runtime): void {
         rt.bus.publish({ type: 'status', status: { state: 'stream_limit', retry_after_s: s.retryAfterS } });
         break;
       case 'rate_limited':
-        rt.pausedUntil = Math.max(rt.pausedUntil, Date.now() + s.retryAfterS * 1000);
+        pause(s.retryAfterS);
         rt.bus.publish({ type: 'status', status: { state: 'stream_limit', retry_after_s: s.retryAfterS } });
         break;
     }
   };
-  // A 429 rate_limit_exceeded on any call pauses the jobs, from the first
-  // lines refresh on (before the event source starts too).
-  rt.backend.onRateLimited?.((retryAfterS) => onStatus({ state: 'rate_limited', retryAfterS }));
+  // A 429 rate_limit_exceeded on any other call pauses the jobs, from the
+  // first lines refresh on (before the event source starts too). It does not
+  // change the status: an open stream stays live, webhooks still arrive.
+  rt.backend.onRateLimited?.(pause);
 
   void (async () => {
     try {
@@ -80,6 +87,8 @@ export function startJobs(rt: Runtime): void {
   every(5 * 60_000, 'lines', async () => {
     await rt.lines.refresh(true);
     await rt.lines.refreshAttention();
+    // iSnap answers again: make up for a reconcile that failed (P-58).
+    if (rt.reconcileFailed && !paused() && !stopped) await reconcile(rt);
   });
   every(60 * 60_000, 'trim', async () => trim(rt));
   every(24 * 60 * 60_000, 'retention', async () => retention(rt));

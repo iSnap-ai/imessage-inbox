@@ -6,7 +6,9 @@ import { log } from '@/lib/log';
 
 /**
  * Reconcile (spec §4.6, "how to reconcile" in the docs' event catalog). Runs
- * after a stream (re)open, at start, and after a detected webhook suspension.
+ * after every stream (re)open; in webhook mode once at start, and when a
+ * person asks for it (Catch up now). A run that fails is followed by another
+ * after the next 5-minute refresh that succeeds, until one does (P-58).
  * The stream sends nothing from before it opened, and without a subscription
  * the events feed is empty, so the catch-up rereads resources:
  *
@@ -44,6 +46,7 @@ async function reconcileOnce(rt: Runtime, openChatIds: string[]): Promise<void> 
   const firstRun = !last;
   const since = new Date((last ? Date.parse(last) : Date.now() - 72 * 3600_000) - 10 * 60_000).toISOString();
   bus.setSyncing(true);
+  rt.reconcileFailed = false;
   const started = Date.now();
   try {
     await rt.lines.refresh(true);
@@ -100,6 +103,7 @@ async function reconcileOnce(rt: Runtime, openChatIds: string[]): Promise<void> 
     store.setState('last_synced_at', t0);
     log.info('reconcile done', { duration_ms: Date.now() - started, count: changes.length });
   } catch (e) {
+    rt.reconcileFailed = true;
     log.warn('reconcile failed', { code: typeof (e as { code?: unknown })?.code === 'string' ? (e as { code: string }).code : 'error' });
   } finally {
     bus.setSyncing(false);

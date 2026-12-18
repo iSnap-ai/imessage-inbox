@@ -80,6 +80,10 @@ one); a media type is compared in any case, with its parameters, and a
   absent;
 - no other field is sent.
 
+In live mode, build each view from its named fields, nested objects included:
+iSnap can add a field to any object, and only the chats and messages your
+backend hands to the store keep everything iSnap sent (P-55).
+
 **P-7. The `?:` fields.** These are the only optional response fields:
 
 | Type | Fields | May be `null` |
@@ -351,13 +355,20 @@ with `id: <lastSeq>`; the browser then reloads `/api/app` and its lists.
 same kind and id once). Keep about 10,000: when a new seq is a multiple of
 500, delete the rows with seq ≤ seq − 10,000.
 
-**P-31. Connection status** (`LiveStatus.state`): `reconnecting` until the
-event source opens; `live` once it is open (in demo mode too: the reference
-never sends `demo`); `webhooks` in live mode with webhook events;
-`auth_error` after a 401 or `key_revoked`; `stream_limit` (with
-`retry_after_s`) after a stream limit or a 429 `rate_limit_exceeded`;
-`syncing` while a reconcile runs (the status underneath is kept and shown
-when it ends).
+**P-31. Connection status** (`LiveStatus.state`) says how events reach the
+inbox, and nothing else: `reconnecting` until the event source opens; `live`
+once it is open (in demo mode too: the reference never sends `demo`);
+`webhooks` in live mode with webhook events; `auth_error` after a 401 or
+`key_revoked`; `stream_limit` (with `retry_after_s`) after a 429 on the
+opening of the event stream itself, whatever its code; `syncing` while a
+reconcile runs (the status underneath is kept and shown when it ends).
+
+`stream_limit` lasts until the next status of the event source: the next open
+ends it. A 429 `rate_limit_exceeded` on any other call pauses the background
+work (P-55) and never changes the status: an open stream stays `live`,
+webhook mode stays `webhooks`, and before the first open it stays
+`reconnecting`. So webhook mode, which opens no stream, never shows
+`stream_limit`.
 
 ## 6. Validation and limits
 
@@ -606,7 +617,7 @@ level and publish nothing.
 - Errors: the status and code of `error` (no code: `http_<status>`; no envelope: the HTTP status and `unknown_error`; a body that is not JSON: `invalid_response`), `retry_after` as sent, the issues with array paths joined by `.`, and `trace_id` and `request_id` (from the body, else the `X-Trace-Id` and `X-Request-Id` headers). Never keep `message`.
 - Retries: at most 2 (0 for the operations `operations.json` marks), on a connection error, 500, 503, a 5xx that is not JSON (a JSON 502 is not retried), and a 429 that is not a quota error. Branch on the envelope's status. Wait `retry_after` seconds when a 429 states one; otherwise 250 ms × 2ⁿ plus up to 100 ms of jitter. An interactive call fails at once, with `retry_after`, when the wait would pass 5 s; a background call waits up to 60 s.
 - Timeouts: interactive 10 s per attempt and 20 s for the whole call; background 30 s per attempt. A connection failure is status 0, kind `connection`, code `connection_error` (`timeout` is allowed for a deadline).
-- The rate budget: at most 100 calls per rolling 60 s; `POST` and `GET /v1/messages` together at most 60, and reads wait while fewer than 20 are left (kept for sends). A refused call counts too. After a 429 `rate_limit_exceeded` on any call, from the very first one (the lines refresh at start, before the event source runs, included), the background jobs and the feed pause for its `retry_after` (60 s when none), and the event stream does not open again before the pause ends. A stream that is already open stays open: it costs no calls.
+- The rate budget: at most 100 calls per rolling 60 s; `POST` and `GET /v1/messages` together at most 60, and reads wait while fewer than 20 are left (kept for sends). A refused call counts too. After a 429 `rate_limit_exceeded` on any call, from the very first one (the lines refresh at start, before the event source runs, included), the background jobs and the feed pause for its `retry_after` (60 s when none), and the event stream does not open again before the pause ends. A stream that is already open stays open: it costs no calls. The connection status does not change (P-31), unless the refused call is the opening of the stream itself (P-56).
 - Lenient reads: `GET /v1/lines/{id}/health` 403 `rental_health_not_exposed` is `{kind: "not_exposed"}`; `{byod: false, state}` is `{kind: "rental", state}`. `POST /v1/lookup` 202 is pending. `GET /v1/messages/{id}` and `GET /v1/chats/{id}` 404 are null. A list's `next_cursor` counts only when `has_more`, the line queue's included.
 - `GET /v1/lines/{id}/queue`: iSnap sends `waiting_by_reason` as a list of `{reason, count, next_at}`; the view is an object `{reason: count}`: `[]` is `{}`, a missing value is `null`, and an entry that is not a reason and a count is skipped, the others kept.
 - `vectors/isnap-client.json` calls the reference's backend (`lib/backend/isnap`, the `InboxBackend` interface on top of the client), not the bare client: its `call.method`, `call.args` and results are backend shapes (`markRead` gives `{readAt, markedCount}`, `lineHealth` a `LineHealthView`, a 404 read is `null`, a lookup 202 has `pending: true`). Run it against your backend layer, or through a thin adapter from your client. A case with `any_order: true` (`apiStatus`: `GET /v1/health` and `GET /v1/version` go out together) is answered by path: each reply names its `path`; compare the requests sorted by path; it has no delays.
@@ -623,7 +634,7 @@ with no secret): one stream per process,
 - Parse it per `vectors/sse-parser.json`: a streaming UTF-8 decoder that drops one leading BOM and replaces invalid bytes with U+FFFD, then the WHATWG event-stream rules across chunk boundaries (an empty chunk changes nothing, not even a CR waiting for its LF; the vectors have none, so that a test counting the cases stays valid). Limits are allowed if a line of at least 1 MiB still passes.
 - Frames: `heartbeat` (liveness), `reconnect_required` (`{retry_after_ms}`: wait that long, 0 when missing, then reopen), `key_revoked` (stop for good: `auth_error`), and events (the data is the event JSON: the pipeline). Deduplicate on the event's `event_id`, never on the SSE id.
 - No frame for 45 s after the open: reconnect. Comments do not count as frames. (The reference's own watchdog starts once the headers arrive.)
-- 401: stop for good (`auth_error`). 429 `rate_limit_exceeded`: wait `retry_after` (60 s when none) and pause the jobs. Another 429 (`event_stream_limit_exceeded`: 5 streams per account): `stream_limit`, then wait `retry_after` when given, else back off. A 429 whose body is not JSON, or whose `error` is missing or not an object (a text, a list), is another 429 with no `retry_after`: it backs off, and never ends the stream loop. Any other failure, a dropped connection, or `reconnect_required` with data that is not JSON: back off from 1 s, doubling up to 30 s. A good open resets the back-off.
+- 401: stop for good (`auth_error`). 429 `rate_limit_exceeded`: `stream_limit`, then wait `retry_after` (60 s when none) and pause the jobs (P-55). Another 429 (`event_stream_limit_exceeded`: 5 streams per account): `stream_limit`, then wait `retry_after` when given, else back off. A 429 whose body is not JSON, or whose `error` is missing or not an object (a text, a list), is another 429 with no `retry_after`: it backs off, and never ends the stream loop. Any other failure, a dropped connection, or `reconnect_required` with data that is not JSON: back off from 1 s, doubling up to 30 s. A good open resets the back-off.
 - Every (re)open runs a reconcile: the stream sends nothing from before it opened.
 
 **P-57. The feed**, in webhook mode: at start and every
@@ -639,7 +650,8 @@ the start time only after a full walk.
   3. Per listed line, messages since `since` (100 per page); a new inbound message counts as unread, except on the first run.
   4. Outbound messages not final and younger than 72 h: re-read up to 50, open chats first.
   5. Refresh attention, publish the changes, save t0 as the last sync. A failure saves nothing.
-- Jobs: at start, refresh the lines (forced), process stored webhook events, start the event source, and run retention. Every 5 min refresh the lines and attention; every 60 s process stored webhook events; hourly forget `events_seen` older than 7 days and pending sends older than 72 h; daily delete messages older than `INBOX_RETENTION_DAYS` (and their archived files). The jobs skip while paused (P-55).
+- A reconcile runs after every (re)open of the stream, and in webhook mode once at start (and on request: `webhook_admin`). When the last run failed, the next 5-minute job that refreshes the lines and attention with success runs another after them, and so on until one succeeds, in both event modes. Like every job it does not start while paused, also when the pause began during that refresh. Keep the result of the last run in memory: a start runs a reconcile anyway.
+- Jobs: at start, refresh the lines (forced), process stored webhook events, start the event source, and run retention. Every 5 min refresh the lines and attention (then a reconcile when the last one failed); every 60 s process stored webhook events; hourly forget `events_seen` older than 7 days and pending sends older than 72 h; daily delete messages older than `INBOX_RETENTION_DAYS` (and their archived files). The jobs skip while paused (P-55).
 - The `webhook create` and `webhook rotate` commands start no server, job or stream, and are never run in tests.
 
 ## 11. Configuration
@@ -715,7 +727,7 @@ every table):
 | `lines.data` | the iSnap line as `GET /v1/lines/my` returns it: `id`, `phone_number`, `billing_tier`, `byod`, `shared`, `test_line`, `inbound_only`, `capabilities`, `status`, `cancel_at`, `pending_variant`, `metadata`, `health_score`, `protection`, `created_at` |
 | `lines.protection` | `{state, reason, still_sending, changed_at}` from `line.protection_changed`, until a line list gives the state (P-38) |
 | `lines.capabilities` | the device features `{name: "active" or "degraded" or "disabled"}` |
-| `attention.data` | an `AttentionEntry` |
+| `attention.data` | an `AttentionEntry`: only the six fields of the view, also when serving a row written before (P-6) |
 | `chats.health` | a `ChatHealth`: the five fields of the view. iSnap's `health` also has `rule` and can gain fields: leave them out when storing, or at the latest when serving (P-6) |
 | `messages.data` | the merged `MessageView`, with `reactions: []` and `sender_name: null` (the store adds them when reading) |
 | `inbox_events.body` | the event body exactly as received |
@@ -817,7 +829,7 @@ without it (P-59), and its tests sign in first.
 | `live` | `/api/live` read as raw bytes (P-27, P-28): the headers, no compression, `retry: 3000`, the `connection` frame with no id, the bare id, resume after `Last-Event-ID` or `since` oldest first with no duplicates, non-digit resume points, ids on store changes only, no `event:` names, `resync` after a demo reset, `resync` for a `since` older than the log (after a reset), a comment within 16 s. |
 | `headers` | P-23 to P-26: the page paths serve `kit/ui/index.html` unchanged with `no-cache`; a trailing slash answers 404, a redirect or the page; `/` is 307 to `/inbox`; `/index.html`, other paths and other cases (`/Inbox`) are 404; `/assets/*` with the immutable cache; the site headers on pages, assets, JSON, 404s and the live channel; the file-download headers. |
 | `auth` | P-13 to P-21: 401 `not_signed_in` and 403 `bad_origin` with `no-store`, the 307 to `/login?next=<path>` (`next` compared after one decoding), the open paths, login and the cookie (`Secure` in production), refused sessions, logout, `bad_origin` before the session check, and `/login` loading with no session. |
-| `live-smoke` | Against the fake iSnap (P-73): an inbound message on the stream shows in the UI; a send from the UI reaches iSnap with an `Idempotency-Key` equal to `metadata.inbox_send_id` and reaches Delivered; a chat that iSnap sends with its full `health` is served as the view schema says, without `rule` (P-63); after `reconnect_required` the server reopens the stream and backfills a message it missed; a 429 on the first lines refresh holds back every call and the stream until its `retry_after` is over, and one on a later call leaves an open stream open and holds back the next open (P-55); a 429 on the stream whose `error` is text or a list backs off (P-56); a label is saved and removed without touching the risk score, the protection or another program's metadata (P-32, P-62); a paused or offline line whose end was missed recovers at the next lines refresh, and a refused health read changes nothing (P-38); on a BYOD line, a health read replaces the state, the Apple ID flag and the device features (P-38); a signed webhook gets 204, a duplicate is stored once, and a bad signature gets 400 with an empty body. |
+| `live-smoke` | Against the fake iSnap (P-73): an inbound message on the stream shows in the UI; a send from the UI reaches iSnap with an `Idempotency-Key` equal to `metadata.inbox_send_id` and reaches Delivered; a chat that iSnap sends with its full `health` is served as the view schema says, without `rule` (P-63); after `reconnect_required` the server reopens the stream and backfills a message it missed; a 429 on the first lines refresh holds back every call and the stream until its `retry_after` is over, and one on a later call leaves an open stream open and the status `live`, and holds back the next open (P-31, P-55); a 429 on the stream whose `error` is text or a list backs off (P-56); a label is saved and removed without touching the risk score, the protection or another program's metadata, and the served line has no field the view lacks (P-6, P-32, P-62); a paused or offline line whose end was missed recovers at the next lines refresh, and a refused health read changes nothing (P-38); on a BYOD line, a health read replaces the state, the Apple ID flag and the device features (P-38); a signed webhook gets 204, a duplicate is stored once, and a bad signature gets 400 with an empty body. |
 
 **P-71. Optional features in the suite.** A test tagged `@optional:archive`
 or `@optional:webhook_admin` skips when `GET /api/app` does not list the
