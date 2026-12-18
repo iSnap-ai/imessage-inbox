@@ -817,7 +817,7 @@ without it (P-59), and its tests sign in first.
 | `live` | `/api/live` read as raw bytes (P-27, P-28): the headers, no compression, `retry: 3000`, the `connection` frame with no id, the bare id, resume after `Last-Event-ID` or `since` oldest first with no duplicates, non-digit resume points, ids on store changes only, no `event:` names, `resync` after a demo reset, `resync` for a `since` older than the log (after a reset), a comment within 16 s. |
 | `headers` | P-23 to P-26: the page paths serve `kit/ui/index.html` unchanged with `no-cache`; a trailing slash answers 404, a redirect or the page; `/` is 307 to `/inbox`; `/index.html`, other paths and other cases (`/Inbox`) are 404; `/assets/*` with the immutable cache; the site headers on pages, assets, JSON, 404s and the live channel; the file-download headers. |
 | `auth` | P-13 to P-21: 401 `not_signed_in` and 403 `bad_origin` with `no-store`, the 307 to `/login?next=<path>` (`next` compared after one decoding), the open paths, login and the cookie (`Secure` in production), refused sessions, logout, `bad_origin` before the session check, and `/login` loading with no session. |
-| `live-smoke` | Against the fake iSnap (P-73): an inbound message on the stream shows in the UI; a send from the UI reaches iSnap with an `Idempotency-Key` equal to `metadata.inbox_send_id` and reaches Delivered; a chat that iSnap sends with its full `health` is served as the view schema says, without `rule` (P-63); after `reconnect_required` the server reopens the stream and backfills a message it missed; a 429 on the first lines refresh holds back every call and the stream until its `retry_after` is over, and one on a later call leaves an open stream open and holds back the next open (P-55); a 429 on the stream whose `error` is text or a list backs off (P-56); a label is saved and removed without touching the risk score, the protection or another program's metadata (P-32, P-62); a paused or offline line whose end was missed recovers at the next lines refresh, and a refused health read changes nothing (P-38); a signed webhook gets 204, a duplicate is stored once, and a bad signature gets 400 with an empty body. |
+| `live-smoke` | Against the fake iSnap (P-73): an inbound message on the stream shows in the UI; a send from the UI reaches iSnap with an `Idempotency-Key` equal to `metadata.inbox_send_id` and reaches Delivered; a chat that iSnap sends with its full `health` is served as the view schema says, without `rule` (P-63); after `reconnect_required` the server reopens the stream and backfills a message it missed; a 429 on the first lines refresh holds back every call and the stream until its `retry_after` is over, and one on a later call leaves an open stream open and holds back the next open (P-55); a 429 on the stream whose `error` is text or a list backs off (P-56); a label is saved and removed without touching the risk score, the protection or another program's metadata (P-32, P-62); a paused or offline line whose end was missed recovers at the next lines refresh, and a refused health read changes nothing (P-38); on a BYOD line, a health read replaces the state, the Apple ID flag and the device features (P-38); a signed webhook gets 204, a duplicate is stored once, and a bad signature gets 400 with an empty body. |
 
 **P-71. Optional features in the suite.** A test tagged `@optional:archive`
 or `@optional:webhook_admin` skips when `GET /api/app` does not list the
@@ -856,9 +856,10 @@ for the live suite, and has it refuse the first lines refresh three times
 about 6 s after it starts; `node kit/conformance/fake-isnap/index.ts [port]`
 runs it alone.
 
-The fake covers one rented iPhone line in stream mode. `live-smoke` does not
-reach BYOD lines (the full health, device features, the Apple ID flag that a
-health read clears), attention entries, quota and queue values, uploads and downloads, reactions, read receipts, typing, or
+The fake covers one rented iPhone line in stream mode, which one test turns
+into a BYOD line for a while. `live-smoke` does not
+reach the health and the features a line panel shows, attention entries, quota
+and queue values, uploads and downloads, reactions, read receipts, typing, or
 webhook mode with its feed. Cover those in your own tests: the client cases
 of `vectors/isnap-client.json`, the pipeline cases of `vectors/ingest.json`,
 and tests of your backend against a fake transport (P-55).

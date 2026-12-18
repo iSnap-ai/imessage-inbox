@@ -31,6 +31,8 @@ const requests = () => fake<Recorded[]>('/_fake/requests');
 const streamOpens = async () => (await requests()).filter((r) => r.path === STREAM).length;
 const openStreams = async () => (await fake<{ streams: number }>('/_fake/state')).streams;
 const envelope = (error: unknown) => ({ success: false, data: null, error, trace_id: '0'.repeat(32), request_id: 'req_FakeScripted' });
+/** The next read of the line's health gets this answer. */
+const answerHealth = (data: Record<string, unknown>) => fake('/_fake/answer', { path: `/v1/lines/${LINE}/health`, status: 200, body: { ...envelope(null), success: true, data: { line_id: LINE, ...data } } });
 
 /**
  * Reopens the event stream and waits for the reconcile that follows (P-58),
@@ -91,7 +93,15 @@ async function get(baseURL: string, path: string): Promise<{ status: number; bod
   return { status: a.status, body: JSON.parse(a.body.toString('utf8')) };
 }
 
-type Line = { label: string | null; health_score: { score: number | null } | null; protection: { state: string } | null; last_line_event: string | null };
+type Line = {
+  label: string | null;
+  byod: boolean;
+  health_score: { score: number | null } | null;
+  protection: { state: string } | null;
+  last_line_event: string | null;
+  apple_id_flagged: boolean;
+  runtime_capabilities: Record<string, string> | null;
+};
 /** The fake's line as the server under test serves it, checked against the view schema. */
 async function servedLine(baseURL: string): Promise<Line> {
   const a = await get(baseURL, `/api/lines/${LINE}`);
@@ -215,7 +225,7 @@ test.describe('live-smoke', () => {
     await expect.poll(() => healthReads(refused), { message: 'the health of a line in trouble is read' }).toBe(1);
     await expect.poll(() => servedLine(baseURL!)).toMatchObject({ protection: { state: 'normal' }, last_line_event: 'line.offline' });
 
-    await fake('/_fake/answer', { path: `/v1/lines/${LINE}/health`, status: 200, body: { success: true, data: { line_id: LINE, byod: false, state: 'active' }, error: null, trace_id: '0'.repeat(32), request_id: 'req_FakeScripted' } });
+    await answerHealth({ byod: false, state: 'active' });
     const read = await reconciled();
     await expect.poll(() => servedLine(baseURL!)).toMatchObject({ last_line_event: null });
     expect(await healthReads(read), 'one health read per refresh').toBe(1);
@@ -225,6 +235,28 @@ test.describe('live-smoke', () => {
     await expect.poll(() => servedLine(baseURL!)).toMatchObject({ protection: { state: 'paused' } });
     await protectionEvent(PAUSED, NORMAL);
     await expect.poll(() => servedLine(baseURL!)).toMatchObject({ protection: { state: 'normal' } });
+  });
+
+  test('a health read of a BYOD line replaces its state, its Apple ID flag and its device features', async ({ baseURL }) => {
+    // No event says that the flag was cleared, and line.connected can be missed: the next health read says both (P-38).
+    const health = {
+      byod: true, last_heartbeat_at: '2026-12-01T09:59:30.000Z', daily_quota_remaining: 40, last_error: null, last_offline_at: null, bridge_version: '3.2.1', device_state: 'online',
+      storage_free_bytes: 52428800, warnings: null,
+    };
+    await fake('/_fake/line', { byod: true, billing_tier: 'byod_imessage' });
+    try {
+      await answerHealth({ ...health, state: 'degraded', apple_id_flagged: true, runtime_capabilities: { send_text: 'degraded' } });
+      await reconciled();
+      await expect.poll(() => servedLine(baseURL!)).toMatchObject({ byod: true, last_line_event: 'line.degraded', apple_id_flagged: true, runtime_capabilities: { send_text: 'degraded' } });
+      await fake('/_fake/event', { event_type: 'line.apple_id_flagged', data: { line_id: LINE } });
+      await expect.poll(() => servedLine(baseURL!)).toMatchObject({ last_line_event: 'line.apple_id_flagged' });
+
+      await answerHealth({ ...health, state: 'active', apple_id_flagged: false, runtime_capabilities: null });
+      await reconciled();
+      await expect.poll(() => servedLine(baseURL!)).toMatchObject({ last_line_event: null, apple_id_flagged: false, runtime_capabilities: null });
+    } finally {
+      await fake('/_fake/line', { byod: false, billing_tier: 'rental_iphone' });
+    }
   });
 
   test('a 429 on the stream whose error is text or a list backs off, and the stream opens again', async () => {
