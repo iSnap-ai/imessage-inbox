@@ -30,3 +30,13 @@ describe('demo boot', () => {
     expect(rt.store.thread(quinn.id).items.some((m) => m.origin === 'device')).toBe(true);
   });
 });
+
+describe('next_local_hour (BEHAVIOUR.md D-1)', () => {
+  it('starts at the first whole UTC hour at or after the base time', async () => {
+    const { nextLocalHour } = await import('@/lib/backend/demo/seed');
+    const base = Date.UTC(2026, 11, 1, 13, 0, 0); // 08:00 in New York
+    expect(nextLocalHour(8, 'America/New_York', base)).toBe('2026-12-01T13:00:00.000Z'); // on the hour: that hour
+    expect(nextLocalHour(8, 'America/New_York', base + 1)).toBe('2026-12-02T13:00:00.000Z'); // just after: the next day
+    expect(nextLocalHour(9, 'America/New_York', base - 1)).toBe('2026-12-01T14:00:00.000Z');
+  });
+});

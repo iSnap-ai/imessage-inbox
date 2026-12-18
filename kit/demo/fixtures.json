@@ -1,6 +1,6 @@
 {
   "note": "Demo data of the iSnap iMessage inbox, shared by every version. Fictional: numbers in +1 202 555-0100 to 0199, example.com emails, invented names. kit/demo/BEHAVIOUR.md says how to load it and how the demo behaves.",
-  "time": "A relative time is {\"ago\": minutes} or {\"in\": minutes} (fractions allowed), {\"ago_s\": seconds}, or {\"next_local_hour\": h, \"time_zone\": zone}: the next whole hour h:00 in that zone, strictly after the moment the demo starts. Times under lines[].health, lines[].score_history, webhooks and participants count from each call; every other time counts from the moment the demo (re)starts.",
+  "time": "A relative time is {\"ago\": minutes} or {\"in\": minutes} (fractions allowed), {\"ago_s\": seconds}, or {\"next_local_hour\": h, \"time_zone\": zone}: the next whole hour h:00 in that zone: start at the first whole UTC hour at or after the base time and step one hour at a time (BEHAVIOUR.md D-1). The base time of the times under lines[].health, lines[].score_history, webhooks and participants is each call; of every other time, the moment the demo (re)starts.",
   "lines": [
     {
       "ref": "iphone",
