@@ -464,7 +464,7 @@ store, 50 per page:
 - `line` limits to one line; otherwise the lines of `ISNAP_LINE_IDS` (all when empty). `filter`: `unread` (unread > 0), `health` (`at_risk`, `critical` or `opted_out`), anything else is all.
 - `search` (trimmed) matches the contact name or the handle, as text contained in it. `%`, `_` and `\` in a term are ordinary characters: escape them (`LIKE … ESCAPE '\'`), for the name and for the handle.
   - The name: with the term as typed or in lower case (SQLite folds only A to Z, so a name in another alphabet is found as it is written; a version may fold more).
-  - The handle: a term with an `@` or a letter `a` to `z`, in any case, can be an email. Compare it in lower case, with only the white space taken out: `john_doe-1@example.com` is found by its own text. Any other term is a number: strip it to digits and `+`.
+  - The handle: a term with an `@` or a letter `a` to `z`, in any case, can be an email. Compare it in lower case, with only the white space taken out: `john_doe-1@example.com` is found by its own text. Any other term is a number: strip it to the digits 0 to 9 and `+`.
   - When nothing is left for the handle (a search for 李 or Жанна), leave the handle out: `LIKE '%%'` would list every chat.
 - Order: `last_message_at` descending, then id descending. `cursor` is base64url of `<last_message_at>|<id>` of the last item; a malformed cursor starts at page 1; `next_cursor` is null on the last page.
 - A chat whose `last_message_at` is before its line's `owned_since` is left out.
