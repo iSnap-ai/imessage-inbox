@@ -194,7 +194,7 @@ export async function ingestVectors() {
   }
   return {
     note:
-      'Golden cases for the event pipeline with the clock fixed at now. Load store into empty tables of kit/schema.sql (each row as given; JSON columns hold the shapes PORTING.md names), then process event exactly as delivered. remote lists what GET /v1/chats/{id} and GET /v1/messages/{id} answer; any other id answers 404. expect.result is the outcome (applied, duplicate, ignored, out_of_scope, dropped, deferred or rejected); change_log the rows appended (seq from 1); patches what the browser live channel sends, in order (seq null: a frame with no id); calls the line-list refreshes, attention refreshes, chat reads and message reads the pipeline made; events_seen and inbox_events the rows afterwards.',
+      'Golden cases for the event pipeline with the clock fixed at now. Load store into empty tables of kit/schema.sql (each row as given; JSON columns hold the shapes PORTING.md names), then process event exactly as delivered. remote lists what GET /v1/chats/{id} and GET /v1/messages/{id} answer; any other id answers 404. expect.result is the outcome (applied, duplicate, ignored, out_of_scope, dropped, deferred or rejected); change_log the rows appended (seq from 1); patches what the browser live channel sends, in order (seq null: a frame with no id); calls the line-list refreshes, attention refreshes, chat reads and message reads the pipeline made, counting the refreshes it asks for after its transaction (PORTING.md P-47 step 8): they are requested, not awaited, so let them start before reading the counts (the reference waits one turn of its event loop); events_seen and inbox_events the rows afterwards.',
     tables: TABLES,
     cases,
   };

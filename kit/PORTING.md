@@ -452,6 +452,14 @@ libphonenumber, default region US, and kept when valid or possible (E.164);
 an email is one `@` with text on both sides and a dot after it, compared
 lowercase. Inbound `from` is stored as reported; every comparison normalizes.
 
+"Possible" means possible as a whole number. libphonenumber-js: `isPossible()`.
+Google's libphonenumber (Java, C#, PHP, Python): `isPossibleNumberWithReason()`
+equal to `IS_POSSIBLE`, not `isPossibleNumber()`, which also accepts
+`IS_POSSIBLE_LOCAL_ONLY`: `555-0110`, seven digits that only a local exchange
+completes, is not a phone number here. Read that way, both libraries give
+every answer of `phone.json` (checked with phonenumbers 9.0.45 and
+libphonenumber-js 1.13).
+
 **P-46. Other writes.** Cancel (`DELETE /api/messages/{id}`): on 409
 `too_late_to_cancel`, re-read; `cancelled` there counts as success, anything
 else stores the fresh copy and answers the 409. Reactions: a new idempotency
@@ -473,7 +481,7 @@ receiver, the events feed, and the demo. `vectors/ingest.json` pins it.
 5. `owned_since` on the line: a `message.*` event other than `message.received` and a device-typed `message.sent`, whose message was created before it, is `dropped`; a `reaction.*` event whose parent message is not stored is `dropped`.
 6. Fetch what the reducer needs: the chat (`GET /v1/chats/{id}`) for a `message.received` or device-typed `message.sent` with a `chat_id` the store lacks; the device-copy check (P-49).
 7. In one transaction: insert `event_id` into `events_seen` (`INSERT … ON CONFLICT DO NOTHING`; a conflict means a duplicate: stop), reduce, append the changes to `change_log`.
-8. Publish the changes and any typing frame; then the requested refreshes; then the device events that waited for a message that is now sent.
+8. Publish the changes and any typing frame; then the requested refreshes; then the device events that waited for a message that is now sent. The refreshes are requested, not awaited: `vectors/ingest.json` counts them in `calls`, so a test lets them start before it reads the counts.
 
 `events_seen` keeps `received_at` = the event's `created_at` and
 `processed_at` = now. Rows marked seen in steps 3 to 5 count as seen too.
@@ -551,6 +559,7 @@ level and publish nothing.
 - The rate budget: at most 100 calls per rolling 60 s; `POST` and `GET /v1/messages` together at most 60, and reads wait while fewer than 20 are left (kept for sends). A refused call counts too. After a 429 `rate_limit_exceeded` on any call, from the very first one (the lines refresh at start, before the event source runs, included), the background jobs and the feed pause for its `retry_after` (60 s when none), and the event stream does not open again before the pause ends. A stream that is already open stays open: it costs no calls.
 - Lenient reads: `GET /v1/lines/{id}/health` 403 `rental_health_not_exposed` is `{kind: "not_exposed"}`; `{byod: false, state}` is `{kind: "rental", state}`. `POST /v1/lookup` 202 is pending. `GET /v1/messages/{id}` and `GET /v1/chats/{id}` 404 are null. A list's `next_cursor` counts only when `has_more`.
 - `GET /v1/lines/{id}/queue`: iSnap sends `waiting_by_reason` as a list of `{reason, count, next_at}`; the view is an object `{reason: count}`: `[]` is `{}`, a missing value is `null`, and an entry that is not a reason and a count is skipped.
+- `vectors/isnap-client.json` calls the reference's backend (`lib/backend/isnap`, the `InboxBackend` interface on top of the client), not the bare client: its `call.method`, `call.args` and results are backend shapes (`markRead` gives `{readAt, markedCount}`, `lineHealth` a `LineHealthView`, a 404 read is `null`, a lookup 202 has `pending: true`). Run it against your backend layer, or through a thin adapter from your client.
 - Tests use a fake transport or a fake server on 127.0.0.1, and a guard that fails any other connection, the client's own transport included.
 
 **P-56. The event stream**, in stream mode (`ISNAP_EVENTS=stream`, or `auto`
