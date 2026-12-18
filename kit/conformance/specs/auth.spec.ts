@@ -1,5 +1,6 @@
 import { expect, test } from '../lib/conformance.ts';
 import { raw, type RawAnswer } from '../lib/contract.ts';
+import { cacheProblem } from '../lib/headers.ts';
 
 /**
  * Access with APP_PASSWORD set (kit/PORTING.md P-13 to P-21): the session
@@ -28,6 +29,7 @@ test.describe('auth', () => {
     for (const path of ['/api/app', '/api/chats', '/api/live', '/api/nothing-here']) {
       const a = await raw(baseURL!, 'GET', path, {});
       expect(a.status, path).toBe(401);
+      expect(cacheProblem(a.headers['cache-control'] as string | undefined, 'no-store'), path).toBeNull();
       expect(JSON.parse(a.body.toString('utf8')).error, path).toMatchObject({ status: 401, code: 'not_signed_in', kind: 'app' });
     }
   });
@@ -121,6 +123,7 @@ test.describe('auth', () => {
       const a = await raw(baseURL!, 'POST', '/api/messages', { 'content-type': 'application/json', ...headers }, '{}');
       expect(a.status, JSON.stringify(headers)).toBe(403);
       expect(JSON.parse(a.body.toString('utf8')).error.code).toBe('bad_origin');
+      expect(cacheProblem(a.headers['cache-control'] as string | undefined, 'no-store'), JSON.stringify(headers)).toBeNull();
     }
     const login = await raw(baseURL!, 'POST', '/api/login', { 'content-type': 'application/json', origin: FOREIGN }, JSON.stringify({ password: PASSWORD }));
     expect(login.status, 'the login route is checked too').toBe(403);
