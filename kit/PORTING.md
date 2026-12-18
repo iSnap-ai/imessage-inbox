@@ -179,7 +179,8 @@ operation, and iSnap's codes pass through as well):
 script and styles. The reference serves its own static files the same way.
 
 **P-14. `APP_PASSWORD`** is read trimmed; empty means no login (the app is
-open). `APP_SESSION_SECRET` is read as given.
+open). `APP_SESSION_SECRET` is read as given: not trimmed, so spaces around it
+are part of the key.
 
 **P-15. The session key.** When `APP_SESSION_SECRET` has at least 32
 characters it is the key text. Otherwise the key text is

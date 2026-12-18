@@ -94,7 +94,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     webhookSecrets,
     feedPollSeconds: int(source.ISNAP_FEED_POLL_SECONDS, 300, 'ISNAP_FEED_POLL_SECONDS'),
     appPassword: (source.APP_PASSWORD ?? '').trim(),
-    sessionSecret: (source.APP_SESSION_SECRET ?? '').trim(),
+    sessionSecret: source.APP_SESSION_SECRET ?? '', // as given (P-14): spaces are part of the key
     dataDir,
     retentionDays: int(source.INBOX_RETENTION_DAYS, 30, 'INBOX_RETENTION_DAYS'),
     readReceipts: source.INBOX_READ_RECEIPTS === 'manual' ? 'manual' : 'open',

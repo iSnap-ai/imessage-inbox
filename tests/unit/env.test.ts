@@ -25,3 +25,11 @@ describe('ISNAP_BASE_URL', () => {
     for (const url of ['ftp://localhost', 'api.isnap.ai', 'not a url']) expect(() => live({ ISNAP_BASE_URL: url })).toThrow(ConfigError);
   });
 });
+
+describe('APP_PASSWORD and APP_SESSION_SECRET', () => {
+  it('trims the password and reads the session secret as given (P-14)', () => {
+    const env = readEnv({ APP_PASSWORD: '  secret  ', APP_SESSION_SECRET: '  a session secret of 32 characters  ' } as unknown as NodeJS.ProcessEnv);
+    expect(env.appPassword).toBe('secret');
+    expect(env.sessionSecret).toBe('  a session secret of 32 characters  ');
+  });
+});
