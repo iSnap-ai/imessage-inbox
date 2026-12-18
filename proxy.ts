@@ -16,7 +16,7 @@ const OPEN_PATHS = new Set(['/api/webhooks/isnap', '/api/app-health']);
 const LOGIN_PATHS = new Set(['/login', '/api/login']);
 
 function error(status: number, code: string): NextResponse {
-  return NextResponse.json({ error: { status, code, kind: 'app', trace_id: null, request_id: null, retry_after: null, issues: [] } }, { status });
+  return NextResponse.json({ error: { status, code, kind: 'app', trace_id: null, request_id: null, retry_after: null, issues: [] } }, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
 function sameOrigin(req: NextRequest): boolean {

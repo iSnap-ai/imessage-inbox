@@ -49,11 +49,14 @@ export function startJobs(rt: Runtime): void {
         rt.bus.publish({ type: 'status', status: { state: 'stream_limit', retry_after_s: s.retryAfterS } });
         break;
       case 'rate_limited':
-        rt.pausedUntil = Date.now() + s.retryAfterS * 1000;
+        rt.pausedUntil = Math.max(rt.pausedUntil, Date.now() + s.retryAfterS * 1000);
         rt.bus.publish({ type: 'status', status: { state: 'stream_limit', retry_after_s: s.retryAfterS } });
         break;
     }
   };
+  // A 429 rate_limit_exceeded on any call pauses the jobs, from the first
+  // lines refresh on (before the event source starts too).
+  rt.backend.onRateLimited?.((retryAfterS) => onStatus({ state: 'rate_limited', retryAfterS }));
 
   void (async () => {
     try {
@@ -70,6 +73,7 @@ export function startJobs(rt: Runtime): void {
       isSeen: (id) => rt.store.isSeen(id),
       getState: (key) => rt.store.getState(key),
       setState: (key, value) => rt.store.setState(key, value),
+      pausedUntil: () => rt.pausedUntil,
     });
   })();
 

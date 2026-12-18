@@ -20,6 +20,7 @@ export class SseParser {
 
   /** Feeds one decoded chunk; returns the frames it completed. */
   push(chunk: string): SseFrame[] {
+    if (chunk === '') return []; // an empty chunk changes nothing, not even a CR waiting for its LF
     let text = chunk;
     if (this.skipLeadingLf && text.startsWith('\n')) text = text.slice(1);
     this.skipLeadingLf = false;

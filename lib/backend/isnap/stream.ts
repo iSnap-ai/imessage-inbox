@@ -14,12 +14,17 @@ import { log } from '@/lib/log';
  * | Frame or answer                     | Action                                      |
  * | event (data = the event JSON)       | sink, in order                              |
  * | heartbeat (on open, every 15 s)     | liveness; no frame for 45 s → reconnect     |
- * | reconnect_required {retry_after_ms} | wait that long, then reopen                 |
+ * | reconnect_required {retry_after_ms} | wait that long, then reopen (data that is   |
+ * |                                     | not JSON: back off, as for a drop)          |
  * | key_revoked                         | stop for good: auth_error                   |
  * | HTTP 401                            | auth_error; stop                            |
  * | 429 rate_limit_exceeded             | wait error.retry_after (60 s); pause jobs   |
  * | 429 event_stream_limit_exceeded     | stream_limit; back off 1 s doubling to 30 s |
  * | 5xx or a dropped connection         | back off 1 s doubling to 30 s               |
+ *
+ * While the jobs are paused after a 429 rate_limit_exceeded on any call
+ * (`pausedUntil`), the stream does not open again; an open stream stays open.
+ * A path prefix of the base URL is kept, as the client keeps it.
  *
  * After every (re)open the caller runs reconcile: the stream is live only,
  * sends nothing from before it opened and ignores Last-Event-ID.
@@ -33,6 +38,19 @@ export interface StreamOptions {
   onStatus: (s: EventSourceStatus) => void;
   heartbeatTimeoutMs?: number;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+  /** Unix ms until which the jobs are paused after a 429 rate_limit_exceeded (0: not paused). */
+  pausedUntil?: () => number;
+  now?: () => number;
+}
+
+/** The stream URL under the base URL, keeping a path prefix (`https://host/prefix` → `/prefix/v1/…`). */
+export function streamUrl(baseUrl: string, lineId?: string): URL {
+  const url = new URL(baseUrl);
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/v1/webhooks/events/stream`;
+  url.search = '';
+  url.searchParams.set('event', '*');
+  if (lineId) url.searchParams.set('line_id', lineId);
+  return url;
 }
 
 const FIRST_DELAY_MS = 1_000;
@@ -72,11 +90,16 @@ export class StreamConsumer {
   }
 
   async run(): Promise<void> {
-    const url = new URL('/v1/webhooks/events/stream', this.o.baseUrl);
-    url.searchParams.set('event', '*');
-    if (this.o.lineId) url.searchParams.set('line_id', this.o.lineId);
+    const url = streamUrl(this.o.baseUrl, this.o.lineId);
+    const now = this.o.now ?? Date.now;
 
     while (!this.stopped) {
+      // Opening counts against the rate limit: wait out a pause first.
+      const paused = (this.o.pausedUntil?.() ?? 0) - now();
+      if (paused > 0) {
+        await this.sleep(paused);
+        continue;
+      }
       this.attempts += 1;
       const conn = new AbortController();
       const onStop = () => conn.abort();
@@ -170,8 +193,14 @@ export class StreamConsumer {
           lastFrame = Date.now();
           if (frame.event === 'heartbeat') continue;
           if (frame.event === 'reconnect_required') {
-            const ms = Number((JSON.parse(frame.data) as { retry_after_ms?: number }).retry_after_ms ?? 0);
-            return { kind: 'reconnect_required', waitMs: Number.isFinite(ms) ? ms : 0 };
+            let data: unknown;
+            try {
+              data = JSON.parse(frame.data);
+            } catch {
+              return { kind: 'dropped' }; // not JSON: back off, as for a drop
+            }
+            const ms = Number((data as { retry_after_ms?: unknown } | null)?.retry_after_ms ?? 0);
+            return { kind: 'reconnect_required', waitMs: Number.isFinite(ms) && ms > 0 ? ms : 0 };
           }
           if (frame.event === 'key_revoked') return { kind: 'revoked' };
           await this.o.sink(frame.data);

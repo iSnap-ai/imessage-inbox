@@ -76,6 +76,8 @@ export interface InboxBackend {
 
   // Events: one source per process. `sink` receives each event body exactly as delivered (a JSON string).
   startEvents(sink: (raw: string) => Promise<void>, onStatus: (s: EventSourceStatus) => void, ctx?: EventSourceContext): { stop(): void };
+  /** Reports every 429 rate_limit_exceeded of any call, with its retry_after (60 when none), from the first call on. */
+  onRateLimited?(fn: (retryAfterS: number) => void): void;
 
   // Webhook subscriptions (I14). Demo returns fictional rows.
   webhooks: WebhookAdmin;
@@ -95,6 +97,8 @@ export interface EventSourceContext {
   isSeen(eventId: string): boolean;
   getState(key: string): string | null;
   setState(key: string, value: string): void;
+  /** Unix ms until which background work waits after a 429 rate_limit_exceeded (0: not paused). */
+  pausedUntil?(): number;
 }
 
 export type EventSourceStatus =

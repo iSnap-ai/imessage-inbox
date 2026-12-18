@@ -78,8 +78,27 @@ export interface CallEventData {
 /** [M] Queue summary fields newer than 2.4.0. */
 export type QueueSummaryX = QueueResponseData['summary'] & {
   last_scheduled_at?: string | null;
-  waiting_by_reason?: Record<string, number> | null;
+  waiting_by_reason?: unknown;
 };
+
+/**
+ * [M] `summary.waiting_by_reason`. iSnap sends a list of
+ * `{reason, count, next_at}`; the view (QueueSummaryView) is an object
+ * `{reason: count}`. An object is kept as it is, entries that are not a
+ * reason and a count are skipped, and anything else is null.
+ */
+export function waitingByReason(raw: unknown): Record<string, number> | null {
+  const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+  if (Array.isArray(raw)) {
+    const out: Record<string, number> = {};
+    for (const e of raw as { reason?: unknown; count?: unknown }[]) {
+      if (e && typeof e.reason === 'string' && isCount(e.count)) out[e.reason] = (out[e.reason] ?? 0) + e.count;
+    }
+    return out;
+  }
+  if (raw && typeof raw === 'object') return Object.fromEntries(Object.entries(raw).filter((kv): kv is [string, number] => isCount(kv[1])));
+  return null;
+}
 
 /** Delivery-health fields of a subscription, not in the 2.4.0 WebhookV1 type. */
 export type WebhookX = Webhook & {

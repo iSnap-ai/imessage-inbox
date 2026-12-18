@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { StreamConsumer } from '@/lib/backend/isnap/stream';
+import { StreamConsumer, streamUrl } from '@/lib/backend/isnap/stream';
 import type { EventSourceStatus } from '@/lib/backend/types';
 
 const enc = new TextEncoder();
@@ -16,11 +16,12 @@ function streamResponse(chunks: string[], signal?: AbortSignal | null, close = f
   return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
 }
 
-function harness(responses: ((init: RequestInit | undefined) => Response | Promise<Response>)[], heartbeatTimeoutMs = 40) {
+function harness(responses: ((init: RequestInit | undefined) => Response | Promise<Response>)[], heartbeatTimeoutMs = 40, pausedUntil?: number) {
   const statuses: EventSourceStatus['state'][] = [];
   const sleeps: number[] = [];
   const events: string[] = [];
   let i = 0;
+  let clock = 1_000_000;
   const consumer = new StreamConsumer({
     baseUrl: 'http://localhost:9',
     apiKey: 'isnap_test_' + '0'.repeat(64),
@@ -36,7 +37,12 @@ function harness(responses: ((init: RequestInit | undefined) => Response | Promi
     sink: async (raw) => void events.push(raw),
     onStatus: (s) => void statuses.push(s.state),
     heartbeatTimeoutMs,
-    sleep: async (ms) => void sleeps.push(ms),
+    sleep: async (ms) => {
+      sleeps.push(ms);
+      clock += ms;
+    },
+    now: () => clock,
+    pausedUntil: pausedUntil === undefined ? undefined : () => pausedUntil,
   });
   return { consumer, statuses, sleeps, events, calls: () => i };
 }
@@ -59,6 +65,25 @@ describe('stream consumer', () => {
     const h = harness([() => streamResponse(['event: reconnect_required\ndata: {"retry_after_ms":2500}\n\n']), () => streamResponse([], null, true)]);
     await h.consumer.run();
     expect(h.sleeps[0]).toBe(2500);
+  });
+
+  it('backs off on a reconnect_required whose data is not JSON, and keeps going', async () => {
+    const h = harness([() => streamResponse(['event: reconnect_required\ndata: soon\n\n']), () => streamResponse(['data: {"n":1}\n\n'], null, true)]);
+    await h.consumer.run();
+    expect(h.sleeps[0]).toBe(1000);
+    expect(h.events).toEqual(['{"n":1}']);
+  });
+
+  it('does not open while the jobs are paused after a 429, then opens', async () => {
+    const h = harness([() => streamResponse(['data: {"n":1}\n\n'], null, true)], 40, 1_000_000 + 30_000);
+    await h.consumer.run();
+    expect(h.sleeps[0]).toBe(30_000);
+    expect(h.events).toEqual(['{"n":1}']);
+  });
+
+  it('keeps a path prefix of the base URL', () => {
+    expect(streamUrl('https://gateway.example.com/isnap/', 'line_1').href).toBe('https://gateway.example.com/isnap/v1/webhooks/events/stream?event=*&line_id=line_1');
+    expect(streamUrl('http://127.0.0.1:4010').href).toBe('http://127.0.0.1:4010/v1/webhooks/events/stream?event=*');
   });
 
   it('stops for good on key_revoked and on 401', async () => {

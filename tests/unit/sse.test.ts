@@ -13,6 +13,11 @@ describe('SSE parser', () => {
     expect(frames).toEqual([{ id: null, event: 'heartbeat', data: '{"ts":1}' }]);
   });
 
+  it('an empty chunk between the CR and the LF of a CRLF changes nothing', () => {
+    const p = new SseParser();
+    expect([...p.push('data: a\r'), ...p.push(''), ...p.push('\ndata: b\n\n')].map((f) => f.data)).toEqual(['a\nb']);
+  });
+
   it('accepts bare CR line ends', () => {
     expect(new SseParser().push('data: x\r\r')).toEqual([{ id: null, event: 'message', data: 'x' }]);
   });

@@ -35,7 +35,7 @@ import { keyKind, type Env } from '@/lib/env';
 import { log } from '@/lib/log';
 import { createClients, type ClientOptions, type Clients } from './client';
 import { call, isNotFound, toBackendError } from './errors';
-import type { AttentionEntry, CursorPage, LineHealthX, LineX, MessageX, Participant as RemoteParticipant, QueueSummaryX, WebhookX } from './compat';
+import { waitingByReason, type AttentionEntry, type CursorPage, type LineHealthX, type LineX, type MessageX, type Participant as RemoteParticipant, type QueueSummaryX, type WebhookX } from './compat';
 import { StreamConsumer } from './stream';
 import { pollFeed } from './feed';
 
@@ -170,7 +170,7 @@ export class IsnapBackend implements InboxBackend {
         next_scheduled_at: summary.next_scheduled_at,
         last_scheduled_at: summary.last_scheduled_at ?? null,
         timezone: summary.timezone ?? null,
-        waiting_by_reason: summary.waiting_by_reason ?? null,
+        waiting_by_reason: waitingByReason(summary.waiting_by_reason),
       },
       items: r.items
         .filter((i) => i.status !== 'delivered_to_device')
@@ -404,8 +404,11 @@ export class IsnapBackend implements InboxBackend {
   }
 
   // ── events ────────────────────────────────────────────────────────────────
+  onRateLimited(fn: (retryAfterS: number) => void): void {
+    this.rateLimitedHook = fn;
+  }
+
   startEvents(sink: (raw: string) => Promise<void>, onStatus: (s: EventSourceStatus) => void, ctx?: EventSourceContext): { stop(): void } {
-    this.rateLimitedHook = (s) => onStatus({ state: 'rate_limited', retryAfterS: s });
     if (this.env.events === 'stream') {
       const stream = new StreamConsumer({
         baseUrl: this.env.baseUrl ?? 'https://api.isnap.ai',
@@ -414,6 +417,7 @@ export class IsnapBackend implements InboxBackend {
         fetch: this.clients.rawFetch,
         sink,
         onStatus,
+        pausedUntil: ctx?.pausedUntil,
       });
       void stream.run();
       return { stop: () => stream.stop() };
@@ -424,7 +428,7 @@ export class IsnapBackend implements InboxBackend {
     onStatus({ state: 'live' });
     let stopped = false;
     const poll = async () => {
-      if (stopped || !ctx) return;
+      if (stopped || !ctx || (ctx.pausedUntil?.() ?? 0) > Date.now()) return;
       try {
         const n = await pollFeed(this.bg, { ...ctx, sink });
         if (n > 0) log.info('feed catch-up', { count: n });
