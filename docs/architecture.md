@@ -4,7 +4,7 @@ How the inbox is built, and where to change what. For every iSnap route, SDK cal
 
 ```
 Browser (React client components: no iSnap code, no key)
-  │  fetch /api/*            JSON, same origin, optional session cookie
+  │  fetch /api/*            JSON, same origin, session cookie (optional in demo mode only)
   │  EventSource /api/live   view-model patches; Last-Event-ID = local change seq
   ▼
 Next.js server (Node runtime, ONE long-running process)
@@ -29,14 +29,15 @@ Next.js server (Node runtime, ONE long-running process)
 | `client/` | Fetch wrappers, the live store, sends, drafts | browser |
 | `lib/view.ts` | View types shared by server and browser | both |
 | `lib/copy/`, `lib/gating.ts`, `lib/phone.ts` | Pure rules: sentences, capability gates, handles | both |
-| `lib/inbox.ts`, `lib/live.ts`, `lib/http.ts`, `lib/webhook.ts` | The service the routes call, the browser channel, HTTP helpers, the webhook receiver | server |
+| `proxy.ts`, `lib/access.ts`, `lib/auth.ts` | The access checks before every request, and the session | server |
+| `lib/inbox.ts`, `lib/live.ts`, `lib/http.ts`, `lib/body.ts`, `lib/webhook.ts` | The service the routes call, the browser channel, HTTP helpers, the size limits of bodies, the webhook receiver | server |
 | `lib/backend/` | `InboxBackend` and its two implementations | server |
 | `lib/events/` | Event parsing guards, ingest, reducer, status merge, bus | server |
 | `lib/store/` | Every query (the schema is `kit/schema.sql`) | server |
 | `lib/sync/` | Reconcile, background jobs, file archiving | server |
 | `styles/theme.css` | Every colour, size and font, as CSS variables | browser |
 
-`@isnap/sdk` is imported only in `lib/backend/isnap/**` and `scripts/**` (ESLint `no-restricted-imports`), and those modules import `server-only`. `npm run leak-check` fails if a browser bundle contains SDK code, the API host or a key prefix.
+`@isnap/sdk` is imported only in `lib/backend/isnap/**` and `scripts/**` (ESLint `no-restricted-imports`), and those modules import `server-only`. `npm run leak-check` fails if a browser bundle contains SDK code, the API host or a key prefix, or if a comment cites a document that is not in the repository.
 
 ## One backend interface
 
