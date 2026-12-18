@@ -218,8 +218,9 @@ otherwise.
   unless the line is BYOD with `read_receipts_in` not `active`. About 15% of
   the time `delivered` comes before `sent`.
 
-A message that was cancelled or failed meanwhile moves no further. A failed
-send gets no reply from the contact.
+A message that was cancelled or failed meanwhile moves no further, and the
+contact sends no reply to it: look at its status when the reply is due, so
+that a message that failed after its fall back or was cancelled gets none.
 
 **D-20. Cancel** (`DELETE /v1/messages/{id}`): only `queued` or `scheduled`,
 otherwise 409 `too_late_to_cancel`. Then `message.cancelled`.

@@ -1,5 +1,6 @@
 import type { RemoteLine, RemoteMessage } from '@/lib/backend/types';
 import type { AttachmentRef, AttentionEntry, Effect, LineView, MessageStatus, MessageView, QueueInfo, ReactionView, ReasonDetail, Service } from '@/lib/view';
+import { stamp } from '@/lib/timestamps';
 
 /** Maps an iSnap MessageV1 (from the API or an event) to the view shape. Local fields start empty. */
 export function messageFromRemote(m: RemoteMessage, chatId: string | null = null): MessageView {
@@ -22,19 +23,19 @@ export function messageFromRemote(m: RemoteMessage, chatId: string | null = null
     system: Boolean(m.system),
     attachments: (m.attachments ?? []).map(toAttachment),
     reactions: reactionsFromRemote(m),
-    scheduled_for: m.scheduled_for ?? null,
+    scheduled_for: stamp(m.scheduled_for),
     schedule_reason: m.schedule_reason ?? null,
     reply_lane: Boolean(m.reply_lane),
     priority: Boolean(m.priority),
     cancel_on_reply: Boolean(m.cancel_on_reply),
     ignore_quiet_hours: Boolean(m.ignore_quiet_hours),
-    created_at: m.created_at,
-    queued_at: m.queued_at ?? null,
-    sent_at: m.sent_at ?? null,
-    delivered_at: m.delivered_at ?? null,
-    read_at: m.read_at ?? null,
-    failed_at: m.failed_at ?? null,
-    cancelled_at: m.cancelled_at ?? null,
+    created_at: stamp(m.created_at),
+    queued_at: stamp(m.queued_at),
+    sent_at: stamp(m.sent_at),
+    delivered_at: stamp(m.delivered_at),
+    read_at: stamp(m.read_at),
+    failed_at: stamp(m.failed_at),
+    cancelled_at: stamp(m.cancelled_at),
     error_code: m.error_code ?? null,
     error_message: m.error_message ?? null,
     content_retained: typeof m.content_retained === 'boolean' ? m.content_retained : null,
@@ -58,13 +59,13 @@ export const attentionEntry = (e: AttentionEntry): AttentionEntry => ({
   line_id: e.line_id,
   phone_number: e.phone_number,
   ownership: e.ownership,
-  since: e.since,
+  since: stamp(e.since),
   reasons: e.reasons,
   detail_withheld: e.detail_withheld,
 });
 
 /** A line's pending_variant, from iSnap or from a row, with the fields of the view (P-6). */
-export const pendingVariant = (v: RemoteLine['pending_variant']): LineView['pending_variant'] => (v ? { inbound_only: v.inbound_only, effective_at: v.effective_at } : null);
+export const pendingVariant = (v: RemoteLine['pending_variant']): LineView['pending_variant'] => (v ? { inbound_only: v.inbound_only, effective_at: stamp(v.effective_at) } : null);
 
 export function reactionsFromRemote(m: RemoteMessage): ReactionView[] {
   return (m.reactions ?? []).map((r) => ({
@@ -72,7 +73,7 @@ export function reactionsFromRemote(m: RemoteMessage): ReactionView[] {
     emoji: r.reaction_emoji ?? null,
     direction: r.direction === 'outbound' ? 'outbound' : 'inbound',
     handle: r.from_handle ?? null,
-    at: r.created_at ?? null,
+    at: stamp(r.created_at),
   }));
 }
 
@@ -100,7 +101,7 @@ function toAttachment(a: RemoteMessage['attachments'][number]): AttachmentRef {
     filename: a.filename,
     size_bytes: a.size_bytes,
     duration_ms: a.duration_ms ?? null,
-    expires_at: typeof a.expires_at === 'string' ? a.expires_at : null,
+    expires_at: typeof a.expires_at === 'string' ? stamp(a.expires_at) : null,
   };
 }
 
@@ -114,7 +115,7 @@ function toQueueInfo(q: unknown): QueueInfo | null {
     messages_ahead_in_queue: typeof v.messages_ahead_in_queue === 'number' ? v.messages_ahead_in_queue : undefined,
     daily_slot_of: typeof v.daily_slot_of === 'string' ? v.daily_slot_of : undefined,
     target_activity_hour: typeof v.target_activity_hour === 'number' ? v.target_activity_hour : undefined,
-    next_slot_available_at: typeof v.next_slot_available_at === 'string' ? v.next_slot_available_at : undefined,
+    next_slot_available_at: typeof v.next_slot_available_at === 'string' ? stamp(v.next_slot_available_at) : undefined,
     reply_lane: typeof v.reply_lane === 'boolean' ? v.reply_lane : undefined,
     daily_replies_used: typeof v.daily_replies_used === 'number' ? v.daily_replies_used : undefined,
     daily_reply_limit: typeof v.daily_reply_limit === 'number' ? v.daily_reply_limit : undefined,
@@ -130,7 +131,7 @@ function toReasonDetail(d: unknown): ReasonDetail | null {
     if (typeof v[key] === 'number') out[key] = v[key] as number;
   }
   for (const key of ['resets_at', 'next_at', 'spread_until'] as const) {
-    if (typeof v[key] === 'string' || v[key] === null) out[key] = v[key] as string | null;
+    if (typeof v[key] === 'string' || v[key] === null) out[key] = stamp(v[key] as string | null);
   }
   return Object.keys(out).length > 0 ? out : null;
 }

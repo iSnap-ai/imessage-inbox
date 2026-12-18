@@ -38,7 +38,7 @@ const RULES = {
   'POST /v1/chats/{chat_id}/typing': { client: 'interactive', key: 'auto', retries: 2, budget: 'general' },
   'DELETE /v1/chats/{chat_id}/typing': { client: 'interactive', key: 'auto', retries: 2, budget: 'general' },
   'POST /v1/chats/{chat_id}/share-contact-card': { client: 'interactive', key: 'given', retries: 0, budget: 'general', note: 'A repeat after queueing is a 409: never retried.' },
-  'GET /v1/messages': { client: 'background', key: 'none', retries: 2, budget: 'messages_read', note: 'Paged by hand with the same filters on every page; no kind filter.' },
+  'GET /v1/messages': { client: 'background', key: 'none', retries: 2, budget: 'messages_read', note: 'Paged by hand with the same filters on every page; no kind filter. The read of an opened or scrolled thread has the interactive limits: a person waits for it (PORTING.md P-35, P-55).' },
   'POST /v1/messages': { client: 'interactive', key: 'given', retries: 2, budget: 'send', note: 'The key is the client draft key; metadata carries only inbox_send_id.' },
   'GET /v1/messages/{id}': { client: 'interactive', key: 'none', retries: 2, budget: 'general', note: '404 is null (normal after 72 h).' },
   'DELETE /v1/messages/{id}': { client: 'interactive', key: 'auto', retries: 2, budget: 'general', note: 'A retried cancel can answer 409 too_late_to_cancel: the caller re-reads.' },

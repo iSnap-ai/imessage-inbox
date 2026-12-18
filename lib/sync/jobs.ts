@@ -2,7 +2,7 @@ import 'server-only';
 import type { Runtime } from '@/lib/runtime';
 import { errCode } from '@/lib/runtime';
 import type { EventSourceStatus } from '@/lib/backend/types';
-import { ingestRaw } from '@/lib/events/ingest';
+import { ingestRaw, processStored } from '@/lib/events/ingest';
 import { reconcile } from './reconcile';
 import { log } from '@/lib/log';
 
@@ -34,17 +34,31 @@ export function startJobs(rt: Runtime): void {
     );
   };
 
+  /**
+   * The event source opened: reconcile. Like every job it does not start while
+   * paused (P-58). The stream waits for the pause before it opens, webhook
+   * mode does not.
+   */
+  const catchUp = () => {
+    if (stopped) return;
+    if (!paused()) return void reconcile(rt);
+    const timer = setTimeout(catchUp, rt.pausedUntil - Date.now());
+    timers.push(timer);
+  };
+
   const pause = (retryAfterS: number) => {
     rt.pausedUntil = Math.max(rt.pausedUntil, Date.now() + retryAfterS * 1000);
   };
 
-  // P-31: the status says how events reach the inbox. Only the event source sets it.
+  // P-31: the status says how events reach the inbox, and whether iSnap accepts
+  // the key. Only the event source sets it, and in webhook mode the lines refresh.
   const onStatus = (s: EventSourceStatus) => {
     switch (s.state) {
       case 'opened':
-        void reconcile(rt);
+        catchUp();
         break;
       case 'live':
+        if (rt.keyRefused) break; // webhook mode: auth_error stays until the key works again
         rt.bus.publish({ type: 'status', status: { state: rt.env.mode === 'live' && rt.env.events === 'webhook' ? 'webhooks' : 'live' } });
         break;
       case 'reconnecting':
@@ -96,16 +110,13 @@ export function startJobs(rt: Runtime): void {
   retention(rt);
 }
 
-/** Verified webhook bodies left from before a restart are processed now (§4.6). */
+/**
+ * At start and every 60 s: the stored event bodies that can run now. Webhooks
+ * left from before a restart or whose processing failed (§4.6), and messages
+ * typed on the device that were kept (P-49).
+ */
 export async function drainInbox(rt: Runtime): Promise<void> {
-  for (const row of rt.store.inboxEvents()) {
-    try {
-      await ingestRaw(row.body, rt.deps);
-      rt.store.deleteInboxEvent(row.event_id);
-    } catch (e) {
-      log.warn('pending webhook failed', { event_id: row.event_id, code: errCode(e) });
-    }
-  }
+  for (const row of rt.store.inboxEvents()) await processStored(row, rt.deps);
 }
 
 function trim(rt: Runtime): void {

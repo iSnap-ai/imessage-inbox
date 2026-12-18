@@ -50,9 +50,15 @@ export async function runHttpCase(c: Omit<HttpCase, 'expect'>): Promise<HttpCase
     body = c.body.text;
     headers['content-type'] = 'application/json';
   } else if (c.body && 'multipart' in c.body) {
-    const form = new FormData();
-    for (const p of c.body.multipart) form.append(p.name, new File([Buffer.from(p.content_base64, 'base64')], p.filename, { type: p.content_type }));
-    body = form;
+    // By hand, as the conformance suite does: FormData leaves out a file name that is empty.
+    const boundary = 'kit-http-cases-boundary';
+    const parts = c.body.multipart.flatMap((p) => [
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${p.name}"; filename="${p.filename}"\r\nContent-Type: ${p.content_type}\r\n\r\n`),
+      Buffer.from(p.content_base64, 'base64'),
+      Buffer.from('\r\n'),
+    ]);
+    body = new Uint8Array(Buffer.concat([...parts, Buffer.from(`--${boundary}--\r\n`)]));
+    headers['content-type'] = `multipart/form-data; boundary=${boundary}`;
   }
   const res = await route(c.method, path, { headers, body });
   const text = await res.text();
@@ -98,6 +104,7 @@ export function httpCaseList(): Omit<HttpCase, 'expect'>[] {
     send('send: a body that is a number', { key: key(), chat_id: chat, body: 42 }),
     send('send: a body of null counts as no body', { key: key(), chat_id: chat, body: null }),
     send('send: attachments that are not a list', { key: key(), chat_id: chat, body: 'Hello', attachments: 'att_A' }),
+    send('send: attachments with null in the list', { key: key(), chat_id: chat, body: 'Hello', attachments: [null] }),
     send('send: use_typing_indicator that is not true or false', { key: key(), chat_id: chat, body: 'Hello', use_typing_indicator: 'yes' }),
     send('send: a JSON list counts as an empty object', []),
     // lines
@@ -140,12 +147,14 @@ export function httpCaseList(): Omit<HttpCase, 'expect'>[] {
     { name: 'contact card: a card that is text', method: 'POST', path: `/api/chats/${chat}/contact-card`, headers: ORIGIN, body: { json: { key: key(), card: 'Avery' } } },
     { name: 'contact card: a first name that is a number', method: 'POST', path: `/api/chats/${chat}/contact-card`, headers: ORIGIN, body: { json: { key: key(), card: { first_name: 5, phone_numbers: [AVERY] } } } },
     { name: 'contact card: phone_numbers that are not a list', method: 'POST', path: `/api/chats/${chat}/contact-card`, headers: ORIGIN, body: { json: { key: key(), card: { first_name: 'Avery', phone_numbers: AVERY } } } },
+    { name: 'contact card: emails with null in the list', method: 'POST', path: `/api/chats/${chat}/contact-card`, headers: ORIGIN, body: { json: { key: key(), card: { first_name: 'Avery', emails: ['avery@example.com', null] } } } },
     { name: 'contact card: into a group', method: 'POST', path: `/api/chats/{{chat:${GROUP}}}/contact-card`, headers: ORIGIN, body: { json: { key: key(), card: { first_name: 'Avery', phone_numbers: [AVERY] } } } },
     { name: 'contact card: to an email contact', method: 'POST', path: `/api/chats/{{chat:${FINLEY}}}/contact-card`, headers: ORIGIN, body: { json: { key: key(), card: { first_name: 'Avery', phone_numbers: [AVERY] } } } },
     // uploads
     { name: 'upload: no file field', method: 'POST', path: '/api/attachments', headers: ORIGIN, body: { multipart: [] } },
     { name: 'upload: an empty file', method: 'POST', path: '/api/attachments', headers: ORIGIN, body: { multipart: [file('empty.txt', 'text/plain', 0)] } },
     { name: 'upload: a file name of 256 characters', method: 'POST', path: '/api/attachments', headers: ORIGIN, body: { multipart: [file(`${'n'.repeat(252)}.txt`, 'text/plain', 3)] } },
+    { name: 'upload: a file with an empty name', method: 'POST', path: '/api/attachments', headers: ORIGIN, body: { multipart: [file('', 'text/plain', 3)] } },
     { name: 'upload: a small file', method: 'POST', path: '/api/attachments', headers: ORIGIN, body: { multipart: [file('note.txt', 'text/plain', 3)] } },
     // chats
     { name: 'chats: a list request that is not JSON counts as {}', method: 'POST', path: '/api/chats', headers: ORIGIN, body: { text: 'search=x' } },
@@ -154,6 +163,7 @@ export function httpCaseList(): Omit<HttpCase, 'expect'>[] {
     { name: 'chat: unknown id', method: 'GET', path: '/api/chats/chat_Unknown000000000000000001', headers: {}, body: null },
     { name: 'chat thread: unknown id', method: 'GET', path: '/api/chats/chat_Unknown000000000000000001/messages', headers: {}, body: null },
     { name: 'mark read: a body that is not JSON counts as {}', method: 'POST', path: `/api/chats/{{chat:${GROUP}}}/read`, headers: ORIGIN, body: { text: 'manual' } },
+    { name: 'mark read: manual that is not true or false', method: 'POST', path: `/api/chats/${chat}/read`, headers: ORIGIN, body: { json: { manual: 'yes' } } },
     { name: 'typing: unknown chat', method: 'POST', path: '/api/chats/chat_Unknown000000000000000001/typing', headers: ORIGIN, body: null },
     // settings, demo, login
     { name: 'webhook action: unknown action', method: 'POST', path: '/api/settings/webhooks', headers: ORIGIN, body: { json: { action: 'delete' } } },

@@ -8,6 +8,7 @@
 import { openDatabase } from '@/lib/store/db';
 import { Store } from '@/lib/store/queries';
 import { Bus, type BusEvent } from '@/lib/events/bus';
+import { BackendError } from '@/lib/backend/errors';
 import { ingestRaw, type IngestDeps } from '@/lib/events/ingest';
 import { messageFromRemote } from '@/lib/events/map';
 import { patchFor } from '@/lib/live';
@@ -24,7 +25,7 @@ export interface IngestCase {
   now: string;
   store: Rows;
   /** What GET /v1/chats/{id} and GET /v1/messages/{id} answer during the case; an id not listed answers 404. */
-  remote: { chats: Record<string, RemoteChat>; messages: Record<string, RemoteMessage> };
+  remote: { chats: Record<string, RemoteChat>; messages: Record<string, RemoteMessage>; /** Message ids whose read fails with a 503. */ fails?: string[] };
   /** The body exactly as delivered (a JSON text, or anything else for a rejected body). */
   event: string;
   expect: {
@@ -74,6 +75,8 @@ const OURS = 'msg_KitIngest00000000000000001';
 const OURS_SENT = 'msg_KitIngest00000000000000002';
 const IN = 'msg_KitIngest00000000000000011';
 const DEVICE = 'msg_KitIngest00000000000000021';
+/** A message typed on the device, with the text of ours. */
+const device = (id: string) => env(id, 'message.sent', { message: msg(DEVICE, { status: 'sent', sent_at: T(2), service: 'iMessage', metadata: null }), chat_id: CHAT, origin: 'device' });
 
 interface Setup {
   lines?: RemoteLine[];
@@ -99,7 +102,7 @@ function build(store: Store, s: Setup): void {
   for (const [handle, name] of s.contacts ?? []) store.setContactName(LINE, handle, name);
   for (const id of s.seen ?? []) store.markSeen(id, 'message.received', T(1));
   for (const r of s.reactions ?? []) store.upsertReaction(r.parent, { type: r.type as 'love', emoji: null, direction: r.direction, handle: r.handle, at: T(2) }, r.reaction_id);
-  for (const d of s.deferred ?? []) store.deferEvent(d.event_id, d.body, d.waits_for);
+  for (const d of s.deferred ?? []) store.keepEvent(d.event_id, d.body, d.waits_for);
   for (const [chatId, n] of Object.entries(s.unread ?? {})) for (let i = 0; i < n; i += 1) store.incUnread(chatId);
   if (s.features) store.setLineCapabilities(LINE, s.features);
   if (s.protection) store.setLineProtection(LINE, s.protection.value, s.protection.changed_at);
@@ -140,7 +143,11 @@ export async function runIngest(c: Pick<IngestCase, 'now' | 'store' | 'remote' |
     store,
     bus,
     getChat: async (id) => (calls.get_chat.push(id), c.remote.chats[id] ?? null),
-    getMessage: async (id) => (calls.get_message.push(id), c.remote.messages[id] ?? null),
+    getMessage: async (id) => {
+      calls.get_message.push(id);
+      if (c.remote.fails?.includes(id)) throw new BackendError({ status: 503, code: 'service_unavailable' });
+      return c.remote.messages[id] ?? null;
+    },
     refreshLines: async () => void (calls.refresh_lines += 1),
     refreshAttention: () => void (calls.refresh_attention += 1),
   };
@@ -194,6 +201,30 @@ export async function ingestVectors() {
       setup: { messages: [{ m: msg(OURS), chat_id: CHAT }], deferred: [{ event_id: 'evt_KitIngest0000000000000129', body: env('evt_KitIngest0000000000000129', 'message.sent', { message: msg(DEVICE, { status: 'sent', sent_at: T(2), service: 'iMessage', metadata: null }), chat_id: CHAT, origin: 'device' }), waits_for: OURS }] },
       event: env('evt_KitIngest0000000000000130', 'message.sent', { message: msg(OURS, { status: 'sent', sent_at: T(3), service: 'iMessage' }) }),
     },
+    {
+      name: 'a device message whose match was cancelled is run again by the job: iSnap knows it, so it is stored',
+      setup: { messages: [{ m: msg(OURS, { status: 'cancelled', cancelled_at: T(1) }), chat_id: CHAT }] },
+      remote: { messages: { [DEVICE]: msg(DEVICE, { status: 'sent', sent_at: T(2), service: 'iMessage', metadata: null }) } },
+      event: device('evt_KitIngest0000000000000137'),
+    },
+    {
+      name: 'a device message iSnap could not be asked about (503): kept for the next job, neither stored nor dropped',
+      setup: { messages: [{ m: msg(OURS_SENT, { status: 'sent', sent_at: T(1), service: 'iMessage' }), chat_id: CHAT }] },
+      remote: { fails: [DEVICE] },
+      event: device('evt_KitIngest0000000000000138'),
+    },
+    {
+      name: 'the same for one that had waited for ours: it waits for no message any more',
+      setup: { messages: [{ m: msg(OURS_SENT, { status: 'sent', sent_at: T(1), service: 'iMessage' }), chat_id: CHAT }], deferred: [{ event_id: 'evt_KitIngest0000000000000139', body: device('evt_KitIngest0000000000000139'), waits_for: OURS_SENT }] },
+      remote: { fails: [DEVICE] },
+      event: device('evt_KitIngest0000000000000139'),
+    },
+    {
+      name: 'times in another valid form (an offset, no fraction) are stored in UTC with milliseconds',
+      setup: {},
+      event: env('evt_KitIngest0000000000000140', 'message.received', { message: inbound(IN, { created_at: '2026-12-01T12:00:04+02:00', delivered_at: '2026-12-01T10:00:04Z' }), chat_id: CHAT, contact_name: 'Avery Example', received_at: '2026-12-01T12:00:04+02:00' }).replace(`"created_at":"${T(5)}"`, '"created_at":"2026-12-01T10:00:05Z"'),
+    },
+    { name: 'owned_since is compared as a time: 12:00:01+02:00 is before 10:00:03Z', setup: { ownedSince: T(3) }, event: env('evt_KitIngest0000000000000141', 'message.delivered', { message: msg(OURS, { status: 'delivered', created_at: '2026-12-01T12:00:01+02:00', delivered_at: T(2), service: 'iMessage' }) }) },
     { name: 'a message event missing fields the reducer needs is ignored', setup: {}, event: env('evt_KitIngest0000000000000131', 'message.sent', { message: { id: OURS, line_id: LINE } }) },
     { name: 'a body that is not an event is rejected', setup: {}, event: '{"hello":"world"}' },
     {
@@ -220,12 +251,12 @@ export async function ingestVectors() {
     const now = d.now ?? NOW;
     const store = new Store(openDatabase(null), () => Date.parse(now));
     build(store, d.setup);
-    const c = { name: d.name, now, store: dump(store), remote: { chats: d.remote?.chats ?? {}, messages: d.remote?.messages ?? {} }, event: d.event };
+    const c = { name: d.name, now, store: dump(store), remote: { chats: d.remote?.chats ?? {}, messages: d.remote?.messages ?? {}, ...(d.remote?.fails ? { fails: d.remote.fails } : {}) }, event: d.event };
     cases.push({ ...c, expect: await runIngest(c) });
   }
   return {
     note:
-      'Golden cases for the event pipeline with the clock fixed at now. Load store into empty tables of kit/schema.sql (each row as given; JSON columns hold the shapes PORTING.md names), then process event exactly as delivered. remote lists what GET /v1/chats/{id} and GET /v1/messages/{id} answer (a fetched chat has the full iSnap health, rule included, and its patch only the fields of the ChatHealth view); any other id answers 404. expect.result is the outcome (applied, duplicate, ignored, out_of_scope, dropped, deferred or rejected); change_log the rows appended (seq from 1); patches what the browser live channel sends, in order (seq null: a frame with no id); calls the line-list refreshes, attention refreshes, chat reads and message reads the pipeline made, counting the refreshes it asks for after its transaction (PORTING.md P-47 step 8): they are requested, not awaited, so let them start before reading the counts (the reference waits one turn of its event loop); events_seen and inbox_events the rows afterwards.',
+      'Golden cases for the event pipeline with the clock fixed at now. Load store into empty tables of kit/schema.sql (each row as given; JSON columns hold the shapes PORTING.md names), then process event exactly as delivered. remote lists what GET /v1/chats/{id} and GET /v1/messages/{id} answer (a fetched chat has the full iSnap health, rule included, and its patch only the fields of the ChatHealth view); any other id answers 404, and a message id listed in remote.fails answers 503 (a read that fails with anything but a 404). expect.result is the outcome (applied, duplicate, ignored, out_of_scope, dropped, deferred or rejected; deferred is an event kept in inbox_events to run again, with or without deferred_for: whoever runs a stored body deletes its row afterwards, except then); change_log the rows appended (seq from 1); patches what the browser live channel sends, in order (seq null: a frame with no id); calls the line-list refreshes, attention refreshes, chat reads and message reads the pipeline made, counting the refreshes it asks for after its transaction (PORTING.md P-47 step 8): they are requested, not awaited, so let them start before reading the counts (the reference waits one turn of its event loop); events_seen and inbox_events the rows afterwards.',
     tables: TABLES,
     cases,
   };

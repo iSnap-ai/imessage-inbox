@@ -222,6 +222,6 @@ describe('reducer', () => {
     const { deps, store } = withLine();
     store.upsertChat(chat());
     await ingestRaw(raw(envelope('binding.released', { line_id: LINE, contact_handle: '+12025550110', outbound_number: '+12025550190', released_at: '2026-12-01T11:00:00Z', reason: 'some_new_reason' })), deps);
-    expect(store.chatView(CHAT)?.binding_released_at).toBe('2026-12-01T11:00:00Z');
+    expect(store.chatView(CHAT)?.binding_released_at).toBe('2026-12-01T11:00:00.000Z');
   });
 });

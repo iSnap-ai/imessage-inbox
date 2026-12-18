@@ -519,13 +519,39 @@
       }
     },
     {
-      "name": "send: use_typing_indicator that is not true or false",
+      "name": "send: attachments with null in the list",
       "method": "POST",
       "path": "/api/messages",
       "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0017",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Hello",
+          "attachments": [
+            null
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "attachments",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: use_typing_indicator that is not true or false",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {},
+      "body": {
+        "json": {
+          "key": "kit-http-0018",
           "chat_id": "{{chat:+12025550110}}",
           "body": "Hello",
           "use_typing_indicator": "yes"
@@ -1112,7 +1138,7 @@
       "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0018",
+          "key": "kit-http-0019",
           "card": {
             "first_name": "Avery"
           }
@@ -1136,7 +1162,7 @@
       "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0019",
+          "key": "kit-http-0020",
           "card": {
             "first_name": "  ",
             "phone_numbers": [
@@ -1163,7 +1189,7 @@
       "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0020",
+          "key": "kit-http-0021",
           "card": "Avery"
         }
       },
@@ -1185,7 +1211,7 @@
       "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0021",
+          "key": "kit-http-0022",
           "card": {
             "first_name": 5,
             "phone_numbers": [
@@ -1212,7 +1238,7 @@
       "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0022",
+          "key": "kit-http-0023",
           "card": {
             "first_name": "Avery",
             "phone_numbers": "+12025550110"
@@ -1231,13 +1257,41 @@
       }
     },
     {
+      "name": "contact card: emails with null in the list",
+      "method": "POST",
+      "path": "/api/chats/{{chat:+12025550110}}/contact-card",
+      "headers": {},
+      "body": {
+        "json": {
+          "key": "kit-http-0024",
+          "card": {
+            "first_name": "Avery",
+            "emails": [
+              "avery@example.com",
+              null
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "card.emails",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
       "name": "contact card: into a group",
       "method": "POST",
       "path": "/api/chats/{{chat:+12025550113}}/contact-card",
       "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0023",
+          "key": "kit-http-0025",
           "card": {
             "first_name": "Avery",
             "phone_numbers": [
@@ -1259,7 +1313,7 @@
       "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0024",
+          "key": "kit-http-0026",
           "card": {
             "first_name": "Avery",
             "phone_numbers": [
@@ -1329,6 +1383,32 @@
           {
             "name": "file",
             "filename": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt",
+            "content_type": "text/plain",
+            "content_base64": "eHh4"
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "filename",
+            "code": "length"
+          }
+        ]
+      }
+    },
+    {
+      "name": "upload: a file with an empty name",
+      "method": "POST",
+      "path": "/api/attachments",
+      "headers": {},
+      "body": {
+        "multipart": [
+          {
+            "name": "file",
+            "filename": "",
             "content_type": "text/plain",
             "content_base64": "eHh4"
           }
@@ -1454,6 +1534,27 @@
       }
     },
     {
+      "name": "mark read: manual that is not true or false",
+      "method": "POST",
+      "path": "/api/chats/{{chat:+12025550110}}/read",
+      "headers": {},
+      "body": {
+        "json": {
+          "manual": "yes"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "manual",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
       "name": "typing: unknown chat",
       "method": "POST",
       "path": "/api/chats/chat_Unknown000000000000000001/typing",
@@ -1572,7 +1673,7 @@
       },
       "body": {
         "json": {
-          "key": "kit-http-0025",
+          "key": "kit-http-0027",
           "chat_id": "{{chat:+12025550110}}",
           "body": "Hello"
         }
@@ -1593,7 +1694,7 @@
       },
       "body": {
         "json": {
-          "key": "kit-http-0026",
+          "key": "kit-http-0028",
           "chat_id": "{{chat:+12025550110}}",
           "body": "Hello"
         }
@@ -1613,7 +1714,7 @@
       },
       "body": {
         "json": {
-          "key": "kit-http-0027",
+          "key": "kit-http-0029",
           "chat_id": "{{chat:+12025550110}}",
           "body": "Hello"
         }
@@ -1634,7 +1735,7 @@
       },
       "body": {
         "json": {
-          "key": "kit-http-0028",
+          "key": "kit-http-0030",
           "chat_id": "{{chat:+12025550110}}",
           "body": "x"
         }
@@ -1655,7 +1756,7 @@
       },
       "body": {
         "json": {
-          "key": "kit-http-0029",
+          "key": "kit-http-0031",
           "chat_id": "{{chat:+12025550110}}",
           "body": "x"
         }
@@ -1675,7 +1776,7 @@
       },
       "body": {
         "json": {
-          "key": "kit-http-0030",
+          "key": "kit-http-0032",
           "chat_id": "{{chat:+12025550110}}",
           "body": "x"
         }
@@ -1695,7 +1796,7 @@
       },
       "body": {
         "json": {
-          "key": "kit-http-0031",
+          "key": "kit-http-0033",
           "chat_id": "{{chat:+12025550110}}",
           "body": "x"
         }
@@ -1713,7 +1814,7 @@
       "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0032",
+          "key": "kit-http-0034",
           "chat_id": "{{chat:+12025550110}}",
           "body": "x"
         }

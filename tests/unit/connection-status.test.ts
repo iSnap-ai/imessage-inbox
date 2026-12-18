@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IsnapBackend } from '@/lib/backend/isnap/backend';
 import { LineSync, type Runtime } from '@/lib/runtime';
 import { startJobs } from '@/lib/sync/jobs';
+import { reconcile } from '@/lib/sync/reconcile';
 import type { LiveStatus } from '@/lib/view';
 import { fakeIsnap, fail, FAKE_LINE, ok, type Handler } from '../../kit/conformance/fake-isnap/index';
 import { testDeps } from '../helpers/runtime';
@@ -193,5 +194,110 @@ describe('a reconcile that failed', () => {
     expect(calls(w, '/v1/chats')).toBe(0);
     await wait(FIVE_MINUTES);
     expect(calls(w, '/v1/chats')).toBeGreaterThan(0);
+  });
+});
+
+/** P-31: in webhook mode no stream reports a refused key, so the lines refresh does. */
+describe('a key iSnap refuses', () => {
+  const FIVE_MINUTES = 5 * 60_000;
+  const key = { refused: false };
+  const gate: Handler = () => (key.refused ? fail(401, 'unauthorized') : undefined);
+  beforeEach(() => void (key.refused = false));
+
+  it('webhook mode, at start: auth_error stays when the event source starts, until a refresh succeeds', async () => {
+    key.refused = true;
+    const w = start('webhook', gate);
+    await wait(60_000);
+    expect(w.status()).toEqual({ state: 'auth_error' });
+    expect(w.shown.map((s) => s.state)).not.toContain('webhooks');
+    key.refused = false;
+    await wait(FIVE_MINUTES);
+    expect(w.status()).toEqual({ state: 'webhooks' });
+    expect(w.rt.store.getState('last_synced_at')).not.toBeNull(); // and the reconcile that failed ran again
+  });
+
+  it.each(['job', 'reconcile'] as const)('webhook mode, later: a 401 on the lines refresh of a %s gives auth_error', async (from) => {
+    const w = start('webhook', gate);
+    await wait(60_000);
+    expect(w.status()).toEqual({ state: 'webhooks' });
+    key.refused = true;
+    if (from === 'reconcile') await reconcile(w.rt);
+    else await wait(FIVE_MINUTES);
+    expect(w.status()).toEqual({ state: 'auth_error' });
+    key.refused = false;
+    await wait(FIVE_MINUTES);
+    expect(w.status()).toEqual({ state: 'webhooks' });
+  });
+
+  it('webhook mode: another failure, or a 401 on another call, is not a refused key', async () => {
+    const w = start('webhook', first(`/v1/lines/${FAKE_LINE.id}/quota`, 1, () => fail(401, 'unauthorized')), first('/v1/lines/my', 3, () => fail(500, 'internal_error')));
+    await wait(60_000);
+    await expect(w.backend.lineQuota(FAKE_LINE.id)).rejects.toMatchObject({ status: 401 });
+    expect(w.shown.map((s) => s.state)).not.toContain('auth_error');
+  });
+
+  it('stream mode: the stream reports it, and a refused refresh later changes nothing', async () => {
+    const w = start('stream', (r) => (r.path === '/v1/lines/my' ? gate(r) : undefined));
+    const beat = setInterval(() => w.streams.at(-1)?.enqueue(new TextEncoder().encode('event: heartbeat\ndata: {}\n\n')), 10_000);
+    await wait(60_000);
+    key.refused = true;
+    await wait(FIVE_MINUTES);
+    expect(w.status()).toEqual({ state: 'live' });
+    clearInterval(beat);
+  });
+});
+
+describe('a pause in webhook mode', () => {
+  const times = (w: ReturnType<typeof start>, path: string) => w.requests.filter((r) => r.path === path).length;
+
+  it('the reconcile at start waits for its end', async () => {
+    const w = start('webhook', first('/v1/lines/my', 3, () => limited(20)));
+    await wait(40_100); // the third refusal: the source has started, the pause runs for 20 s more
+    expect(w.status()).toEqual({ state: 'webhooks' });
+    expect(w.rt.pausedUntil).toBeGreaterThan(Date.now());
+    await wait(19_000);
+    expect(w.requests.map((r) => r.path)).toEqual(['/v1/lines/my', '/v1/lines/my', '/v1/lines/my']);
+    await wait(2_000);
+    expect(w.rt.store.getState('last_synced_at')).not.toBeNull();
+  });
+
+  it('a feed poll that falls in it runs when it ends, and the interval starts again from there (P-57)', async () => {
+    const w = start('webhook');
+    const feed = '/v1/webhooks/events';
+    await wait(1_000);
+    expect(times(w, feed)).toBe(1);
+    await wait(250_000);
+    w.rt.pausedUntil = Date.now() + 100_000; // over the poll due at 300 s
+    await wait(99_000);
+    expect(times(w, feed)).toBe(1);
+    await wait(2_000);
+    expect(times(w, feed)).toBe(2);
+    await wait(298_000);
+    expect(times(w, feed)).toBe(2);
+    await wait(3_000);
+    expect(times(w, feed)).toBe(3);
+  });
+});
+
+describe('reconcile', () => {
+  it('runs one at a time, also when Next.js loaded its module twice (the jobs and the routes)', async () => {
+    const w = start('webhook');
+    await wait(1_000);
+    vi.resetModules();
+    const copy = await import('@/lib/sync/reconcile');
+    expect(copy.reconcile).not.toBe(reconcile);
+    const from = w.requests.length;
+    await Promise.all([reconcile(w.rt), copy.reconcile(w.rt)]);
+    const steps = w.requests.slice(from).map((r) => r.path);
+    expect(steps.filter((p) => p === '/v1/lines/my')).toHaveLength(2); // the second asks for one more run
+    expect(steps.indexOf('/v1/attention')).toBeLessThan(steps.lastIndexOf('/v1/lines/my'));
+  });
+
+  it('the first one reads every page of the chats that moved meanwhile (P-58)', async () => {
+    const chat = (n: number) => ({ id: `chat_Moved${String(n).padStart(20, '0')}`, line_id: FAKE_LINE.id, contact_handle: `+1202555${String(100 + n).padStart(4, '0')}`, is_group: false, member_count: null, outbound_number: null, last_message_at: '2026-12-01T10:00:00.000Z', health: null });
+    const pages: Record<string, unknown> = { first: { items: [chat(1)], has_more: true, next_cursor: 'p2' }, p2: { items: [chat(2)], has_more: true, next_cursor: 'p3' }, p3: { items: [chat(3)], has_more: false, next_cursor: null } };
+    const w = start('webhook', (r) => (r.path === '/v1/chats' && r.query.since ? ok(pages[r.query.cursor ?? 'first']) : undefined));
+    await wait(1_000);
+    expect(w.rt.store.listChats({}).items.map((c) => c.id).sort()).toEqual([chat(1).id, chat(2).id, chat(3).id]);
   });
 });

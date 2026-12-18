@@ -4,8 +4,9 @@ import type { RemoteChat } from '@/lib/backend/types';
 import type { CapabilityState, MessageView, ReactionView } from '@/lib/view';
 import { messageFromRemote } from './map';
 import { mergeMessage } from './status';
-import { isObj, isoMs, lineIdOf, messageData, obj, reactionData, str, typingData, type EventLike } from './parse';
+import { isObj, lineIdOf, messageData, obj, reactionData, str, typingData, type EventLike } from './parse';
 import { normalizeHandle } from '@/lib/phone';
+import { isoMs, stamp } from '@/lib/timestamps';
 import type { BusChange } from './bus';
 
 /**
@@ -83,7 +84,7 @@ function reduceMessage(store: Store, e: EventLike, facts: Facts, out: Reduced): 
   if (type === 'message.held') incoming.held_at = data.held_at ?? e.created_at;
 
   const merged = mergeMessage(prev, incoming);
-  if (prev?.held_at && !merged.held_at) merged.held_at = prev.held_at;
+  merged.held_at = incoming.held_at ?? prev?.held_at ?? null; // later snapshots keep it
   store.putMessage(merged);
   out.changes.push({ kind: 'message', id: merged.id });
   if (incoming.reactions.length > 0) {
@@ -248,7 +249,7 @@ function reduceBinding(store: Store, e: EventLike, out: Reduced): void {
   const handle = str(e.data, 'contact_handle');
   if (!lineId || !handle) return;
   // Any reason, known or not, is a release (I11).
-  const chatId = store.setBindingReleased(lineId, handle, str(e.data, 'released_at') ?? e.created_at);
+  const chatId = store.setBindingReleased(lineId, handle, stamp(str(e.data, 'released_at')) ?? e.created_at);
   if (chatId) out.changes.push({ kind: 'chat', id: chatId });
 }
 

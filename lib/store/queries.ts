@@ -15,6 +15,7 @@ import type {
 } from '@/lib/view';
 import { attentionEntry, pendingVariant } from '@/lib/events/map';
 import { normalizeHandle } from '@/lib/phone';
+import { stamp } from '@/lib/timestamps';
 
 /**
  * Every read and write of the local store. Methods are synchronous
@@ -39,12 +40,14 @@ const chatHealth = (h: RemoteChat['health']): ChatHealth | null =>
         status: h.status as ChatHealth['status'],
         reason: h.reason,
         unanswered_outbound: h.unanswered_outbound,
-        last_inbound_at: h.last_inbound_at,
-        last_outbound_at: h.last_outbound_at,
+        last_inbound_at: stamp(h.last_inbound_at),
+        last_outbound_at: stamp(h.last_outbound_at),
       }
     : null;
 
 const CHANGE_LOG_MAX = 10_000;
+/** The most changes a resume replays (P-28). */
+const RESUME_MAX = 2_000;
 
 export type ChatFilter = 'all' | 'unread' | 'health';
 
@@ -122,9 +125,17 @@ export class Store {
       .run(eventId, body, this.iso());
   }
 
+  /**
+   * The stored bodies to run now, oldest first: all but those that wait for a
+   * message of ours still queued or scheduled. However that message changed (a
+   * read, a cancel, a failure) or went, its event runs (P-49).
+   */
   inboxEvents(): { event_id: string; body: string }[] {
     return this.db
-      .prepare('SELECT event_id, body FROM inbox_events WHERE deferred_for IS NULL ORDER BY received_at')
+      .prepare(
+        `SELECT e.event_id, e.body FROM inbox_events e LEFT JOIN messages m ON m.id = e.deferred_for
+         WHERE m.id IS NULL OR m.status NOT IN ('queued', 'scheduled') ORDER BY e.received_at`,
+      )
       .all() as { event_id: string; body: string }[];
   }
 
@@ -132,7 +143,8 @@ export class Store {
     this.db.prepare('DELETE FROM inbox_events WHERE event_id = ?').run(eventId);
   }
 
-  deferEvent(eventId: string, body: string, messageId: string): void {
+  /** Keeps an event for later: until `messageId` is sent, or (null) for the next 60 s job. */
+  keepEvent(eventId: string, body: string, messageId: string | null): void {
     this.db
       .prepare(
         `INSERT INTO inbox_events (event_id, body, received_at, deferred_for) VALUES (?, ?, ?, ?)
@@ -141,12 +153,8 @@ export class Store {
       .run(eventId, body, this.iso(), messageId);
   }
 
-  takeDeferred(messageId: string): { event_id: string; body: string }[] {
-    const rows = this.db
-      .prepare('SELECT event_id, body FROM inbox_events WHERE deferred_for = ?')
-      .all(messageId) as { event_id: string; body: string }[];
-    this.db.prepare('DELETE FROM inbox_events WHERE deferred_for = ?').run(messageId);
-    return rows;
+  eventsWaitingFor(messageId: string): { event_id: string; body: string }[] {
+    return this.db.prepare('SELECT event_id, body FROM inbox_events WHERE deferred_for = ? ORDER BY received_at').all(messageId) as { event_id: string; body: string }[];
   }
 
   // ── change_log ────────────────────────────────────────────────────────────
@@ -159,13 +167,16 @@ export class Store {
     return seq;
   }
 
-  changesSince(seq: number): { seq: number; kind: string; entity_id: string }[] | 'too_old' {
-    const min = this.db.prepare('SELECT MIN(seq) AS min FROM change_log').get() as Row;
-    const minSeq = num(min.min);
-    if (minSeq !== null && seq < minSeq - 1) return 'too_old';
-    return this.db
-      .prepare('SELECT seq, kind, entity_id FROM change_log WHERE seq > ? ORDER BY seq LIMIT 2000')
-      .all(seq) as { seq: number; kind: string; entity_id: string }[];
+  /**
+   * The changes after a resume point, oldest first; `resync` when they cannot
+   * be told (P-28): the log no longer holds them, they are more than 2,000, or
+   * the point is past the end, so it belongs to another database.
+   */
+  changesSince(seq: number): { seq: number; kind: string; entity_id: string }[] | 'resync' {
+    const { min, max } = this.db.prepare('SELECT MIN(seq) AS min, MAX(seq) AS max FROM change_log').get() as { min: number | null; max: number | null };
+    if (seq > (max ?? 0) || (min !== null && seq < min - 1)) return 'resync';
+    const rows = this.db.prepare('SELECT seq, kind, entity_id FROM change_log WHERE seq > ? ORDER BY seq LIMIT ?').all(seq, RESUME_MAX + 1) as { seq: number; kind: string; entity_id: string }[];
+    return rows.length > RESUME_MAX ? 'resync' : rows;
   }
 
   /**
@@ -190,6 +201,7 @@ export class Store {
    *
    * The list is the truth for a line's protection: it replaces the state a
    * line.protection_changed left, whose follow-up may have been missed (P-38).
+   * A list without the key changes nothing: the state stays, whatever gave it.
    * `marks` is what protectionMarks() gave before the list was read: a line
    * whose mark moved since got its event meanwhile, and that state stays.
    */
@@ -198,7 +210,8 @@ export class Store {
     const ids = new Set(lines.map((l) => l.id));
     const changed: string[] = [];
     const current = this.protectionMarks();
-    for (const line of lines) {
+    for (const listed of lines) {
+      const line: RemoteLine = { ...listed, protection: listed.protection ?? this.remoteLine(listed.id)?.protection ?? null };
       this.db
         .prepare(
           `INSERT INTO lines (id, data, in_list, first_seen_at) VALUES (?, ?, 1, ?)
@@ -206,7 +219,7 @@ export class Store {
         )
         .run(line.id, JSON.stringify(line), now);
       const moved = marks !== undefined && (marks.get(line.id) ?? null) !== (current.get(line.id) ?? null);
-      if (line.protection && !moved) this.db.prepare('UPDATE lines SET protection = NULL WHERE id = ?').run(line.id);
+      if (listed.protection && !moved) this.db.prepare('UPDATE lines SET protection = NULL WHERE id = ?').run(line.id);
       changed.push(line.id);
     }
     const left = this.db.prepare('SELECT id FROM lines WHERE in_list = 1').all() as { id: string }[];
@@ -374,7 +387,7 @@ export class Store {
       inbound_only: Boolean(data.inbound_only),
       capabilities,
       status: data.status,
-      cancel_at: data.cancel_at ?? null,
+      cancel_at: stamp(data.cancel_at),
       pending_variant: pendingVariant(data.pending_variant),
       label,
       health_score: data.health_score
@@ -449,7 +462,7 @@ export class Store {
         is_group: isGroup,
         member_count: chat.member_count ?? null,
         outbound_number: chat.outbound_number ?? null,
-        last_message_at: chat.last_message_at,
+        last_message_at: stamp(chat.last_message_at),
         health: health ? JSON.stringify(health) : null,
       });
     if (isGroup !== 1) this.setChatKey(chat.line_id, handleNorm, chat.id);
@@ -526,10 +539,18 @@ export class Store {
     if (q.filter === 'unread') where.push('c.unread > 0');
     if (q.filter === 'health') where.push(`json_extract(c.health, '$.status') IN ('at_risk', 'critical', 'opted_out')`);
     if (q.search && q.search.trim()) {
-      where.push('(LOWER(ct.contact_name) LIKE @term OR c.contact_handle LIKE @digits OR c.handle_norm LIKE @digits)');
-      const term = q.search.trim().toLowerCase();
-      params.term = `%${term}%`;
-      params.digits = `%${term.replace(/[^\d+@a-z.]/g, '')}%`;
+      // LIKE folds A to Z only, so a name in another alphabet is tried as typed too.
+      const typed = q.search.trim();
+      const term = typed.toLowerCase();
+      const digits = term.replace(/[^\d+@a-z.]/g, '');
+      const by = ['ct.contact_name LIKE @typed', 'ct.contact_name LIKE @term'];
+      Object.assign(params, { typed: `%${typed}%`, term: `%${term}%` });
+      // Nothing left for the handle (李, Жанна): names only. '%%' would match every chat.
+      if (digits) {
+        by.push('c.contact_handle LIKE @digits', 'c.handle_norm LIKE @digits');
+        params.digits = `%${digits}%`;
+      }
+      where.push(`(${by.join(' OR ')})`);
     }
     const cursor = decodeCursor(q.cursor);
     if (cursor) {
@@ -786,13 +807,15 @@ export class Store {
 
   // ── pending_sends ─────────────────────────────────────────────────────────
   /** Records a send by key. `retry`: the key was seen before (Try again). */
-  recordPendingSend(key: string, lineId: string, to: string, bodyHash: string): { sameBody: boolean; retry: boolean } {
-    const row = this.db.prepare('SELECT body_hash FROM pending_sends WHERE idempotency_key = ?').get(key) as Row | undefined;
-    if (row) return { sameBody: row.body_hash === bodyHash, retry: true };
+  /** Records a send. `firstAt`: when the first attempt with this key began, for a retry too (P-42). */
+  recordPendingSend(key: string, lineId: string, to: string, bodyHash: string): { sameBody: boolean; retry: boolean; firstAt: string } {
+    const row = this.db.prepare('SELECT body_hash, created_at FROM pending_sends WHERE idempotency_key = ?').get(key) as Row | undefined;
+    if (row) return { sameBody: row.body_hash === bodyHash, retry: true, firstAt: String(row.created_at) };
+    const firstAt = this.iso();
     this.db
       .prepare('INSERT INTO pending_sends (idempotency_key, line_id, to_handle, body_hash, state, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(key, lineId, normalizeHandle(to), bodyHash, 'sending', this.iso());
-    return { sameBody: true, retry: false };
+      .run(key, lineId, normalizeHandle(to), bodyHash, 'sending', firstAt);
+    return { sameBody: true, retry: false, firstAt };
   }
 
   settlePendingSend(key: string, state: string, messageId: string | null): void {

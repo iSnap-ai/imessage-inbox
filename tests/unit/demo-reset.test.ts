@@ -13,7 +13,7 @@ describe('demo reset', () => {
     await resetDemo();
     expect(await ids()).toEqual(first);
     const store = getRuntime().store;
-    expect(store.changesSince(1)).toBe('too_old');
+    expect(store.changesSince(1)).toBe('resync');
     expect(store.lastSeq()).toBeGreaterThan(lastBefore);
   });
 });

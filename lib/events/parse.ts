@@ -1,4 +1,5 @@
 import type { RemoteMessage } from '@/lib/backend/types';
+import { stamp } from '@/lib/timestamps';
 
 /**
  * Hand-written run-time guards for the event fields the reducer reads
@@ -19,16 +20,6 @@ type Obj = Record<string, unknown>;
 
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const s = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
-
-/**
- * A timestamp as it is stored and served: UTC with milliseconds (P-62). iSnap
- * says ISO 8601 in UTC and no more for some fields, so any precision or offset
- * is read. Null for text that is not a date.
- */
-export function isoMs(v: string | null): string | null {
-  const at = v === null ? NaN : Date.parse(v);
-  return Number.isNaN(at) ? null : new Date(at).toISOString();
-}
 
 /**
  * The line an event belongs to: `data.line_id`, `data.message.line_id`, or
@@ -62,6 +53,7 @@ export function messageData(e: EventLike): MessageEventData | null {
   if (m.direction !== 'inbound' && m.direction !== 'outbound') return null;
   const message: RemoteMessage = {
     ...(m as unknown as RemoteMessage),
+    created_at: stamp(m.created_at as string),
     to: typeof m.to === 'string' ? m.to : '',
     from: typeof m.from === 'string' ? m.from : '',
     body: typeof m.body === 'string' ? m.body : null,
@@ -79,11 +71,11 @@ export function messageData(e: EventLike): MessageEventData | null {
     message,
     chat_id: s(d.chat_id),
     contact_name: s(d.contact_name),
-    received_at: s(d.received_at),
+    received_at: stamp(s(d.received_at)),
     origin,
     fallback_service: s(d.fallback_service),
-    triggered_at: s(d.triggered_at),
-    held_at: s(d.held_at),
+    triggered_at: stamp(s(d.triggered_at)),
+    held_at: stamp(s(d.held_at)),
   };
 }
 
@@ -112,7 +104,7 @@ export function reactionData(e: EventLike): ReactionEventData | null {
     direction,
     // Narrow on direction: from_handle exists only inbound, actor_handle only outbound.
     handle: direction === 'inbound' ? s(d.from_handle) : s(d.actor_handle),
-    at: s(d.received_at) ?? s(d.added_at) ?? s(d.removed_at),
+    at: stamp(s(d.received_at) ?? s(d.added_at) ?? s(d.removed_at)),
   };
 }
 
@@ -130,7 +122,7 @@ export function typingData(e: EventLike): TypingEventData | null {
     chat_id: d.chat_id as string,
     line_id: d.line_id as string,
     from_handle: s(d.from_handle),
-    at: s(d.started_at) ?? s(d.stopped_at) ?? e.created_at,
+    at: stamp(s(d.started_at) ?? s(d.stopped_at) ?? e.created_at),
   };
 }
 

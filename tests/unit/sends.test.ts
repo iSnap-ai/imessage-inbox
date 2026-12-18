@@ -109,4 +109,28 @@ describe('sends (§4.8)', () => {
     const r = await send(rt, { key: 'retry-key-001', chat_id: 'chat_TestChat00000000000000001', body: 'Hi' });
     expect(r.message.id).toBe('msg_Found0000000000000000001');
   });
+
+  it('looks from 60 s before the first attempt with the key, however late the retry is (P-42)', async () => {
+    let now = Date.parse('2026-12-01T10:00:00.000Z');
+    const store = new Store(openDatabase(null), () => now);
+    store.saveLineList([line()]);
+    store.upsertChat(chat());
+    const since: (string | undefined)[] = [];
+    const answers = [connectionError(), connectionError('timeout'), new BackendError({ status: 403, code: 'line_not_active' })];
+    const { rt } = runtime({
+      send: async () => {
+        throw answers.shift();
+      },
+      listMessages: async (q) => (since.push(q.since), { items: [accepted('msg_Found0000000000000000002', 'retry-key-002')], next_cursor: null }),
+    });
+    const late = { ...rt, store } as Runtime;
+    const draft = { key: 'retry-key-002', chat_id: 'chat_TestChat00000000000000001', body: 'Hi' };
+    for (const minutes of [0, 10]) {
+      now += minutes * 60_000;
+      await expect(send(late, draft)).rejects.toMatchObject({ kind: 'connection' });
+    }
+    now += 20 * 60_000;
+    expect((await send(late, draft)).message.id).toBe('msg_Found0000000000000000002');
+    expect(since).toEqual(['2026-12-01T09:59:00.000Z']);
+  });
 });

@@ -23,5 +23,11 @@ export const POST = handle(async (req: Request) => {
     cancel_on_reply: 'boolean',
     contact_origin: 'string',
   });
+  if (body.effect) {
+    // Its two fields, like the rest of the body: any other is ignored (P-8).
+    const { type, name } = body.effect;
+    checkFields({ type, name }, { type: 'string', name: 'string' }, 'effect.');
+    body.effect = { type, name } as SendRequest['effect'];
+  }
   return json(await send(getRuntime(), body), 202);
 });

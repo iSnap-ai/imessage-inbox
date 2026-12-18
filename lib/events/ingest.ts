@@ -1,6 +1,7 @@
 import 'server-only';
 import type { Store } from '@/lib/store/queries';
 import type { RemoteChat, RemoteMessage } from '@/lib/backend/types';
+import { errCode } from '@/lib/backend/errors';
 import {
   isBindingEvent,
   isLineEvent,
@@ -13,6 +14,7 @@ import {
   type WebhookEventBase,
 } from '@/lib/backend/isnap/events';
 import { log } from '@/lib/log';
+import { stamp } from '@/lib/timestamps';
 import type { Bus, BusChange } from './bus';
 import { lineIdOf, messageData, reactionData, type EventLike, type MessageEventData } from './parse';
 import { reduce, type Facts } from './reducer';
@@ -30,6 +32,9 @@ import { reduce, type Facts } from './reducer';
  * 6. In ONE transaction: insert event_id into events_seen (a conflict means a
  *    duplicate: stop), reduce, append to change_log.
  * 7. Publish to the bus. Log only the type and ids.
+ *
+ * `deferred`: the event is kept in inbox_events (I12) and runs again later.
+ * Whoever runs a stored body deletes its row afterwards: see processStored.
  */
 
 export interface IngestDeps {
@@ -60,9 +65,23 @@ export async function ingestRaw(raw: string, deps: IngestDeps): Promise<IngestRe
   return ingestEvent(event, raw, deps);
 }
 
+/**
+ * Runs an event body held in inbox_events: a webhook after its 204, one left
+ * from before, or one that was kept. The row goes only once the event has been
+ * processed: it stays when the pipeline keeps it (again), and when it fails,
+ * and the 60 s job runs it again (P-49, P-53). Never throws.
+ */
+export async function processStored(row: { event_id: string; body: string }, deps: IngestDeps): Promise<void> {
+  try {
+    if ((await ingestRaw(row.body, deps)) !== 'deferred') deps.store.deleteInboxEvent(row.event_id);
+  } catch (e) {
+    log.warn('stored event failed', { event_id: row.event_id, code: errCode(e) });
+  }
+}
+
 export async function ingestEvent(event: WebhookEventBase, raw: string, deps: IngestDeps): Promise<IngestResult> {
   const { store } = deps;
-  const e = event as EventLike;
+  const e: EventLike = { ...(event as EventLike), created_at: stamp(event.created_at) };
   const type = event.event_type;
   if (store.isSeen(event.event_id)) return 'duplicate';
   log.info('event', { event_type: type, event_id: event.event_id });
@@ -113,17 +132,14 @@ export async function ingestEvent(event: WebhookEventBase, raw: string, deps: In
       facts.chat = await deps.getChat(data.chat_id).catch(() => null);
     }
     if (fromDevice) {
-      const check = await deviceCopyCheck(store, data, deps);
-      if (typeof check === 'object') {
-        store.deferEvent(event.event_id, raw, check.waitFor);
-        return 'deferred';
-      }
+      const check = await deviceCopyCheck(store, data, deps, event.event_id, raw);
+      if (check === 'deferred') return 'deferred';
       facts.deviceCopy = check === 'copy';
     }
   }
 
   const applied = store.tx(() => {
-    if (!store.markSeen(event.event_id, type, event.created_at)) return null;
+    if (!store.markSeen(e.event_id, type, e.created_at)) return null;
     const reduced = reduce(store, e, facts);
     const seen = new Set<string>();
     const logged: { seq: number; change: BusChange }[] = [];
@@ -148,7 +164,7 @@ export async function ingestEvent(event: WebhookEventBase, raw: string, deps: In
   }
   // I12: device reports that waited for one of our messages to be sent.
   for (const id of effects.becameSent) {
-    for (const deferred of store.takeDeferred(id)) await ingestRaw(deferred.body, deps);
+    for (const row of store.eventsWaitingFor(id)) await processStored(row, deps);
   }
   return 'applied';
 }
@@ -182,18 +198,25 @@ function droppedByOwnedSince(store: Store, e: EventLike, lineId: string): boolea
 /**
  * I12 duplicate-copy check, for every device-typed message.sent whose `to`
  * and body match an API message of ours, whatever its status. If ours is not
- * yet sent, wait until it is. Then getMessage(device message id): a 404 means
- * the device message was a copy of ours.
+ * yet sent, the event waits for it. Then getMessage(device message id): a 404
+ * means the device message was a copy of ours. Any other failure decides
+ * nothing: the event is kept, waiting for no message, and the 60 s job runs it
+ * again. (No await between the status and the row: ours cannot become sent in
+ * between, with nobody left to run the event.)
  */
-async function deviceCopyCheck(
-  store: Store,
-  data: MessageEventData,
-  deps: IngestDeps,
-): Promise<'copy' | 'not_copy' | { waitFor: string }> {
+async function deviceCopyCheck(store: Store, data: MessageEventData, deps: IngestDeps, eventId: string, raw: string): Promise<'copy' | 'not_copy' | 'deferred'> {
   const ours = store.apiCopiesOf(data.message.line_id, data.message.to, data.message.body);
   if (ours.length === 0) return 'not_copy';
   const waiting = ours.find((m) => m.status === 'queued' || m.status === 'scheduled');
-  if (waiting) return { waitFor: waiting.id };
-  const found = await deps.getMessage(data.message.id);
-  return found === null ? 'copy' : 'not_copy';
+  if (waiting) {
+    store.keepEvent(eventId, raw, waiting.id);
+    return 'deferred';
+  }
+  try {
+    return (await deps.getMessage(data.message.id)) === null ? 'copy' : 'not_copy';
+  } catch (e) {
+    log.warn('device message not checked', { event_id: eventId, message_id: data.message.id, code: errCode(e) });
+    store.keepEvent(eventId, raw, null);
+    return 'deferred';
+  }
 }

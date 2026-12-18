@@ -1,5 +1,5 @@
 {
-  "note": "Golden cases for the event pipeline with the clock fixed at now. Load store into empty tables of kit/schema.sql (each row as given; JSON columns hold the shapes PORTING.md names), then process event exactly as delivered. remote lists what GET /v1/chats/{id} and GET /v1/messages/{id} answer (a fetched chat has the full iSnap health, rule included, and its patch only the fields of the ChatHealth view); any other id answers 404. expect.result is the outcome (applied, duplicate, ignored, out_of_scope, dropped, deferred or rejected); change_log the rows appended (seq from 1); patches what the browser live channel sends, in order (seq null: a frame with no id); calls the line-list refreshes, attention refreshes, chat reads and message reads the pipeline made, counting the refreshes it asks for after its transaction (PORTING.md P-47 step 8): they are requested, not awaited, so let them start before reading the counts (the reference waits one turn of its event loop); events_seen and inbox_events the rows afterwards.",
+  "note": "Golden cases for the event pipeline with the clock fixed at now. Load store into empty tables of kit/schema.sql (each row as given; JSON columns hold the shapes PORTING.md names), then process event exactly as delivered. remote lists what GET /v1/chats/{id} and GET /v1/messages/{id} answer (a fetched chat has the full iSnap health, rule included, and its patch only the fields of the ChatHealth view); any other id answers 404, and a message id listed in remote.fails answers 503 (a read that fails with anything but a 404). expect.result is the outcome (applied, duplicate, ignored, out_of_scope, dropped, deferred or rejected; deferred is an event kept in inbox_events to run again, with or without deferred_for: whoever runs a stored body deletes its row afterwards, except then); change_log the rows appended (seq from 1); patches what the browser live channel sends, in order (seq null: a frame with no id); calls the line-list refreshes, attention refreshes, chat reads and message reads the pipeline made, counting the refreshes it asks for after its transaction (PORTING.md P-47 step 8): they are requested, not awaited, so let them start before reading the counts (the reference waits one turn of its event loop); events_seen and inbox_events the rows afterwards.",
   "tables": [
     "events_seen",
     "inbox_events",
@@ -23,7 +23,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -196,7 +196,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -363,7 +363,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -523,7 +523,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -718,7 +718,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -793,7 +793,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -980,7 +980,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -1167,7 +1167,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -1354,7 +1354,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -1541,7 +1541,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -1728,7 +1728,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -1876,7 +1876,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -2001,7 +2001,7 @@
                 "queue_info": null,
                 "origin": null,
                 "fallback": null,
-                "held_at": null,
+                "held_at": "2026-12-01T10:00:03.000Z",
                 "sender_name": null
               }
             }
@@ -2067,7 +2067,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -2180,7 +2180,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -2293,7 +2293,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -2410,7 +2410,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -2495,7 +2495,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -2611,7 +2611,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -2740,7 +2740,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"byod_imessage\",\"byod\":true,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"byod_imessage\",\"byod\":true,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -2864,7 +2864,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"\",\"billing_tier\":\"shared_imessage\",\"byod\":false,\"shared\":true,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"\",\"billing_tier\":\"shared_imessage\",\"byod\":false,\"shared\":true,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -2976,7 +2976,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -3051,7 +3051,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -3126,7 +3126,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -3201,7 +3201,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -3276,7 +3276,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": "2026-12-01T10:00:03.000Z",
@@ -3351,7 +3351,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": "2026-12-01T10:00:09.000Z",
@@ -3524,7 +3524,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -3615,7 +3615,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -3832,7 +3832,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -3929,7 +3929,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -4118,13 +4118,674 @@
       }
     },
     {
+      "name": "a device message whose match was cancelled is run again by the job: iSnap knows it, so it is stored",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "cancelled",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"cancelled\",\"service\":null,\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":\"2026-12-01T10:00:01.000Z\",\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {
+          "msg_KitIngest00000000000000021": {
+            "id": "msg_KitIngest00000000000000021",
+            "line_id": "line_KitIngest00000000000000001",
+            "direction": "outbound",
+            "kind": "message",
+            "to": "+12025550110",
+            "from": "+12025550100",
+            "body": "See you at 3",
+            "channel": "auto",
+            "service": "iMessage",
+            "status": "sent",
+            "reply_to_message_id": null,
+            "metadata": null,
+            "attachments": [],
+            "reactions": [],
+            "scheduled_for": null,
+            "schedule_reason": null,
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "queued_at": "2026-12-01T10:00:00.000Z",
+            "sent_at": "2026-12-01T10:00:02.000Z",
+            "delivered_at": null,
+            "read_at": null,
+            "failed_at": null,
+            "cancelled_at": null,
+            "error_code": null,
+            "error_message": null
+          }
+        }
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000137\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000021\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"origin\":\"device\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000021",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000021",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "outbound",
+                "kind": "message",
+                "from": "+12025550100",
+                "to": "+12025550110",
+                "body": "See you at 3",
+                "status": "sent",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:00.000Z",
+                "queued_at": "2026-12-01T10:00:00.000Z",
+                "sent_at": "2026-12-01T10:00:02.000Z",
+                "delivered_at": null,
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": null,
+                "queue_info": null,
+                "origin": "device",
+                "fallback": null,
+                "held_at": null,
+                "sender_name": null
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:00.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 0,
+                "last_read_at": null,
+                "contact_name": null,
+                "preview": {
+                  "body": "See you at 3",
+                  "direction": "outbound",
+                  "has_attachment": false,
+                  "status": "sent",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": [
+            "msg_KitIngest00000000000000021"
+          ]
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000137",
+            "event_type": "message.sent",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "a device message iSnap could not be asked about (503): kept for the next job, neither stored nor dropped",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000002",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "sent",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000002\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"sent\",\"service\":\"iMessage\",\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:01.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {},
+        "fails": [
+          "msg_KitIngest00000000000000021"
+        ]
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000138\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000021\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"origin\":\"device\"}}",
+      "expect": {
+        "result": "deferred",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": [
+            "msg_KitIngest00000000000000021"
+          ]
+        },
+        "events_seen": [],
+        "inbox_events": [
+          {
+            "event_id": "evt_KitIngest0000000000000138",
+            "body": "{\"event_id\":\"evt_KitIngest0000000000000138\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000021\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"origin\":\"device\"}}",
+            "received_at": "2026-12-01T10:00:10.000Z",
+            "deferred_for": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "the same for one that had waited for ours: it waits for no message any more",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "inbox_events": [
+          {
+            "event_id": "evt_KitIngest0000000000000139",
+            "body": "{\"event_id\":\"evt_KitIngest0000000000000139\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000021\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"origin\":\"device\"}}",
+            "received_at": "2026-12-01T10:00:10.000Z",
+            "deferred_for": "msg_KitIngest00000000000000002"
+          }
+        ],
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "msg_KitIngest00000000000000002",
+            "line_id": "line_KitIngest00000000000000001",
+            "chat_id": "chat_KitIngest00000000000000001",
+            "direction": "outbound",
+            "handle_norm": "+12025550110",
+            "status": "sent",
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "body": "See you at 3",
+            "inbox_send_id": "kit-ingest-key-0001",
+            "data": "{\"id\":\"msg_KitIngest00000000000000002\",\"line_id\":\"line_KitIngest00000000000000001\",\"chat_id\":\"chat_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"from\":\"+12025550100\",\"to\":\"+12025550110\",\"body\":\"See you at 3\",\"status\":\"sent\",\"service\":\"iMessage\",\"effect\":null,\"reply_to_message_id\":null,\"use_typing_indicator\":false,\"system\":false,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"reply_lane\":false,\"priority\":false,\"cancel_on_reply\":false,\"ignore_quiet_hours\":false,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:01.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null,\"content_retained\":null,\"reason_detail\":null,\"sender_in_contacts\":null,\"inbox_send_id\":\"kit-ingest-key-0001\",\"queue_info\":null,\"origin\":null,\"fallback\":null,\"held_at\":null,\"sender_name\":null}"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {},
+        "fails": [
+          "msg_KitIngest00000000000000021"
+        ]
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000139\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000021\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"origin\":\"device\"}}",
+      "expect": {
+        "result": "deferred",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": [
+            "msg_KitIngest00000000000000021"
+          ]
+        },
+        "events_seen": [],
+        "inbox_events": [
+          {
+            "event_id": "evt_KitIngest0000000000000139",
+            "body": "{\"event_id\":\"evt_KitIngest0000000000000139\",\"event_type\":\"message.sent\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000021\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"sent\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T10:00:00.000Z\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":\"2026-12-01T10:00:02.000Z\",\"delivered_at\":null,\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"origin\":\"device\"}}",
+            "received_at": "2026-12-01T10:00:10.000Z",
+            "deferred_for": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "times in another valid form (an offset, no fraction) are stored in UTC with milliseconds",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": null,
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000140\",\"event_type\":\"message.received\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000011\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"inbound\",\"kind\":\"message\",\"to\":\"+12025550100\",\"from\":\"+12025550110\",\"body\":\"Running late\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"delivered\",\"reply_to_message_id\":null,\"metadata\":null,\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T12:00:04+02:00\",\"queued_at\":null,\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:04Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null},\"chat_id\":\"chat_KitIngest00000000000000001\",\"contact_name\":\"Avery Example\",\"received_at\":\"2026-12-01T12:00:04+02:00\"}}",
+      "expect": {
+        "result": "applied",
+        "change_log": [
+          {
+            "seq": 1,
+            "kind": "message",
+            "entity_id": "msg_KitIngest00000000000000011",
+            "at": "2026-12-01T10:00:10.000Z"
+          },
+          {
+            "seq": 2,
+            "kind": "chat",
+            "entity_id": "chat_KitIngest00000000000000001",
+            "at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "patches": [
+          {
+            "seq": 1,
+            "patch": {
+              "type": "message.upsert",
+              "message": {
+                "id": "msg_KitIngest00000000000000011",
+                "line_id": "line_KitIngest00000000000000001",
+                "chat_id": "chat_KitIngest00000000000000001",
+                "direction": "inbound",
+                "kind": "message",
+                "from": "+12025550110",
+                "to": "+12025550100",
+                "body": "Running late",
+                "status": "delivered",
+                "service": "iMessage",
+                "effect": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "system": false,
+                "attachments": [],
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reply_lane": false,
+                "priority": false,
+                "cancel_on_reply": false,
+                "ignore_quiet_hours": false,
+                "created_at": "2026-12-01T10:00:04.000Z",
+                "queued_at": null,
+                "sent_at": null,
+                "delivered_at": "2026-12-01T10:00:04.000Z",
+                "read_at": null,
+                "failed_at": null,
+                "cancelled_at": null,
+                "error_code": null,
+                "error_message": null,
+                "content_retained": null,
+                "reason_detail": null,
+                "sender_in_contacts": null,
+                "inbox_send_id": null,
+                "queue_info": null,
+                "origin": null,
+                "fallback": null,
+                "held_at": null,
+                "sender_name": "Avery Example"
+              }
+            }
+          },
+          {
+            "seq": 2,
+            "patch": {
+              "type": "chat.upsert",
+              "chat": {
+                "id": "chat_KitIngest00000000000000001",
+                "line_id": "line_KitIngest00000000000000001",
+                "contact_handle": "+12025550110",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:04.000Z",
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": null,
+                  "last_outbound_at": "2026-12-01T10:00:00.000Z"
+                },
+                "unread": 1,
+                "last_read_at": null,
+                "contact_name": "Avery Example",
+                "preview": {
+                  "body": "Running late",
+                  "direction": "inbound",
+                  "has_attachment": false,
+                  "status": "delivered",
+                  "service": "iMessage",
+                  "system": false
+                },
+                "last_service": "iMessage",
+                "binding_released_at": null,
+                "hidden_by_owned_since": false
+              }
+            }
+          }
+        ],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000140",
+            "event_type": "message.received",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
+      "name": "owned_since is compared as a time: 12:00:01+02:00 is before 10:00:03Z",
+      "now": "2026-12-01T10:00:10.000Z",
+      "store": {
+        "lines": [
+          {
+            "id": "line_KitIngest00000000000000001",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
+            "in_list": 1,
+            "left_list_at": null,
+            "owned_since": "2026-12-01T10:00:03.000Z",
+            "protection": null,
+            "protection_changed_at": null,
+            "phone_changed_at": null,
+            "capabilities": null,
+            "apple_id_flagged": 0,
+            "last_event": null,
+            "last_event_at": null,
+            "ended_at": null,
+            "first_seen_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "chats": [
+          {
+            "id": "chat_KitIngest00000000000000001",
+            "line_id": "line_KitIngest00000000000000001",
+            "contact_handle": "+12025550110",
+            "handle_norm": "+12025550110",
+            "is_group": 0,
+            "member_count": null,
+            "outbound_number": null,
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "health": "{\"status\":\"healthy\",\"reason\":null,\"unanswered_outbound\":0,\"last_inbound_at\":null,\"last_outbound_at\":\"2026-12-01T10:00:00.000Z\"}",
+            "unread": 0,
+            "last_read_at": null,
+            "remote_cursor": null,
+            "remote_done": 0,
+            "binding_released_at": null,
+            "last_service": null
+          }
+        ],
+        "chat_keys": [
+          {
+            "line_id": "line_KitIngest00000000000000001",
+            "handle_norm": "+12025550110",
+            "chat_id": "chat_KitIngest00000000000000001"
+          }
+        ]
+      },
+      "remote": {
+        "chats": {},
+        "messages": {}
+      },
+      "event": "{\"event_id\":\"evt_KitIngest0000000000000141\",\"event_type\":\"message.delivered\",\"api_version\":\"v1\",\"created_at\":\"2026-12-01T10:00:05.000Z\",\"trace_id\":\"0123456789abcdef0123456789abcdef\",\"data\":{\"metadata\":null,\"line_metadata\":null,\"message\":{\"id\":\"msg_KitIngest00000000000000001\",\"line_id\":\"line_KitIngest00000000000000001\",\"direction\":\"outbound\",\"kind\":\"message\",\"to\":\"+12025550110\",\"from\":\"+12025550100\",\"body\":\"See you at 3\",\"channel\":\"auto\",\"service\":\"iMessage\",\"status\":\"delivered\",\"reply_to_message_id\":null,\"metadata\":{\"inbox_send_id\":\"kit-ingest-key-0001\"},\"attachments\":[],\"reactions\":[],\"scheduled_for\":null,\"schedule_reason\":null,\"created_at\":\"2026-12-01T12:00:01+02:00\",\"queued_at\":\"2026-12-01T10:00:00.000Z\",\"sent_at\":null,\"delivered_at\":\"2026-12-01T10:00:02.000Z\",\"read_at\":null,\"failed_at\":null,\"cancelled_at\":null,\"error_code\":null,\"error_message\":null}}}",
+      "expect": {
+        "result": "dropped",
+        "change_log": [],
+        "patches": [],
+        "calls": {
+          "refresh_lines": 0,
+          "refresh_attention": 0,
+          "get_chat": [],
+          "get_message": []
+        },
+        "events_seen": [
+          {
+            "event_id": "evt_KitIngest0000000000000141",
+            "event_type": "message.delivered",
+            "received_at": "2026-12-01T10:00:05.000Z",
+            "processed_at": "2026-12-01T10:00:10.000Z"
+          }
+        ],
+        "inbox_events": []
+      }
+    },
+    {
       "name": "a message event missing fields the reducer needs is ignored",
       "now": "2026-12-01T10:00:10.000Z",
       "store": {
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -4199,7 +4860,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -4267,7 +4928,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -4454,7 +5115,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"byod_imessage\",\"byod\":true,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"byod_imessage\",\"byod\":true,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -4570,7 +5231,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -4691,7 +5352,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,
@@ -4812,7 +5473,7 @@
         "lines": [
           {
             "id": "line_KitIngest00000000000000001",
-            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\"}",
+            "data": "{\"id\":\"line_KitIngest00000000000000001\",\"phone_number\":\"+12025550100\",\"billing_tier\":\"rental_iphone\",\"byod\":false,\"shared\":false,\"test_line\":false,\"inbound_only\":false,\"capabilities\":[\"imessage\",\"sms\"],\"status\":\"active\",\"cancel_at\":null,\"pending_variant\":null,\"metadata\":null,\"health_score\":null,\"created_at\":\"2026-11-01T00:00:00.000Z\",\"protection\":null}",
             "in_list": 1,
             "left_list_at": null,
             "owned_since": null,

@@ -1,11 +1,12 @@
 import 'server-only';
 import { getEnv, type Env } from '@/lib/env';
-import { openDatabase } from '@/lib/store/db';
+import { databaseFile, openDatabase } from '@/lib/store/db';
 import { Store } from '@/lib/store/queries';
 import { Bus, type BusChange } from '@/lib/events/bus';
 import type { IngestDeps } from '@/lib/events/ingest';
 import type { InboxBackend } from '@/lib/backend/types';
 import { createBackend } from '@/lib/backend';
+import { errCode, isBackendError } from '@/lib/backend/errors';
 import { log } from '@/lib/log';
 
 /**
@@ -24,6 +25,10 @@ export interface Runtime {
   pausedUntil: number;
   /** The last reconcile failed (§4.6): the 5-minute job runs another. False during a run. */
   reconcileFailed: boolean;
+  /** The reconcile that is running, if any. Here, not in its module: Next.js loads that twice (the jobs, the routes). */
+  reconciling: { run: Promise<void>; again: boolean } | null;
+  /** Webhook mode: the last read of the lines got a 401 (P-31). */
+  keyRefused: boolean;
   stopJobs: (() => void) | null;
   publish(changes: BusChange[]): void;
 }
@@ -43,7 +48,11 @@ export class LineSync {
     this.inflight = (async () => {
       const rt = this.rt();
       const marks = rt.store.protectionMarks();
-      const lines = await rt.backend.listLines();
+      const lines = await rt.backend.listLines().catch((e) => {
+        if (isBackendError(e) && e.status === 401) this.keyRefused(true);
+        throw e;
+      });
+      this.keyRefused(false);
       const shown = rt.env.lineIds.length > 0 ? lines.filter((l) => rt.env.lineIds.includes(l.id)) : lines;
       const changed = rt.store.tx(() => rt.store.saveLineList(shown, marks));
       // The health of each BYOD line (its device features drive the gates),
@@ -65,6 +74,17 @@ export class LineSync {
     return this.inflight;
   }
 
+  /**
+   * P-31: in webhook mode no stream reports a key that iSnap refuses, so this
+   * read does, whoever asked for it: auth_error until a read succeeds.
+   */
+  private keyRefused(refused: boolean): void {
+    const rt = this.rt();
+    if (rt.env.mode !== 'live' || rt.env.events !== 'webhook' || rt.keyRefused === refused) return;
+    rt.keyRefused = refused;
+    rt.bus.publish({ type: 'status', status: { state: refused ? 'auth_error' : 'webhooks' } });
+  }
+
   async refreshAttention(): Promise<void> {
     const rt = this.rt();
     const entries = await rt.backend.attention();
@@ -75,7 +95,7 @@ export class LineSync {
   }
 }
 
-function createRuntime(env: Env, bus = new Bus(), db = openDatabase(env.dataDir)): Runtime {
+function createRuntime(env: Env, bus = new Bus(), db = openDatabase(env.dataDir, databaseFile(env.mode))): Runtime {
   const store = new Store(db);
   const backend = createBackend(env);
   const rt: Runtime = {
@@ -85,6 +105,8 @@ function createRuntime(env: Env, bus = new Bus(), db = openDatabase(env.dataDir)
     backend,
     pausedUntil: 0,
     reconcileFailed: false,
+    reconciling: null,
+    keyRefused: false,
     stopJobs: null,
     lines: undefined as unknown as LineSync,
     deps: undefined as unknown as IngestDeps,
@@ -109,9 +131,7 @@ function createRuntime(env: Env, bus = new Bus(), db = openDatabase(env.dataDir)
   return rt;
 }
 
-export function errCode(e: unknown): string {
-  return typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : 'error';
-}
+export { errCode };
 
 const g = globalThis as unknown as { __inboxRuntime?: Runtime };
 

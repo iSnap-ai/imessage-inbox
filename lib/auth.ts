@@ -34,8 +34,8 @@ export async function createSession(secret: string, now = Date.now()): Promise<s
 
 export async function verifySession(token: string | undefined, secret: string, now = Date.now()): Promise<boolean> {
   if (!token) return false;
-  const [expires, sig] = token.split('.');
-  if (!expires || !sig || !/^\d+$/.test(expires) || Number(expires) < now) return false;
+  const [expires, sig, ...more] = token.split('.');
+  if (!expires || !sig || more.length > 0 || !/^\d+$/.test(expires) || Number(expires) < now) return false;
   try {
     return await crypto.subtle.verify('HMAC', await key(secret), Buffer.from(sig, 'base64url'), enc.encode(expires));
   } catch {

@@ -1,8 +1,7 @@
 import { after } from 'next/server';
-import { getRuntime, errCode } from '@/lib/runtime';
+import { getRuntime } from '@/lib/runtime';
 import { receiveWebhook } from '@/lib/webhook';
-import { ingestRaw } from '@/lib/events/ingest';
-import { log } from '@/lib/log';
+import { processStored } from '@/lib/events/ingest';
 
 // Exempt from app authentication (proxy.ts): the signature is the only authentication.
 export const runtime = 'nodejs';
@@ -14,14 +13,7 @@ export async function POST(req: Request): Promise<Response> {
   const result = receiveWebhook(raw, req.headers, rt.env.mode === 'live' ? rt.env.webhookSecrets : [], rt.store);
   if (result.process && result.eventId) {
     const eventId = result.eventId;
-    after(async () => {
-      try {
-        await ingestRaw(raw, rt.deps);
-        rt.store.deleteInboxEvent(eventId);
-      } catch (e) {
-        log.warn('webhook processing failed', { event_id: eventId, code: errCode(e) });
-      }
-    });
+    after(() => processStored({ event_id: eventId, body: raw }, rt.deps));
   }
   return new Response(null, { status: result.status });
 }

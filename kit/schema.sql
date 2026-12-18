@@ -19,8 +19,10 @@ CREATE TABLE IF NOT EXISTS events_seen (
   processed_at TEXT NOT NULL
 );
 
--- Verified webhook bodies awaiting processing: store, respond 204, then process.
--- `deferred_for` holds a message id when a device copy check waits for it.
+-- Event bodies awaiting processing: verified webhooks (store, respond 204, then
+-- process), and messages typed on the device that were kept (PORTING.md P-49).
+-- `deferred_for` holds the id of our message when the event waits for it; NULL:
+-- the next 60 s job runs it. A row goes only once its event has been processed.
 CREATE TABLE IF NOT EXISTS inbox_events (
   event_id     TEXT PRIMARY KEY,
   body         TEXT NOT NULL,

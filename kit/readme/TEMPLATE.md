@@ -106,7 +106,7 @@ Every version reads the same settings.
 | `ISNAP_FEED_POLL_SECONDS` | seconds between catch-up reads in webhook mode | 300 |
 | `APP_PASSWORD` | the sign-in password; empty means no sign-in | empty |
 | `APP_SESSION_SECRET` | 32 characters or more to sign sessions | derived from `APP_PASSWORD` |
-| `INBOX_DATA_DIR` | folder holding `inbox.sqlite` | none in demo mode, `./data` in live mode |
+| `INBOX_DATA_DIR` | folder holding the database (`inbox.sqlite`, or `demo.sqlite` in demo mode) | none in demo mode, `./data` in live mode |
 | `INBOX_RETENTION_DAYS` | days of messages kept | 30 |
 | `INBOX_READ_RECEIPTS` | `open`, `manual` | `open` |
 | `INBOX_ARCHIVE_ATTACHMENTS` | `true` keeps a copy of received files | off |

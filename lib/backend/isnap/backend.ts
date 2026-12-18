@@ -33,6 +33,7 @@ import type {
 } from '@/lib/view';
 import { keyKind, type Env } from '@/lib/env';
 import { attentionEntry, pendingVariant } from '@/lib/events/map';
+import { stamp } from '@/lib/timestamps';
 import { log } from '@/lib/log';
 import { createClients, type ClientOptions, type Clients } from './client';
 import { call, invalidResponse, isNotFound, requiredList, toBackendError } from './errors';
@@ -123,8 +124,8 @@ export class IsnapBackend implements InboxBackend {
       return {
         kind: 'byod',
         state: h.state,
-        last_heartbeat_at: h.last_heartbeat_at,
-        last_offline_at: h.last_offline_at,
+        last_heartbeat_at: stamp(h.last_heartbeat_at),
+        last_offline_at: stamp(h.last_offline_at),
         apple_id_flagged: h.apple_id_flagged,
         bridge_version: h.bridge_version,
         device_state: h.device_state,
@@ -169,8 +170,8 @@ export class IsnapBackend implements InboxBackend {
         total_queued: summary.total_queued,
         total_scheduled: summary.total_scheduled,
         total_delivered_to_device: summary.total_delivered_to_device,
-        next_scheduled_at: summary.next_scheduled_at,
-        last_scheduled_at: summary.last_scheduled_at ?? null,
+        next_scheduled_at: stamp(summary.next_scheduled_at),
+        last_scheduled_at: stamp(summary.last_scheduled_at),
         timezone: summary.timezone ?? null,
         waiting_by_reason: waitingByReason(summary.waiting_by_reason),
       },
@@ -181,13 +182,13 @@ export class IsnapBackend implements InboxBackend {
           to: i.to,
           body: i.body ?? '',
           status: i.status,
-          scheduled_for: i.scheduled_for ?? null,
+          scheduled_for: stamp(i.scheduled_for),
           schedule_reason: i.schedule_reason,
           queue_position: i.queue_position,
           is_new_contact: i.is_new_contact,
           target_activity_hour: i.target_activity_hour,
           timezone: i.timezone ?? null,
-          created_at: i.created_at,
+          created_at: stamp(i.created_at),
           cancellable: false, // decided by the caller: only items known to be messages
         })),
       next_cursor: r.has_more ? r.next_cursor : null,
@@ -204,7 +205,7 @@ export class IsnapBackend implements InboxBackend {
   async lineScoreHistory(id: string, since?: string): Promise<ScorePoint[]> {
     // GET /v1/lines/{id}/health-score (at most 30 days back)
     const r = await call(() => this.ui.lines.healthScore(id, since ? { since } : undefined, this.o()));
-    return requiredList(r, 'items').map((i) => ({ hour: i.hour, score: i.score, band: i.band }));
+    return requiredList(r, 'items').map((i) => ({ hour: stamp(i.hour), score: i.score, band: i.band }));
   }
 
   async patchLineMetadata(id: string, metadata: Record<string, unknown>): Promise<RemoteLine> {
@@ -245,13 +246,15 @@ export class IsnapBackend implements InboxBackend {
     const r = await call(() =>
       this.ui.request<{ items?: RemoteParticipant[] }>('GET', `/v1/chats/${encodeURIComponent(chatId)}/participants`, undefined, this.o({ query: { at } })),
     );
-    return requiredList(r, 'items').map((p) => ({ handle: p.handle, joined_at: p.joined_at }));
+    return requiredList(r, 'items').map((p) => ({ handle: p.handle, joined_at: stamp(p.joined_at) }));
   }
 
-  async listMessages(q: MessageQuery): Promise<{ items: RemoteMessage[]; next_cursor: string | null }> {
+  async listMessages(q: MessageQuery, opts: { interactive?: boolean } = {}): Promise<{ items: RemoteMessage[]; next_cursor: string | null }> {
     // GET /v1/messages: the same filters on every page; `contact` is [N]; no `kind` filter (voice notes stay).
+    // A background call, but for an opened or scrolled thread: a person waits for that one.
     const r = await call(() =>
-      this.bg.request<CursorPage<MessageX>>('GET', '/v1/messages', undefined, {
+      (opts.interactive ? this.ui : this.bg).request<CursorPage<MessageX>>('GET', '/v1/messages', undefined, {
+        ...(opts.interactive ? this.o() : {}),
         query: {
           line_id: q.line_id,
           contact: q.contact,
@@ -374,8 +377,8 @@ export class IsnapBackend implements InboxBackend {
       filename: a.filename,
       content_type: a.content_type,
       size_bytes: a.size_bytes,
-      expires_at: a.expires_at,
-      uploaded_at: a.uploaded_at,
+      expires_at: stamp(a.expires_at),
+      uploaded_at: stamp(a.uploaded_at),
       warnings: a.warnings ?? [],
     };
   }
@@ -429,22 +432,30 @@ export class IsnapBackend implements InboxBackend {
     // Webhook mode: deliveries arrive at /api/webhooks/isnap; the feed catches up.
     onStatus({ state: 'opened' });
     onStatus({ state: 'live' });
+    const every = Math.max(30, this.env.feedPollSeconds) * 1000;
     let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const next = (ms: number) => {
+      if (!stopped) timer = setTimeout(() => void poll(), ms);
+    };
     const poll = async () => {
-      if (stopped || !ctx || (ctx.pausedUntil?.() ?? 0) > Date.now()) return;
+      if (stopped || !ctx) return;
+      // A poll due in a pause runs when it ends (P-57), and the interval starts again from there.
+      const pause = (ctx.pausedUntil?.() ?? 0) - Date.now();
+      if (pause > 0) return next(pause);
       try {
         const n = await pollFeed(this.bg, { ...ctx, sink });
         if (n > 0) log.info('feed catch-up', { count: n });
       } catch (err) {
         log.warn('feed poll failed', { code: toBackendError(err).code });
       }
+      next(every);
     };
     void poll();
-    const timer = setInterval(poll, Math.max(30, this.env.feedPollSeconds) * 1000);
     return {
       stop: () => {
         stopped = true;
-        clearInterval(timer);
+        clearTimeout(timer);
       },
     };
   }
@@ -460,8 +471,8 @@ export class IsnapBackend implements InboxBackend {
         events: w.events ?? [], // typed nullable and optional, though described as never null
         active: w.active,
         failure_count: w.failure_count ?? null,
-        last_success_at: w.last_success_at ?? null,
-        last_failure_at: w.last_failure_at ?? null,
+        last_success_at: stamp(w.last_success_at),
+        last_failure_at: stamp(w.last_failure_at),
       }));
     },
     deliveries: async (id: string, status?: 'pending' | 'success' | 'failed'): Promise<DeliveryView[]> => {
@@ -475,8 +486,8 @@ export class IsnapBackend implements InboxBackend {
             status: d.status,
             response_status: d.response_status,
             attempt_number: d.attempt_number,
-            created_at: d.created_at,
-            next_retry_at: d.next_retry_at,
+            created_at: stamp(d.created_at),
+            next_retry_at: stamp(d.next_retry_at),
           });
           if (out.length >= 50) break;
         }
@@ -508,14 +519,14 @@ function toRemoteLine(l: LineX): RemoteLine {
     inbound_only: l.inbound_only,
     capabilities: l.capabilities,
     status: l.status,
-    cancel_at: l.cancel_at ?? null,
+    cancel_at: stamp(l.cancel_at),
     pending_variant: pendingVariant(l.pending_variant),
     metadata: l.metadata,
     health_score: l.health_score
       ? { score: l.health_score.score, band: l.health_score.band, top_factors: (l.health_score.top_factors ?? []).map((f) => ({ id: f.id, label: f.label })) }
       : null,
     protection: l.protection ?? null,
-    created_at: l.created_at,
+    created_at: stamp(l.created_at),
   };
 }
 
@@ -523,12 +534,12 @@ function toQuotaView(q: QuotaSnapshot): QuotaView {
   const w = q.buckets_warning;
   return {
     line_id: q.line_id,
-    new_contacts: { used: q.daily_new_contacts_used, limit: q.daily_new_contact_limit, frees_at: q.daily_new_frees_at, warning: Boolean(w?.new_contacts_at_80_percent) },
-    known_contacts: { used: q.daily_known_contacts_used, limit: q.daily_known_contact_limit, frees_at: q.daily_known_frees_at, warning: Boolean(w?.known_contacts_at_80_percent) },
-    messages: { used: q.daily_messages_used, limit: q.daily_total_message_limit, frees_at: q.daily_total_frees_at, warning: Boolean(w?.messages_at_80_percent) },
-    hourly: { used: q.hourly_messages_used, limit: q.hourly_message_limit, frees_at: q.hourly_frees_at, warning: Boolean(w?.hourly_at_80_percent) },
-    minute: { used: q.minute_messages_used, limit: q.minute_message_limit, frees_at: q.minute_frees_at, warning: Boolean(w?.minute_at_80_percent) },
-    replies: { used: q.daily_replies_used, limit: q.daily_reply_limit, frees_at: q.daily_reply_frees_at },
+    new_contacts: { used: q.daily_new_contacts_used, limit: q.daily_new_contact_limit, frees_at: stamp(q.daily_new_frees_at), warning: Boolean(w?.new_contacts_at_80_percent) },
+    known_contacts: { used: q.daily_known_contacts_used, limit: q.daily_known_contact_limit, frees_at: stamp(q.daily_known_frees_at), warning: Boolean(w?.known_contacts_at_80_percent) },
+    messages: { used: q.daily_messages_used, limit: q.daily_total_message_limit, frees_at: stamp(q.daily_total_frees_at), warning: Boolean(w?.messages_at_80_percent) },
+    hourly: { used: q.hourly_messages_used, limit: q.hourly_message_limit, frees_at: stamp(q.hourly_frees_at), warning: Boolean(w?.hourly_at_80_percent) },
+    minute: { used: q.minute_messages_used, limit: q.minute_message_limit, frees_at: stamp(q.minute_frees_at), warning: Boolean(w?.minute_at_80_percent) },
+    replies: { used: q.daily_replies_used, limit: q.daily_reply_limit, frees_at: stamp(q.daily_reply_frees_at) },
     priority: q.priority ? { used: q.priority.used, limit: q.priority.limit, remaining: q.priority.remaining } : null,
     cold_contacts: q.cold_contacts ? { used: q.cold_contacts.used, limit: q.cold_contacts.limit, remaining: q.cold_contacts.remaining } : null,
     warming: q.warming ? { stage: q.warming.stage, active_days: q.warming.active_days, active_days_until_warm: q.warming.active_days_until_warm } : null,

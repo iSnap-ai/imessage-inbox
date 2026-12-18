@@ -71,6 +71,27 @@ describe('IsnapBackend: requests', () => {
     expect(requests[0]!.query.kind).toBeUndefined(); // no kind filter: voice notes stay
   });
 
+  it('a read of messages that a person waits for has the interactive limits; any other is a background one (P-55)', async () => {
+    const refused = () => fail(429, 'minute_limit_exceeded', { retry_after: 7 });
+    const q = { line_id: 'line_X', contact: '+12025550110' };
+    const opened = live([refused]);
+    const started = Date.now();
+    await expect(opened.backend.listMessages(q, { interactive: true })).rejects.toMatchObject({ code: 'minute_limit_exceeded', retryAfter: 7 });
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(opened.requests).toHaveLength(1);
+
+    const background = live([refused]);
+    const outcome = await Promise.race([background.backend.listMessages(q).catch(() => 'failed'), new Promise((r) => setTimeout(() => r('still waiting'), 500))]);
+    expect(outcome).toBe('still waiting');
+  });
+
+  it('a read of messages for an opened thread ends at the interactive deadline when iSnap never answers', async () => {
+    const { backend } = live([(_r, init) => new Promise((_ok, ko) => init?.signal?.addEventListener('abort', () => ko(new DOMException('aborted', 'AbortError'))))], { deadlineMs: 300, timeoutMs: 200 });
+    const started = Date.now();
+    await expect(backend.listMessages({ line_id: 'line_X' }, { interactive: true })).rejects.toMatchObject({ kind: 'connection' });
+    expect(Date.now() - started).toBeLessThan(2_500);
+  });
+
   it('lists chats with the health filter and sort for "Leaving next"', async () => {
     const { backend, requests } = live([
       (r) => (r.path === '/v1/chats' ? ok({ items: [], has_more: false, next_cursor: null }) : undefined),

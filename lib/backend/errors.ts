@@ -52,3 +52,8 @@ export function isBackendError(err: unknown): err is BackendError {
     typeof (err as { status?: unknown }).status === 'number'
   );
 }
+
+/** The code of any thrown value, for a log line. */
+export function errCode(e: unknown): string {
+  return typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : 'error';
+}

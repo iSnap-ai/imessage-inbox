@@ -58,7 +58,8 @@ export async function updateLine(rt: Runtime, id: string, patch: { owned_since?:
     // P-32: an RFC 3339 date-time (without an offset it is UTC, not local
     // time) or a date alone (UTC midnight: what the UI sends).
     const text = patch.owned_since ? (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(patch.owned_since) ? `${patch.owned_since}Z` : patch.owned_since) : null;
-    if (text && Number.isNaN(Date.parse(text))) throw new AppError(400, 'validation_failed', [{ path: 'owned_since', code: 'invalid_date' }]);
+    // Past the year 9999 in UTC there is no stored form for it (P-62).
+    if (text && (Number.isNaN(Date.parse(text)) || new Date(text).toISOString().length !== 24)) throw new AppError(400, 'validation_failed', [{ path: 'owned_since', code: 'invalid_date' }]);
     rt.store.setOwnedSince(id, text ? new Date(text).toISOString() : null);
   }
   if (patch.label !== undefined) {
@@ -104,7 +105,8 @@ export function listChats(rt: Runtime, q: { line?: string | null; filter?: ChatF
  * 1:1, fetch the next remote page with GET /v1/messages?line_id&contact&
  * order=desc&limit=50&cursor, with no kind filter. Groups show only what
  * events placed. If `contact` is refused, fall back to line_id plus a
- * handle match.
+ * handle match. A person waits for this read: it fails soon, and then what is
+ * stored is shown (P-35).
  */
 export async function threadPage(rt: Runtime, chatId: string, before: string | null): Promise<{ items: MessageView[]; has_more: boolean }> {
   const chat = chatOr404(rt, chatId);
@@ -127,10 +129,10 @@ async function fetchRemotePage(rt: Runtime, chat: ChatView, cursor: string | nul
   const handle = normalizeHandle(chat.contact_handle);
   let page;
   try {
-    page = await rt.backend.listMessages({ line_id: chat.line_id, contact: chat.contact_handle, order: 'desc', limit: 50, cursor: cursor ?? undefined });
+    page = await rt.backend.listMessages({ line_id: chat.line_id, contact: chat.contact_handle, order: 'desc', limit: 50, cursor: cursor ?? undefined }, { interactive: true });
   } catch (err) {
     if (!(isBackendError(err) && err.status === 400)) throw err;
-    const all = await rt.backend.listMessages({ line_id: chat.line_id, order: 'desc', limit: 50, cursor: cursor ?? undefined });
+    const all = await rt.backend.listMessages({ line_id: chat.line_id, order: 'desc', limit: 50, cursor: cursor ?? undefined }, { interactive: true });
     page = { ...all, items: all.items.filter((m) => normalizeHandle(m.direction === 'inbound' ? m.from : m.to) === handle) };
   }
   const changes: BusChange[] = [];
@@ -254,9 +256,8 @@ export async function send(rt: Runtime, req: SendRequest): Promise<{ message: Me
   };
   const hash = createHash('sha256').update(JSON.stringify(input)).digest('hex');
   // The key is reused only for an identical payload.
-  const { sameBody, retry: isRetry } = rt.store.recordPendingSend(req.key, lineId, to, hash);
+  const { sameBody, retry: isRetry, firstAt } = rt.store.recordPendingSend(req.key, lineId, to, hash);
   if (!sameBody) throw new AppError(409, 'idempotency_conflict');
-  const startedAt = Date.now();
 
   return serialize(`${lineId}:${to}`, async () => {
     try {
@@ -266,7 +267,7 @@ export async function send(rt: Runtime, req: SendRequest): Promise<{ message: Me
       rt.store.settlePendingSend(req.key, 'failed', null);
       // A retry refused for these codes may have gone the first time: look before saying it failed.
       if (isRetry && isBackendError(err) && ['line_not_active', 'line_suspended', 'trial_needs_inbound'].includes(err.code)) {
-        const found = await findBySendId(rt, lineId, to, req.key, startedAt).catch(() => null);
+        const found = await findBySendId(rt, lineId, to, req.key, Date.parse(firstAt)).catch(() => null);
         if (found) return accept(rt, found, chat?.id ?? null, req.key);
       }
       throw err;
@@ -291,6 +292,7 @@ function accept(rt: Runtime, remote: Parameters<typeof messageFromRemote>[0], ch
   return { message: rt.store.messageView(merged.id) ?? merged, chat_id: cid };
 }
 
+/** P-42: the message of an earlier attempt, from 60 s before the first attempt with the key. */
 async function findBySendId(rt: Runtime, lineId: string, to: string, key: string, sentAt: number) {
   const page = await rt.backend.listMessages({ line_id: lineId, contact: to, since: new Date(sentAt - 60_000).toISOString(), limit: 50 });
   return page.items.find((m) => m.metadata?.inbox_send_id === key) ?? null;

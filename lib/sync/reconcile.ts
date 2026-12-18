@@ -20,23 +20,22 @@ import { log } from '@/lib/log';
  * 5. Refresh listMine() and /v1/attention.
  * 6. Save last_synced_at = t0 only after success.
  */
-let running: Promise<void> | null = null;
-let again = false;
-
 export function reconcile(rt: Runtime, openChatIds: string[] = []): Promise<void> {
-  if (running) {
-    again = true;
-    return running;
+  if (rt.reconciling) {
+    rt.reconciling.again = true;
+    return rt.reconciling.run;
   }
-  running = (async () => {
+  const current = { run: Promise.resolve(), again: false };
+  rt.reconciling = current;
+  current.run = (async () => {
     do {
-      again = false;
+      current.again = false;
       await reconcileOnce(rt, openChatIds);
-    } while (again);
+    } while (current.again);
   })().finally(() => {
-    running = null;
+    rt.reconciling = null;
   });
-  return running;
+  return current.run;
 }
 
 async function reconcileOnce(rt: Runtime, openChatIds: string[]): Promise<void> {
@@ -73,9 +72,14 @@ async function reconcileOnce(rt: Runtime, openChatIds: string[]): Promise<void> 
       }
     } while (cursor);
     if (firstRun) {
-      // Chats move during a walk: list again from before it started.
-      const moved = await backend.listChats({ since: new Date(Date.parse(t0) - 60_000).toISOString(), limit: 100 });
-      store.tx(() => moved.items.forEach((chat) => store.upsertChat(chat)));
+      // Chats move during a walk: list again from before it started, every page.
+      const since = new Date(Date.parse(t0) - 60_000).toISOString();
+      let next: string | undefined;
+      do {
+        const moved = await backend.listChats({ since, cursor: next, limit: 100 });
+        store.tx(() => moved.items.forEach((chat) => store.upsertChat(chat)));
+        next = moved.next_cursor ?? undefined;
+      } while (next);
     }
 
     // 3. Messages per line.

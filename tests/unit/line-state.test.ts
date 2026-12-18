@@ -106,6 +106,16 @@ describe('protection: the list and line.protection_changed', () => {
     expect(view().protection?.state).toBe('paused');
   });
 
+  it('a list that has no protection keeps the state of an earlier list too', async () => {
+    const { isnap, lines, view } = await world({ protection: PAUSED });
+    expect(view().protection).toMatchObject({ state: 'paused', changed_at: null });
+    for (const missing of [undefined, null]) {
+      isnap.line.protection = missing; // undefined: the key is not sent
+      await lines.refresh(true);
+      expect(view().protection).toEqual({ state: 'paused', reason: 'reply_rate_drop', still_sending: 'replies_only', changed_at: null });
+    }
+  });
+
   it('still applies events in the order of changed_at after a list', async () => {
     const { event, lines, view } = await world();
     await event(...changed(PAUSED, '2026-12-01T10:00:04.000Z'));

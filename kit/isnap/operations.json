@@ -160,7 +160,7 @@
       "key": "none",
       "retries": 2,
       "budget": "messages_read",
-      "note": "Paged by hand with the same filters on every page; no kind filter."
+      "note": "Paged by hand with the same filters on every page; no kind filter. The read of an opened or scrolled thread has the interactive limits: a person waits for it (PORTING.md P-35, P-55)."
     },
     {
       "method": "POST",

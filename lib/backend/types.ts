@@ -53,7 +53,8 @@ export interface InboxBackend {
   listChats(q: ChatQuery): Promise<{ items: RemoteChat[]; next_cursor: string | null }>; // GET /v1/chats
   getChat(id: string): Promise<RemoteChat | null>; // chats.get(id)
   participants(chatId: string, at?: string): Promise<Participant[]>; // GET /v1/chats/{id}/participants
-  listMessages(q: MessageQuery): Promise<{ items: RemoteMessage[]; next_cursor: string | null }>; // GET /v1/messages
+  /** `interactive`: a person waits for this read (an opened or scrolled thread), so it has their limits (P-55). */
+  listMessages(q: MessageQuery, opts?: { interactive?: boolean }): Promise<{ items: RemoteMessage[]; next_cursor: string | null }>; // GET /v1/messages
   getMessage(id: string): Promise<RemoteMessage | null>; // messages.get(id); NotFoundError → null
   send(input: SendInput, idempotencyKey: string, metadata: Record<string, string>): Promise<RemoteMessage>; // messages.send
   cancel(id: string): Promise<RemoteMessage>; // messages.cancel

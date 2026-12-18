@@ -105,8 +105,10 @@ issue path and code `invalid`, never 500: a string where a string is due, a
 list of strings for `attachments`, `phone_numbers` and `emails`, `true` or
 `false` for the option fields (`use_typing_indicator`, `ignore_quiet_hours`,
 `priority`, `cancel_on_reply`, `manual`), an object for `effect` and `card`.
-Inside a contact card the path is `card.<field>` (`card` itself when it is not
-an object). `vectors/http-cases.json` pins these cases on the main routes.
+A `null` inside a list of strings is of the wrong type too. Inside a contact
+card the path is `card.<field>` (`card` itself when it is not an object).
+`effect` is its `type` and `name`, both strings: read those two and ignore any
+other field in it. `vectors/http-cases.json` pins these cases on the main routes.
 `POST /api/settings/webhooks` and `POST /api/demo` answer a field of the wrong
 type as P-32 says (`validation_failed`; its issues may be empty or name the
 field).
@@ -119,6 +121,10 @@ A body that is JSON but not an object (a list, a string, a number, `true`,
 `false` or `null`) is read as `{}` on every route, so the field checks answer
 (`POST /api/messages` with `[]` is 400 `key`/`invalid`). The reference does
 this. Answering 400 `invalid_json` to one instead is allowed; 500 is not.
+
+A body nested too deep for your JSON library, or one with half a surrogate
+pair in a text, is never a 500 either: 400 `invalid_json`, or read it when the
+library can (the reference reads both).
 
 ## 2. Errors
 
@@ -331,9 +337,9 @@ a JSON `LivePatch` whose `type` says what it is. In order:
 2. `data: {"type":"connection","status":<LiveStatus>}` with no id.
 3. The resume point: the `Last-Event-ID` header when present, else the `since` query parameter. It counts only when it is digits only; otherwise (also a header that is present but not digits) there is none.
    - No resume point: a bare `id: <lastSeq>` frame (an id line and a blank line). `lastSeq` is the highest `change_log.seq`, or 0.
-   - A resume point older than the log keeps (the log is not empty and `since` < the lowest seq − 1): `data: {"type":"resync"}` with `id: <lastSeq>`. Demo mode reaches this after a reset, because the seq keeps counting (P-61): `since=1` is then older than the log. The suite checks it so.
-   - Otherwise the changes after it, oldest first, at most 2,000, each with `id: <seq>`. Nothing more is sent for a point at or past the end.
-4. Then each change as it is committed, with `id: <seq>`, and `typing` and `connection` frames with no id.
+   - A resume point the log cannot resume from: `data: {"type":"resync"}` with `id: <lastSeq>`. That is a point older than the log keeps (the log is not empty and `since` < the lowest seq − 1), one with more than 2,000 changes after it, and one past the end (`since` > `lastSeq`: it comes from another database, for example a demo that was restarted). Demo mode reaches this after a reset, because the seq keeps counting (P-61): `since=1` is then older than the log. The suite checks it so.
+   - Otherwise the changes after it, oldest first, each with `id: <seq>`. Nothing is sent for a point exactly at the end.
+4. Then each change as it is committed, with `id: <seq>`, in the order of the seq (a browser that gets 8 before 7 and reconnects there never sees 7: mind this when several threads or processes commit), and `typing` and `connection` frames with no id.
 5. `: ping` (a comment line and a blank line) every 15 s.
 
 **P-29. Patches.** A change names an entity; the patch carries its view as
@@ -356,7 +362,7 @@ same kind and id once). Keep about 10,000: when a new seq is a multiple of
 500, delete the rows with seq ≤ seq − 10,000.
 
 **P-31. Connection status** (`LiveStatus.state`) says how events reach the
-inbox, and nothing else: `reconnecting` until the event source opens; `live`
+inbox, and whether iSnap accepts the key: `reconnecting` until the event source opens; `live`
 once it is open (in demo mode too: the reference never sends `demo`);
 `webhooks` in live mode with webhook events; `auth_error` after a 401 or
 `key_revoked`; `stream_limit` (with `retry_after_s`) after a 429 on the
@@ -369,6 +375,13 @@ work (P-55) and never changes the status: an open stream stays `live`,
 webhook mode stays `webhooks`, and before the first open it stays
 `reconnecting`. So webhook mode, which opens no stream, never shows
 `stream_limit`.
+
+In webhook mode no stream reports a refused key, so the lines refresh does: a
+401 on `GET /v1/lines/my`, at start, in the 5-minute job or in a reconcile,
+gives `auth_error`. The start of the event source does not replace it; the
+next refresh that succeeds gives `webhooks` back. In stream mode the stream
+reports the key, and a 401 on a later refresh changes nothing. A 401 on any
+other call never changes the status.
 
 ## 6. Validation and limits
 
@@ -389,7 +402,7 @@ Basic Multilingual Plane counts 2).
 | | `body` not blank, or a file | else 400 `body`/`required` |
 | | at most 1 attachment | else 400 `attachments`/`one_file_per_message` |
 | `PATCH /api/lines/{id}` | the line exists | else 404 |
-| | `owned_since` is null or a date | else 400 `owned_since`/`invalid_date`; stored as UTC with milliseconds. A date is an RFC 3339 date-time (`2026-11-30T09:00:00-05:00`, `…T14:00:00.000Z`; seconds and fraction optional; without an offset it is UTC) or a date alone (`2026-11-30`, UTC midnight: what the UI sends). Other forms are outside the contract: the reference reads what JavaScript's `Date.parse` reads, and a version may refuse them with `invalid_date` |
+| | `owned_since` is null or a date | else 400 `owned_since`/`invalid_date`; stored as UTC with milliseconds. A date is an RFC 3339 date-time (`2026-11-30T09:00:00-05:00`, `…T14:00:00.000Z`; seconds and fraction optional; without an offset it is UTC) or a date alone (`2026-11-30`, UTC midnight: what the UI sends), that stays within the years 1 to 9999 in UTC. Other forms are outside the contract: the reference reads what JavaScript's `Date.parse` reads, and a version may refuse them with `invalid_date` |
 | | `label` trimmed ≤ 40; empty or null removes it (see below) | else 400 `label`/`too_long` |
 | `POST /api/lookup` | `handle` given and ≤ 320 (not trimmed) | else 400 `handle`/`invalid` |
 | `POST /api/search` | `terms` trimmed; fewer than 2 characters answer `[]`; cut at 200 | at most 50 results, newest first |
@@ -422,7 +435,7 @@ stored value.
 the same fields in the body so search terms never sit in a URL) comes from the
 store, 50 per page:
 - `line` limits to one line; otherwise the lines of `ISNAP_LINE_IDS` (all when empty). `filter`: `unread` (unread > 0), `health` (`at_risk`, `critical` or `opted_out`), anything else is all.
-- `search` (trimmed, lowercased) matches the contact name (`LIKE %term%`) or the handle (`LIKE` with the term stripped to digits, `+`, `@`, letters and dots).
+- `search` (trimmed) matches the contact name or the handle. The name: `LIKE %term%`, with the term as typed or in lower case (SQLite folds only A to Z, so a name in another alphabet is found as it is written; a version may fold more). The handle: `LIKE` with the term in lower case, stripped to digits, `+`, `@`, `a` to `z` and dots. When nothing is left of it (a search for 李 or Жанна), leave the handle out: `LIKE '%%'` would list every chat.
 - Order: `last_message_at` descending, then id descending. `cursor` is base64url of `<last_message_at>|<id>` of the last item; a malformed cursor starts at page 1; `next_cursor` is null on the last page.
 - A chat whose `last_message_at` is before its line's `owned_since` is left out.
 
@@ -437,6 +450,12 @@ cursor (none left: fully fetched). `has_more` is true when the store has
 more, or the 1:1 chat is not fully fetched. On a first page, re-read up to 10
 of its outbound messages that are not final (`queued`, `scheduled`, `sent`),
 in the background.
+
+A person waits for the fetch, so it has the interactive limits (P-55). When it
+fails, whatever the reason, answer with what the store holds, and `has_more`
+true. A known limit: `before` is a time alone, so when two messages of a chat
+have the same `created_at` and a page ends between them, the older one is left
+out of the next page.
 
 ## 7. Throttles
 
@@ -461,7 +480,7 @@ most once per chat per 10 s (`{sent: false}` otherwise). A stop
 `ISNAP_LINE_IDS`) is read at most once per 30 s unless forced, one read at a
 time. An event can be missed (the stream sends nothing from before it
 opened), so each read replaces what events left on the line:
-- **Protection.** A line that the list gives with `protection` takes that state, in place of the one an earlier `line.protection_changed` stored, and it is served with `changed_at: null`. A list without the key changes nothing. A `line.protection_changed` that is applied while the list is being read wins over that list; later ones apply by their `changed_at` (P-52).
+- **Protection.** A line that the list gives with `protection` takes that state, in place of the one an earlier `line.protection_changed` stored, and it is served with `changed_at: null`. A list without the key (or with `null`) changes nothing: the stored state stays, whether an event or an earlier list gave it. A `line.protection_changed` that is applied while the list is being read wins over that list; later ones apply by their `changed_at` (P-52).
 - **Health.** After the list, read `GET /v1/lines/{id}/health` of each BYOD line. Read it for any other line only while its stored event is `line.offline`, `line.degraded` or `line.disconnected`: a healthy rented line costs no call.
   - A successful read replaces the stored state. `degraded` or `offline` is stored as that line event, and `active` removes a stored event (a `line.connected` may stay). On a BYOD line it also replaces the device features (with `null` too) and `apple_id_flagged` (with `false` too: no event says the flag was cleared).
   - A read that is refused (403 `rental_health_not_exposed`) or fails keeps the stored state. It is not an error to show, and it is not repeated before the next refresh.
@@ -491,7 +510,9 @@ normalized contact run one after another, in arrival order.
 **P-42. A retry that may have gone.** When a key seen before is refused with
 `line_not_active`, `line_suspended` or `trial_needs_inbound`, first look for
 the message (`GET /v1/messages?line_id&contact&since=<start − 60 s>&limit=50`,
-matching `metadata.inbox_send_id`) and accept it when found.
+matching `metadata.inbox_send_id`) and accept it when found. `<start>` is when
+the **first** attempt with that key began (the `created_at` of its
+`pending_sends` row), not the retry: a person can try again much later.
 
 **P-43. Accepted.** Merge the 202 message with any stored copy (events can
 arrive first: P-48), keep `queue_info` from the 202, move the chat, and
@@ -550,7 +571,7 @@ The message is merged into the stored one (P-50).
 - `message.received`: place it in its chat (P-51), keep `contact_name` as the contact's name on that line (the only source of names), move the chat to `received_at` (or `created_at`), and count it unread unless it was already stored.
 - `message.read` for an inbound message with `chat_id`: our own mark-read, from any client: the chat's unread becomes 0, read at the message's `read_at`.
 - `message.fallback_triggered`: record `fallback: {service, at}` and keep the status (a stored copy, or the snapshot set back to queued or scheduled).
-- `message.held`: record `held_at`; a later snapshot keeps it.
+- `message.held`: record `held_at`, on a message that is already stored too; a later snapshot keeps it.
 - The hold is the message's own `schedule_reason`, `null` included. `data.schedule_reason` may stand in only when the message has no such key, and never on `message.released`: there it names the hold the message has left, and the message's own is `null` (`MessageReleasedEventData` in the public OpenAPI).
 - `message.sent` with `origin: "device"`: typed on the line's device (P-49); stored with `origin: "device"`.
 - Any other: a new message moves its chat; a status change keeps the chat's place.
@@ -558,11 +579,15 @@ The message is merged into the stored one (P-50).
 
 **P-49. Device copies.** A device-typed `message.sent` whose `to` and body
 match an outbound message of ours (not device-typed) may be the device's copy
-of ours. If one of ours is still queued or scheduled, store the event in
-`inbox_events` with `deferred_for` = our message id and stop (`deferred`);
-it runs again when that message becomes sent. Otherwise read the device
-message (`GET /v1/messages/{id}`): a 404 means it was a copy, and it is
-dropped (`applied`, no change).
+of ours:
+1. One of ours is still `queued` or `scheduled`: keep the event in `inbox_events` with `deferred_for` = our message id and stop (`deferred`). It runs again as soon as an event says that our message was sent. The 60 s job (P-53) also runs every kept event whose message is no longer `queued` or `scheduled`, whatever changed it (a read, a cancel, a failure) or is gone, so no event waits for ever.
+2. Otherwise read the device message (`GET /v1/messages/{id}`). A 404 means it was a copy, and it is dropped (`applied`, no change). Found: it was typed on the device, and it is stored.
+3. The read fails with anything but a 404: nothing is known. Keep the event in `inbox_events` without `deferred_for`, whatever the event mode, and stop (`deferred`): the 60 s job tries it again. It is neither shown as typed on the device nor dropped.
+
+A kept event leaves `inbox_events` only once it has been processed: delete its
+row after the pipeline has run it, never before, and not when the pipeline
+keeps it again or fails. Look at the status of our message and keep the event
+in one step, so that our message cannot become sent in between.
 
 **P-50. Status merge** (`vectors/status-merge.json`). Events arrive late,
 twice and out of order:
@@ -588,7 +613,7 @@ member. A message with no chat id is placed by its line and contact.
 - Read the raw body before any JSON binding. Verify it (P-54) against every secret of `ISNAP_WEBHOOK_SECRET`.
 - Answer 400 with an empty body when verification fails, when no secret is set, and in demo mode. Never 410: it turns the subscription off.
 - `webhook.test`: 204, not stored.
-- Otherwise store the raw body in `inbox_events` (a duplicate `event_id` is ignored), answer 204 with an empty body, and process it after the answer. Delete the row once processed. At start and every 60 s, process the rows left (not the deferred ones).
+- Otherwise store the raw body in `inbox_events` (a duplicate `event_id` is ignored), answer 204 with an empty body, and process it after the answer. Delete the row only once its event has been processed: not when the pipeline has just kept it (`deferred`, P-49), and not when processing fails. At start and every 60 s, process the rows left, all but those that wait for a message of ours still `queued` or `scheduled` (P-49).
 - In live mode the receiver works whenever a secret is set, whatever `ISNAP_EVENTS` says.
 - The reference verifies the body decoded as UTF-8 text; the other versions verify the raw bytes. They agree on valid UTF-8; a body that is not valid UTF-8 is outside the contract.
 
@@ -616,7 +641,7 @@ level and publish nothing.
 - `GET /v1/health` is the exception: a bare body `{status, timestamp, checks}`, without the envelope, on 200 and on 503. A 503 with `status: "degraded"` is an answer, not an error. Any other status, or a body that is not JSON, is the status `unknown`.
 - Errors: the status and code of `error` (no code: `http_<status>`; no envelope: the HTTP status and `unknown_error`; a body that is not JSON: `invalid_response`), `retry_after` as sent, the issues with array paths joined by `.`, and `trace_id` and `request_id` (from the body, else the `X-Trace-Id` and `X-Request-Id` headers). Never keep `message`.
 - Retries: at most 2 (0 for the operations `operations.json` marks), on a connection error, 500, 503, a 5xx that is not JSON (a JSON 502 is not retried), and a 429 that is not a quota error. Branch on the envelope's status. Wait `retry_after` seconds when a 429 states one; otherwise 250 ms × 2ⁿ plus up to 100 ms of jitter. An interactive call fails at once, with `retry_after`, when the wait would pass 5 s; a background call waits up to 60 s.
-- Timeouts: interactive 10 s per attempt and 20 s for the whole call; background 30 s per attempt. A connection failure is status 0, kind `connection`, code `connection_error` (`timeout` is allowed for a deadline).
+- Timeouts: interactive 10 s per attempt and 20 s for the whole call; background 30 s per attempt. `operations.json` says which an operation is. `GET /v1/messages` is both: the read of an opened or scrolled thread (P-35) is interactive, a person waits for it; everywhere else (reconcile, finding a message or a retry) it is background. A connection failure is status 0, kind `connection`, code `connection_error` (`timeout` is allowed for a deadline).
 - The rate budget: at most 100 calls per rolling 60 s; `POST` and `GET /v1/messages` together at most 60, and reads wait while fewer than 20 are left (kept for sends). A refused call counts too. After a 429 `rate_limit_exceeded` on any call, from the very first one (the lines refresh at start, before the event source runs, included), the background jobs and the feed pause for its `retry_after` (60 s when none), and the event stream does not open again before the pause ends. A stream that is already open stays open: it costs no calls. The connection status does not change (P-31), unless the refused call is the opening of the stream itself (P-56).
 - Lenient reads: `GET /v1/lines/{id}/health` 403 `rental_health_not_exposed` is `{kind: "not_exposed"}`; `{byod: false, state}` is `{kind: "rental", state}`. `POST /v1/lookup` 202 is pending. `GET /v1/messages/{id}` and `GET /v1/chats/{id}` 404 are null. A list's `next_cursor` counts only when `has_more`, the line queue's included.
 - `GET /v1/lines/{id}/queue`: iSnap sends `waiting_by_reason` as a list of `{reason, count, next_at}`; the view is an object `{reason: count}`: `[]` is `{}`, a missing value is `null`, and an entry that is not a reason and a count is skipped, the others kept.
@@ -641,16 +666,18 @@ with no secret): one stream per process,
 `ISNAP_FEED_POLL_SECONDS` (at least 30): note the start time, walk every page
 of `GET /v1/webhooks/events?since=<last start − 10 min>` (the first time,
 now − 71 h), process the events not in `events_seen`, oldest first, and save
-the start time only after a full walk.
+the start time only after a full walk. A poll that falls in a pause (P-55) is
+not skipped: it runs when the pause ends, and the interval starts again from
+there. No answer, however odd, ends the polling: log it and go on.
 
 **P-58. Reconcile and jobs.**
 - Reconcile, one run at a time (a request during a run asks for one more run): t0 = now; `since` = last sync − 10 min (the first time, now − 72 h − 10 min); status `syncing`.
   1. Refresh the lines (forced).
-  2. Chats changed since `since` (100 per page; the first time, every chat up to `CHAT_SYNC_MAX`, then the chats changed since t0 − 60 s).
+  2. Chats changed since `since` (100 per page; the first time, every chat up to `CHAT_SYNC_MAX`, then every page of the chats changed since t0 − 60 s).
   3. Per listed line, messages since `since` (100 per page); a new inbound message counts as unread, except on the first run.
   4. Outbound messages not final and younger than 72 h: re-read up to 50, open chats first.
   5. Refresh attention, publish the changes, save t0 as the last sync. A failure saves nothing.
-- A reconcile runs after every (re)open of the stream, and in webhook mode once at start (and on request: `webhook_admin`). When the last run failed, the next 5-minute job that refreshes the lines and attention with success runs another after them, and so on until one succeeds, in both event modes. Like every job it does not start while paused, also when the pause began during that refresh. The result of the last run need not survive a restart, since a start runs a reconcile anyway: keep it where you keep the pause (in memory in the reference; a version whose jobs run in another process shares it).
+- A reconcile runs after every (re)open of the stream, and in webhook mode once at start (and on request: `webhook_admin`). When the last run failed, the next 5-minute job that refreshes the lines and attention with success runs another after them, and so on until one succeeds, in both event modes. Like every job it does not start while paused, also when the pause began during that refresh, and the one at start in webhook mode waits for the end of a pause. One run at a time holds across the jobs and the request for one (`webhook_admin`), and a browser that goes away does not end the run it asked for. The result of the last run need not survive a restart, since a start runs a reconcile anyway: keep it where you keep the pause (in memory in the reference; a version whose jobs run in another process shares it).
 - Jobs: at start, refresh the lines (forced), process stored webhook events, start the event source, and run retention. Every 5 min refresh the lines and attention (then a reconcile when the last one failed); every 60 s process stored webhook events; hourly forget `events_seen` older than 7 days and pending sends older than 72 h; daily delete messages older than `INBOX_RETENTION_DAYS` (and their archived files). The jobs skip while paused (P-55).
 - The `webhook create` and `webhook rotate` commands start no server, job or stream, and are never run in tests.
 
@@ -669,7 +696,7 @@ the start time only after a full walk.
 | `ISNAP_FEED_POLL_SECONDS` | seconds | 300 |
 | `APP_PASSWORD` | text (trimmed) | empty: no login |
 | `APP_SESSION_SECRET` | text | derived (P-15) |
-| `INBOX_DATA_DIR` | folder holding `inbox.sqlite` | demo: none (P-61); live: `./data` |
+| `INBOX_DATA_DIR` | folder holding the database: `demo.sqlite` in demo mode, `inbox.sqlite` in live mode | demo: none (P-61); live: `./data` |
 | `INBOX_RETENTION_DAYS` | days | 30 |
 | `INBOX_READ_RECEIPTS` | `manual` when exactly `manual`, else `open` | `open` |
 | `INBOX_ARCHIVE_ATTACHMENTS` | `true` when exactly `true` | off |
@@ -697,7 +724,11 @@ after stripping `--` comments. Set WAL, `foreign_keys=ON` and
 `busy_timeout=5000` on every connection. One writer at a time, short
 transactions.
 
-**P-61. Demo database.** Demo mode without `INBOX_DATA_DIR` uses a fresh
+**P-61. Demo database.** Demo and live data never share a file: under
+`INBOX_DATA_DIR` the demo uses `demo.sqlite` and live mode `inbox.sqlite`, so
+trying the demo in a folder or a Docker volume and then setting
+`INBOX_MODE=live` never shows the made-up chats. Demo mode without
+`INBOX_DATA_DIR` uses a fresh
 temporary file (deleted at exit with its `-wal` and `-shm`) or one shared
 connection. Never a per-connection `:memory:` database: a pool would hand out
 separate, empty ones. A demo reset empties every table of the same store (also
@@ -710,10 +741,12 @@ the reset misses nothing, and `since=1` after a reset gets `resync` (P-28).
 milliseconds, matching `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$` (for
 example `2026-12-01T10:00:00.000Z`). Cursors and `before=` compare these as
 text in SQLite, so any other form breaks the order. Normalize iSnap's
-timestamps to it on ingest. The reference stores iSnap's values as sent,
-except the `changed_at` of line events, which iSnap describes as ISO 8601 in
-UTC with no precision given: it is normalized before it is compared, stored
-and served (P-52). Every other value in the vectors has this form.
+timestamps to it when they come in, from events and from the API, before they
+are compared, stored or served: iSnap says ISO 8601 in UTC and, for some
+fields, no more, so read any precision and any offset. That includes
+`scheduled_for`, `since`, `hour` and `spread_until`, the event's own
+`created_at`, and a message's `created_at` against `owned_since` (P-47). A
+text that is not a date stays as it was sent.
 
 Normalize only the fields this contract names, never every key that ends in
 `_at`: `metadata` (a line's, a message's) is the customer's own data, and a
@@ -826,10 +859,10 @@ without it (P-59), and its tests sign in first.
 | - | - |
 | `desktop`, `mobile` | The inbox in a browser at 1440 px and 390 px: the demo data, sends, receipts, holds, failures, tapbacks, uploads, typing, the line panel, reconnecting, accessibility (axe) and the optional features. |
 | `api-schema` | Every operation of `contract/routes.json` answers with its schema from `schemas/view.schema.json` (ajv, discriminators on); every `*_at` value has the form of P-62; no `?:` field of P-7 is `null`; errors use the envelope with a code `routes.json` lists; `vectors/http-cases.json` replays with its recorded answers (with the client's own `Host` header: no case depends on it, and `{{host}}` in a header value is that header; only the status of the 405 case is compared). |
-| `live` | `/api/live` read as raw bytes (P-27, P-28): the headers, no compression, `retry: 3000`, the `connection` frame with no id, the bare id, resume after `Last-Event-ID` or `since` oldest first with no duplicates, non-digit resume points, ids on store changes only, no `event:` names, `resync` after a demo reset, `resync` for a `since` older than the log (after a reset), a comment within 16 s. |
+| `live` | `/api/live` read as raw bytes (P-27, P-28): the headers, no compression, `retry: 3000`, the `connection` frame with no id, the bare id, resume after `Last-Event-ID` or `since` oldest first with no duplicates, non-digit resume points, ids on store changes only, no `event:` names, `resync` after a demo reset, `resync` for a `since` older than the log (after a reset) or past its end, a comment within 16 s. |
 | `headers` | P-23 to P-26: the page paths serve `kit/ui/index.html` unchanged with `no-cache`; a trailing slash answers 404, a redirect or the page; `/` is 307 to `/inbox`; `/index.html`, other paths and other cases (`/Inbox`) are 404; `/assets/*` with the immutable cache; the site headers on pages, assets, JSON, 404s and the live channel; the file-download headers. |
-| `auth` | P-13 to P-21: 401 `not_signed_in` and 403 `bad_origin` with `no-store`, the 307 to `/login?next=<path>` (`next` compared after one decoding), the open paths, login and the cookie (`Secure` in production), refused sessions, logout, `bad_origin` before the session check, and `/login` loading with no session. |
-| `live-smoke` | Against the fake iSnap (P-73): an inbound message on the stream shows in the UI; a send from the UI reaches iSnap with an `Idempotency-Key` equal to `metadata.inbox_send_id` and reaches Delivered; a chat that iSnap sends with its full `health` is served as the view schema says, without `rule` (P-63); after `reconnect_required` the server reopens the stream and backfills a message it missed; a 429 on the first lines refresh holds back every call and the stream until its `retry_after` is over, and one on a later call leaves an open stream open and the status `live`, and holds back the next open (P-31, P-55); a 429 on the stream whose `error` is text or a list backs off (P-56); a label is saved and removed without touching the risk score, the protection or another program's metadata, and the served line has no field the view lacks (P-6, P-32, P-62); a paused or offline line whose end was missed recovers at the next lines refresh, and a refused health read changes nothing (P-38); on a BYOD line, a health read replaces the state, the Apple ID flag and the device features (P-38); a signed webhook gets 204, a duplicate is stored once, and a bad signature gets 400 with an empty body. |
+| `auth` | P-13 to P-21: 401 `not_signed_in` and 403 `bad_origin` with `no-store`, the 307 to `/login?next=<path>` (`next` compared after one decoding), the open paths, login (a password of the wrong type is 400) and the cookie (`Secure` in production), refused sessions, logout, `bad_origin` before the session check, and `/login` loading with no session. |
+| `live-smoke` | Against the fake iSnap (P-73): an inbound message on the stream shows in the UI; a send from the UI reaches iSnap with an `Idempotency-Key` equal to `metadata.inbox_send_id` and reaches Delivered; a chat that iSnap sends with its full `health` is served as the view schema says, without `rule` (P-63); a search for a name in another alphabet finds that chat and never every chat (P-34); opening a thread does not wait out a refusal (P-35, P-55); a message typed on the device with the text of ours waits while ours is queued, and is shown once ours is sent (P-49, P-53); after `reconnect_required` the server reopens the stream and backfills a message it missed; a 429 on the first lines refresh holds back every call and the stream until its `retry_after` is over, and one on a later call leaves an open stream open and the status `live`, and holds back the next open (P-31, P-55); a 429 on the stream whose `error` is text or a list backs off (P-56); a label is saved and removed without touching the risk score, the protection or another program's metadata, a list with no protection keeps the state, and the served line has no field the view lacks (P-6, P-32, P-38, P-62); a paused or offline line whose end was missed recovers at the next lines refresh, and a refused health read changes nothing (P-38); on a BYOD line, a health read replaces the state, the Apple ID flag and the device features (P-38); a signed webhook gets 204, a duplicate is stored once, and a bad signature gets 400 with an empty body. |
 
 **P-71. Optional features in the suite.** A test tagged `@optional:archive`
 or `@optional:webhook_admin` skips when `GET /api/app` does not list the
@@ -859,8 +892,9 @@ stream (`heartbeat` at once and every 10 s). It accepts only
 routes: `POST /_fake/inbound {from?, body?, contact_name?}`,
 `POST /_fake/reconnect {retry_after_ms?}`, `POST /_fake/line {…fields}` (the
 line as the next list gives it), `POST /_fake/event {event_type, data}`,
-`POST /_fake/answer {path, status, body, method?}` (the next answer for that
-path, once), `GET /_fake/requests` (each with its time `at` and `status`) and
+`POST /_fake/answer {path, status, body, method?, query?}` (the next answer
+for that path, once), `POST /_fake/hold {on}` (sends stay queued while on),
+`GET /_fake/requests` (each with its time `at` and `status`) and
 `GET /_fake/state`. Any other route is 404 `not_found`
 (`FAKE_ISNAP_VERBOSE=1` prints them). The runner starts it in its own process
 for the live suite, and has it refuse the first lines refresh three times

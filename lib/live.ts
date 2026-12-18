@@ -7,7 +7,7 @@ import type { LivePatch } from '@/lib/view';
  * The browser live channel (spec §4.7). Patches are view models, with only
  * the fields the UI renders (no raw payloads, no metadata). Each change patch
  * carries the change_log seq as its SSE id, so a reconnecting EventSource
- * resumes with Last-Event-ID; a seq that was trimmed gets `resync`.
+ * resumes with Last-Event-ID; a seq the log cannot resume from gets `resync`.
  */
 export function patchFor(rt: Runtime, change: BusChange): LivePatch | null {
   switch (change.kind) {
@@ -61,7 +61,7 @@ export function liveStream(rt: () => Runtime, lastEventId: string | null, signal
       const since = lastEventId && /^\d+$/.test(lastEventId) ? Number(lastEventId) : null;
       if (since !== null) {
         const changes = runtime.store.changesSince(since);
-        if (changes === 'too_old') send({ type: 'resync' }, runtime.store.lastSeq());
+        if (changes === 'resync') send({ type: 'resync' }, runtime.store.lastSeq());
         else {
           for (const c of changes) {
             const patch = patchFor(runtime, { kind: c.kind as BusChange['kind'], id: c.entity_id });

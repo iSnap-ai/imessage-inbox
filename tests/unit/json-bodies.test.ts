@@ -43,4 +43,18 @@ describe('JSON bodies that are not objects', () => {
     expect(await issues(`/api/chats/${avery}/read`, { manual: 'yes' })).toEqual([{ path: 'manual', code: 'invalid' }]);
     expect((await send('/api/demo', JSON.stringify({ action: 'inbound', chat_id: 5 }))).status).toBe(400);
   });
+
+  it('an effect is its type and name: any other shape is 400, and a body nested very deep is never 500', async () => {
+    await resetDemo();
+    const chats = (await (await route('GET', '/api/chats')).json()).items as { id: string; contact_handle: string; is_group: boolean }[];
+    const avery = chats.find((c) => c.contact_handle === '+12025550110' && !c.is_group)!.id;
+    const deep = '{"a":'.repeat(20_000) + '1' + '}'.repeat(20_000);
+    const post = (n: number, rest: string) => send('/api/messages', `{"key":"kit-deep-000${n}","chat_id":"${avery}","body":"x",${rest}}`);
+    expect((await (await post(1, `"effect":{"type":5,"name":"slam"}`)).json()).error.issues).toEqual([{ path: 'effect.type', code: 'invalid' }]);
+    expect((await (await post(2, `"effect":{"type":"bubble","name":${deep}}`)).json()).error.issues).toEqual([{ path: 'effect.name', code: 'invalid' }]);
+    const extra = await post(3, `"effect":{"type":"bubble","name":"slam","more":${deep}}`); // a field we do not know is ignored
+    expect([extra.status, (await extra.json()).message.effect]).toEqual([202, { type: 'bubble', name: 'slam' }]);
+    expect((await post(4, `"other":${deep}`)).status).toBe(202);
+    expect((await send('/api/search', '['.repeat(20_000) + ']'.repeat(20_000))).status).toBe(200);
+  });
 });

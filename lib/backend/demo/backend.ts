@@ -552,7 +552,10 @@ export class DemoBackend implements InboxBackend {
   private maybeReply(m: DemoMessage, delay: number): void {
     if (!this.opts.autoplay || !m.chat_id) return;
     const chatId = m.chat_id;
-    this.sim.after(delay, () => void this.simulateInbound(chatId));
+    this.sim.after(delay, () => {
+      // Nobody answers a message that never went (D-19).
+      if (m.status !== 'failed' && m.status !== 'cancelled') void this.simulateInbound(chatId);
+    });
   }
 
   private emitMessage(type: string, m: DemoMessage, extra: Record<string, unknown> = {}): Promise<void> {
