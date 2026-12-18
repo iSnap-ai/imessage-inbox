@@ -13,7 +13,7 @@ export function openDatabase(dataDir: string | null, name = databaseFile('live')
   let file = ':memory:';
   if (dataDir) {
     mkdirSync(dataDir, { recursive: true });
-    file = path.join(dataDir, name);
+    file = path.join(/* turbopackIgnore: true */ dataDir, name); // a folder of the user's: nothing of it belongs in the build
   }
   const db = new Database(file);
   // kit/schema.sql is the one schema, shared with the other versions of this inbox.
