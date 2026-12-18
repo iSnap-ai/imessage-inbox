@@ -194,6 +194,23 @@ const queue = {
   has_more: false,
   next_cursor: null,
 };
+/** One good reason first and one last: the entries between them are not a reason and a count. */
+const queueWithBadReasons = {
+  ...queue,
+  summary: {
+    ...queue.summary,
+    waiting_by_reason: [
+      { reason: 'new_contact_quota_exceeded', count: 3, next_at: '2026-12-01T13:00:00.000Z' },
+      { reason: 'hourly_limit_exceeded', next_at: null },
+      { reason: 'minute_limit_exceeded', count: '2', next_at: null },
+      { count: 4, next_at: null },
+      null,
+      'quiet_hours',
+      { reason: 'total_message_quota_exceeded', count: 1, next_at: null },
+    ],
+  },
+  items: [],
+};
 const scoreHistory = {
   line_id: 'line_KitClient000000000000001',
   items: [
@@ -265,6 +282,7 @@ const CASES: Omit<ClientCase, 'expect'>[] = [
   { name: 'getMessage: a message with every field', call: { method: 'getMessage', args: ['msg_KitClient0000000000000011'] }, client: 'interactive', replies: [ok(fullMessage)] },
   { name: 'participants: the members of a group', call: { method: 'participants', args: ['chat_KitClient000000000000002'] }, client: 'interactive', replies: [ok({ items: [{ handle: '+12025550110', joined_at: '2026-11-20T10:00:00.000Z' }, { handle: 'avery@example.com', joined_at: '2026-11-21T10:00:00.000Z' }] })] },
   { name: 'lineQueue: a page of the queue, waiting_by_reason as an object', call: { method: 'lineQueue', args: ['line_KitClient000000000000001', { limit: 50 }] }, client: 'interactive', replies: [ok(queue)] },
+  { name: 'lineQueue: a malformed waiting_by_reason entry is skipped, the others kept', call: { method: 'lineQueue', args: ['line_KitClient000000000000001', { limit: 50 }] }, client: 'interactive', replies: [ok(queueWithBadReasons)] },
   { name: 'lineScoreHistory: the hourly scores', call: { method: 'lineScoreHistory', args: ['line_KitClient000000000000001'] }, client: 'interactive', replies: [ok(scoreHistory)] },
   { name: 'lineReport: the score and its factors', call: { method: 'lineReport', args: ['line_KitClient000000000000001'] }, client: 'interactive', replies: [ok(report)] },
   // GET /v1/health and GET /v1/version go out together: answered by path, in any order.

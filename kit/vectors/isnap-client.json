@@ -4618,6 +4618,126 @@
       }
     },
     {
+      "name": "lineQueue: a malformed waiting_by_reason entry is skipped, the others kept",
+      "call": {
+        "method": "lineQueue",
+        "args": [
+          "line_KitClient000000000000001",
+          {
+            "limit": 50
+          }
+        ]
+      },
+      "client": "interactive",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "line_id": "line_KitClient000000000000001",
+              "summary": {
+                "total_queued": 1,
+                "total_scheduled": 1,
+                "total_delivered_to_device": 0,
+                "next_scheduled_at": "2026-12-01T13:00:00.000Z",
+                "waiting_by_reason": [
+                  {
+                    "reason": "new_contact_quota_exceeded",
+                    "count": 3,
+                    "next_at": "2026-12-01T13:00:00.000Z"
+                  },
+                  {
+                    "reason": "hourly_limit_exceeded",
+                    "next_at": null
+                  },
+                  {
+                    "reason": "minute_limit_exceeded",
+                    "count": "2",
+                    "next_at": null
+                  },
+                  {
+                    "count": 4,
+                    "next_at": null
+                  },
+                  null,
+                  "quiet_hours",
+                  {
+                    "reason": "total_message_quota_exceeded",
+                    "count": 1,
+                    "next_at": null
+                  }
+                ],
+                "last_scheduled_at": "2026-12-01T13:00:00.000Z",
+                "timezone": "America/New_York",
+                "daily_new_contacts_used": 20,
+                "daily_new_contact_limit": 20,
+                "daily_known_contacts_used": 4,
+                "daily_known_contact_limit": 200,
+                "daily_messages_used": 30,
+                "daily_total_message_limit": 500,
+                "hourly_messages_used": 6,
+                "hourly_message_limit": 100,
+                "minute_messages_used": 0,
+                "minute_message_limit": 10,
+                "daily_replies_used": 0,
+                "daily_reply_limit": 500,
+                "buckets_warning": {
+                  "new_contacts_at_80_percent": true,
+                  "known_contacts_at_80_percent": false,
+                  "messages_at_80_percent": false,
+                  "hourly_at_80_percent": false,
+                  "minute_at_80_percent": false
+                }
+              },
+              "items": [],
+              "has_more": false,
+              "next_cursor": null
+            },
+            "error": null,
+            "trace_id": "0123456789abcdef0123456789abcdef",
+            "request_id": "req_KitVector0001"
+          }
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/v1/lines/line_KitClient000000000000001/queue",
+            "query": {
+              "limit": "50"
+            },
+            "body": null,
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer isnap_test_0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          }
+        ],
+        "idempotency_key": null,
+        "delays": [],
+        "outcome": {
+          "result": {
+            "summary": {
+              "total_queued": 1,
+              "total_scheduled": 1,
+              "total_delivered_to_device": 0,
+              "next_scheduled_at": "2026-12-01T13:00:00.000Z",
+              "last_scheduled_at": "2026-12-01T13:00:00.000Z",
+              "timezone": "America/New_York",
+              "waiting_by_reason": {
+                "new_contact_quota_exceeded": 3,
+                "total_message_quota_exceeded": 1
+              }
+            },
+            "items": [],
+            "next_cursor": null
+          }
+        }
+      }
+    },
+    {
       "name": "lineScoreHistory: the hourly scores",
       "call": {
         "method": "lineScoreHistory",
