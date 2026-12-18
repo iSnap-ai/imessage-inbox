@@ -1,6 +1,7 @@
 import { getRuntime } from '@/lib/runtime';
 import { openFile } from '@/lib/inbox';
 import { handle, type Ctx } from '@/lib/http';
+import { wholePairs } from '@/lib/text';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,7 @@ const INLINE = /^(image\/(jpeg|png|gif|webp)|video\/mp4|audio\/.+)$/;
 export const GET = handle(async (_req: Request, { params }: Ctx<{ id: string }>) => {
   const file = await openFile(getRuntime(), (await params).id);
   const inline = INLINE.test(file.contentType);
-  const name = encodeURIComponent(file.filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  const name = encodeURIComponent(wholePairs(file.filename)).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   const headers: Record<string, string> = {
     'Content-Type': file.contentType,
     'Cache-Control': 'private, no-store',

@@ -1,5 +1,9 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfigError, readEnv } from '@/lib/env';
+import { openDatabase } from '@/lib/store/db';
 
 const KEY = 'isnap_test_' + '0'.repeat(64);
 const read = (env: Record<string, string>) => readEnv(env as unknown as NodeJS.ProcessEnv);
@@ -73,23 +77,64 @@ describe('APP_PASSWORD and APP_SESSION_SECRET', () => {
   });
 });
 
-describe('a setting that is refused', () => {
+describe('a start that fails', () => {
   afterEach(() => {
     vi.doUnmock('@/lib/runtime');
     vi.restoreAllMocks();
   });
 
-  it('ends the process with one clear line, where Next.js would keep answering 500', async () => {
+  /** Starts with a runtime that cannot be made; the lines it prints and the code it ends with. */
+  async function startWith(getRuntime: () => unknown) {
+    vi.restoreAllMocks();
     vi.resetModules();
-    const env = await import('@/lib/env');
-    vi.doMock('@/lib/runtime', async (original) => ({
-      ...(await original<typeof import('@/lib/runtime')>()),
-      getRuntime: () => env.readEnv({ INBOX_MODE: 'live', ISNAP_API_KEY: KEY } as unknown as NodeJS.ProcessEnv),
-    }));
+    vi.doMock('@/lib/runtime', async (original) => ({ ...(await original<typeof import('@/lib/runtime')>()), getRuntime }));
     const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
     (await import('@/lib/sync/start')).start();
-    expect(exit).toHaveBeenCalledWith(1);
-    expect(said.mock.calls).toEqual([[expect.stringMatching(/^The inbox did not start\. INBOX_MODE=live needs APP_PASSWORD.*openssl rand -base64 24$/)]]);
+    return { lines: said.mock.calls.map((c) => c.join(' ')), codes: exit.mock.calls.map((c) => c[0]) };
+  }
+
+  it('a refused setting ends the process with one line, where Next.js would keep answering 500', async () => {
+    const { lines, codes } = await startWith(() => live({ APP_PASSWORD: '' }));
+    expect(codes).toEqual([1]);
+    expect(lines).toEqual([expect.stringMatching(/^The inbox did not start\. INBOX_MODE=live needs APP_PASSWORD.*openssl rand -base64 24$/)]);
+  });
+
+  it('so does a data folder that cannot be made, or a database that cannot be opened', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'inbox-start-'));
+    try {
+      writeFileSync(path.join(dir, 'file'), '');
+      mkdirSync(path.join(dir, 'inbox.sqlite'));
+      for (const dataDir of [path.join(dir, 'file', 'data'), dir]) {
+        const { lines, codes } = await startWith(() => openDatabase(dataDir));
+        expect(codes, dataDir).toEqual([1]);
+        expect(lines, dataDir).toEqual([expect.stringMatching(/^The inbox did not start\. \S.*$/)]);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('.env.example', () => {
+  /** As `docker run --env-file` reads it: everything after the = is the value. */
+  const file = Object.fromEntries(
+    readFileSync('.env.example', 'utf8')
+      .split('\n')
+      .filter((l) => l && !l.startsWith('#'))
+      .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
+  );
+
+  it('passed to the Docker image as it stands, overrides no default of the image or the app', () => {
+    const image = Object.fromEntries([...readFileSync('Dockerfile', 'utf8').matchAll(/^ENV (.+)$/gm)].flatMap((m) => m[1]!.split(' ')).map((kv) => kv.split('=') as [string, string]));
+    expect(image.INBOX_DATA_DIR).toBe('/data');
+    for (const name of Object.keys(image)) expect(file[name] ?? image[name], name).toBe(image[name]);
+    expect(read({ ...image, ...file })).toEqual({ ...read(image), baseUrl: 'https://api.isnap.ai' }); // the SDK's own default, written out
+    const set = { INBOX_MODE: 'live', ISNAP_API_KEY: KEY, APP_PASSWORD: 'conformance-pass' };
+    expect(read({ ...image, ...file, ...set })).toEqual({ ...read({ ...image, ...set }), baseUrl: 'https://api.isnap.ai' });
+  });
+
+  it('keeps comments off the lines with a value', () => {
+    for (const [name, value] of Object.entries(file)) expect(value, name).not.toMatch(/[#\s]/);
   });
 });

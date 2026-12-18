@@ -62,7 +62,7 @@ With no signing secret, the server reads iSnap's event stream, which needs no pu
 
 ### Deploy
 
-Run one long-running Node process, for example with the included `Dockerfile`, with a volume for `INBOX_DATA_DIR`. Set `APP_PASSWORD` (live mode needs one of at least 16 characters: `openssl rand -base64 24`), and create the webhook subscription with `npm run webhook:create`. Serverless hosts such as Vercel do not fit: they cannot hold the event stream open, and SQLite assumes a single instance.
+Run one long-running Node process, for example with the included `Dockerfile`, with a volume for `INBOX_DATA_DIR`. Set `APP_PASSWORD` (live mode needs one of at least 16 characters: `openssl rand -base64 24`), and create the webhook subscription with `npm run webhook:create`. Put the inbox behind HTTPS: in production the session cookie is `Secure`, so over plain http the browser drops it and signing in returns to the form. Serverless hosts such as Vercel do not fit: they cannot hold the event stream open, and SQLite assumes a single instance.
 
 ## How it works
 

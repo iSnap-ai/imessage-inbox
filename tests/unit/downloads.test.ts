@@ -19,6 +19,13 @@ function storage(headers: Record<string, string>, body: BodyInit = BYTES) {
   return new IsnapBackend({ apiKey: 'isnap_test_' + '0'.repeat(64), baseUrl: 'http://127.0.0.1:9', events: 'stream', feedPollSeconds: 300, lineIds: [] }, { fetch });
 }
 
+it('a file name that is cut inside an emoji still downloads (P-24, P-55)', async () => {
+  const open = vi.spyOn(getRuntime().backend, 'openFile').mockResolvedValue({ body: new Response(BYTES).body!, contentType: 'image/jpeg', filename: 'photo \ud83d (1) 👍.jpg', size: null });
+  const answer = await GET(new Request(`http://localhost/api/files/${ID}`), { params: Promise.resolve({ id: ID }) });
+  expect([answer.status, answer.headers.get('content-disposition'), await answer.text()]).toEqual([200, "inline; filename*=UTF-8''photo%20%EF%BF%BD%20%281%29%20%F0%9F%91%8D.jpg", BYTES]);
+  open.mockRestore();
+});
+
 describe('the Content-Length of a download', () => {
   afterEach(() => vi.restoreAllMocks());
   const length = async (backend: IsnapBackend) => {
