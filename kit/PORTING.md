@@ -108,7 +108,8 @@ list of strings for `attachments`, `phone_numbers` and `emails`, `true` or
 A `null` inside a list of strings is of the wrong type too. Inside a contact
 card the path is `card.<field>` (`card` itself when it is not an object).
 `effect` is its `type` and `name`, both strings: read those two and ignore any
-other field in it. `vectors/http-cases.json` pins these cases on the main routes.
+other field in it (for a wrong one the path is `effect` or `effect.<field>`).
+`vectors/http-cases.json` pins these cases on the main routes.
 `POST /api/settings/webhooks` and `POST /api/demo` answer a field of the wrong
 type as P-32 says (`validation_failed`; its issues may be empty or name the
 field).
@@ -337,7 +338,7 @@ a JSON `LivePatch` whose `type` says what it is. In order:
 2. `data: {"type":"connection","status":<LiveStatus>}` with no id.
 3. The resume point: the `Last-Event-ID` header when present, else the `since` query parameter. It counts only when it is digits only; otherwise (also a header that is present but not digits) there is none.
    - No resume point: a bare `id: <lastSeq>` frame (an id line and a blank line). `lastSeq` is the highest `change_log.seq`, or 0.
-   - A resume point the log cannot resume from: `data: {"type":"resync"}` with `id: <lastSeq>`. That is a point older than the log keeps (the log is not empty and `since` < the lowest seq − 1), one with more than 2,000 changes after it, and one past the end (`since` > `lastSeq`: it comes from another database, for example a demo that was restarted). Demo mode reaches this after a reset, because the seq keeps counting (P-61): `since=1` is then older than the log. The suite checks it so.
+   - A resume point the log cannot resume from: `data: {"type":"resync"}` with `id: <lastSeq>`. That is a point older than the log keeps (the log is not empty and `since` < the lowest seq − 1), one with more than 2,000 changes after it, and one past the end (`since` > `lastSeq`: it comes from another database, for example a demo that was restarted). Demo mode reaches the first case after a reset, because the seq keeps counting (P-61): `since=1` is then older than the log. The suite checks the first case so, and the last.
    - Otherwise the changes after it, oldest first, each with `id: <seq>`. Nothing is sent for a point exactly at the end.
 4. Then each change as it is committed, with `id: <seq>`, in the order of the seq (a browser that gets 8 before 7 and reconnects there never sees 7: mind this when several threads or processes commit), and `typing` and `connection` frames with no id.
 5. `: ping` (a comment line and a blank line) every 15 s.
