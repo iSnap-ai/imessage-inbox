@@ -241,6 +241,8 @@ function resync(): void {
 let source: EventSource | null = null;
 let started = false;
 let opened = 0;
+/** Written by the tab that signs out; the others hear of it through the `storage` event. */
+export const SIGNED_OUT_KEY = 'inbox:signed-out';
 /** The last change seq seen on a data frame: a manual reconnect resumes from it. */
 let lastEventId = '';
 
@@ -258,6 +260,12 @@ export function startLive(): void {
   if (started || typeof window === 'undefined') return;
   started = true;
   restoreFailed();
+  // Signed out in another tab: the messages, the live channel and the failed sends of this one go too.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== SIGNED_OUT_KEY) return;
+    clearFailed();
+    window.location.replace('/login');
+  });
   void loadApp().catch(() => undefined);
   connect();
   // Typing dots expire on their own.
@@ -303,6 +311,10 @@ function connect(): void {
     if (source?.readyState === EventSource.CLOSED) {
       source = null;
       setTimeout(connect, 3_000);
+      // An EventSource does not say why it was refused. This call does: when the
+      // session is over it leads to the sign-in page. Its answer is dropped: the
+      // status in it would call the channel live while it is not.
+      void api.app().catch(() => undefined);
     }
   };
 }

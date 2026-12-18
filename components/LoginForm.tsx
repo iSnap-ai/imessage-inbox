@@ -20,6 +20,8 @@ export function LoginForm() {
           setError(null);
           try {
             await api.login(password);
+            // In production the cookie is Secure: over plain http the browser drops it.
+            if (!(await api.keptSession())) return setError('The password is right, but this browser kept no session cookie. Open the inbox over HTTPS, or allow its cookies.');
             window.location.href = afterSignIn(params.get('next'), window.location.origin);
           } catch (err) {
             setError(err instanceof ApiFailure && err.error.code === 'wrong_password' ? 'Wrong password.' : 'Could not sign in.');

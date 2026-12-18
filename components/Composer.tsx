@@ -150,7 +150,7 @@ export function Composer({
       setNotice('One file per message: the line sends only the first.');
       return;
     }
-    const localId = crypto.randomUUID();
+    const localId = sends.newKey();
     const u: Upload = { localId, name: file.name, contentType: file.type, attachmentId: null, status: 'uploading', warnings: [], error: null };
     // The server would read it to the end before it could say no: nothing is sent.
     if (app && file.size > app.max_upload_bytes) {
@@ -200,16 +200,24 @@ export function Composer({
     const target = chat ?? null;
     const recipient = target?.contact_handle ?? to ?? '';
     const voice = !text.trim() && uploads.length === 1 && uploads[0]!.contentType.startsWith('audio/');
-    const promise = sends.send({
-      chatId: target ? target.id : `new:${line.id}:${recipient}`,
-      lineId: line.id,
-      to: recipient,
-      body: voice ? '' : text,
-      attachmentIds: uploads.map((u) => u.attachmentId!),
-      attachmentNames: uploads.map((u) => u.name),
-      replyTo: replyTo?.id ?? null,
-      options: { ...options, ...(effect && effectGate.allowed ? { effect } : {}) },
-    });
+    try {
+      const promise = sends.send({
+        chatId: target ? target.id : `new:${line.id}:${recipient}`,
+        lineId: line.id,
+        to: recipient,
+        body: voice ? '' : text,
+        attachmentIds: uploads.map((u) => u.attachmentId!),
+        attachmentNames: uploads.map((u) => u.name),
+        replyTo: replyTo?.id ?? null,
+        options: { ...options, ...(effect && effectGate.allowed ? { effect } : {}) },
+      });
+      void promise.then((r) => onSent?.(r)).finally(() => (inFlight.current = false));
+    } catch {
+      // Nothing left this page: the words stay, and Send works again.
+      inFlight.current = false;
+      setNotice('Not sent: something went wrong in this page. Try again.');
+      return;
+    }
     stopTyping();
     userTyped.current = false;
     setText('');
@@ -217,7 +225,6 @@ export function Composer({
     setEffect(null);
     saveDraft(draftKey, '');
     onClearReply?.();
-    void promise.then((r) => onSent?.(r)).finally(() => (inFlight.current = false));
     field.current?.focus();
   }
 

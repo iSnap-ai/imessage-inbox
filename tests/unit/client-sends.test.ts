@@ -17,7 +17,7 @@ vi.mock('@/client/api', async (orig) => {
   };
 });
 
-const { send, retry, edit, discard } = await import('@/client/sends');
+const { send, retry, edit, discard, newKey } = await import('@/client/sends');
 const { liveStore } = await import('@/client/live');
 const { ApiFailure } = await import('@/client/api');
 
@@ -30,6 +30,28 @@ afterEach(() => {
   calls.length = 0;
   vi.useRealTimers();
   liveStore.set({ pending: {}, messages: {} });
+});
+
+describe('the key of a send', () => {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is a version 4 UUID, also where the page has no crypto.randomUUID (plain http)', async () => {
+    expect(newKey()).toMatch(uuid);
+    const real = globalThis.crypto;
+    vi.stubGlobal('crypto', { getRandomValues: (a: Uint8Array<ArrayBuffer>) => real.getRandomValues(a) });
+    const keys = new Set(Array.from({ length: 200 }, newKey));
+    expect(keys.size).toBe(200);
+    for (const key of keys) expect(key).toMatch(uuid);
+    for (const fill of [0x00, 0xff]) {
+      vi.stubGlobal('crypto', { getRandomValues: (a: Uint8Array) => a.fill(fill) });
+      expect(newKey()).toMatch(uuid);
+    }
+    vi.stubGlobal('crypto', { getRandomValues: (a: Uint8Array<ArrayBuffer>) => real.getRandomValues(a) });
+    next = async (b) => ok(b.key);
+    expect(await send(out('Over plain http'))).not.toBeNull();
+    expect(calls[0]!.key).toMatch(uuid);
+  });
 });
 
 describe('client sends (P-40)', () => {

@@ -5,6 +5,7 @@ import type { CardInput, LookupView, Participant } from '@/lib/view';
 import { api, ApiFailure } from '@/client/api';
 import { stamp, upsertChats, useLive } from '@/client/live';
 import { chatName, formatHandle, lineLabel } from '@/client/format';
+import { newKey } from '@/client/sends';
 import { canMarkRead, canShareContactCard, capActive, isImessageLine } from '@/lib/gating';
 import { refusalSentence } from '@/lib/copy/errors';
 import { listTime } from '@/lib/copy/time';
@@ -37,7 +38,7 @@ export function ContactPanel({ chatId, onClose }: { chatId: string; onClose: () 
 
   async function shareCard() {
     // The key is held with this card: a repeat after queueing returns 409, never a second card.
-    const key = card.key ?? crypto.randomUUID();
+    const key = card.key ?? newKey();
     setCard((c) => ({ ...c, key }));
     try {
       await api.shareCard(chatId, key, {

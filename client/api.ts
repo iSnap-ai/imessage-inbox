@@ -135,6 +135,8 @@ export const api = {
     }>('GET', '/api/settings/webhooks'),
   webhookAction: (body: { action: 'replay' | 'activate' | 'reconcile'; id?: string; delivery_id?: string }) => call<{ ok: true }>('POST', '/api/settings/webhooks', body),
   login: (password: string) => call<{ ok: true }>('POST', '/api/login', { password }),
+  /** Asked once after signing in: false when the browser kept no session cookie. Any other failure is for the next page to show. */
+  keptSession: () => fetch('/api/app', { credentials: 'same-origin' }).then((res) => res.status !== 401, () => true),
   logout: () => call<{ ok: true }>('POST', '/api/logout'),
   demo: (body: { action: 'reset' | 'inbound'; chat_id?: string }) => call<unknown>('POST', '/api/demo', body),
 };

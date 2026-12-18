@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api } from '@/client/api';
-import { clearFailed, startLive, useLive } from '@/client/live';
+import { api, ApiFailure } from '@/client/api';
+import { clearFailed, SIGNED_OUT_KEY, startLive, useLive } from '@/client/live';
 import { clearAllDrafts } from '@/client/drafts';
 import { hasFeature } from '@/lib/view';
 import styles from './Panel.module.css';
@@ -23,6 +23,11 @@ const KEY_KIND: Record<string, string> = {
  * back/forward cache, it loads again, and the server asks for the password.
  */
 function leave(): void {
+  try {
+    localStorage.setItem(SIGNED_OUT_KEY, String(Date.now())); // the other tabs leave too
+  } catch {
+    // storage full or disabled
+  }
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) window.location.reload();
   });
@@ -38,6 +43,19 @@ export function SettingsView() {
     startLive();
     void api.status(true).then(setStatus).catch(() => undefined);
   }, []);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  async function signOut() {
+    setSignOutFailed(false);
+    try {
+      await api.logout();
+    } catch (err) {
+      // 401: the session was over already.
+      if (!(err instanceof ApiFailure && err.error.status === 401)) return setSignOutFailed(true);
+    }
+    clearAllDrafts();
+    clearFailed();
+    leave();
+  }
   const fleet = status?.fleet;
   return (
     <main className={styles.page} style={{ margin: '0 auto' }}>
@@ -103,15 +121,16 @@ export function SettingsView() {
           <button
             type="button"
             className={ui.button}
-            onClick={() => {
-              clearAllDrafts();
-              clearFailed();
-              void api.logout().then(leave);
-            }}
+            onClick={() => void signOut()}
           >
             Sign out (clears drafts on this browser)
           </button>
         </div>
+        {signOutFailed && (
+          <div role="alert" className={`${ui.notice} ${ui.noticeDanger}`}>
+            Could not sign out. Try again.
+          </div>
+        )}
       </section>
     </main>
   );

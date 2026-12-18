@@ -14,6 +14,7 @@ import { isQuotaCode, PERMANENT_422, refusalSentence, retryAt, sendRecovery } fr
 import * as sends from '@/client/sends';
 import { Bubble } from './Bubble';
 import { Composer } from './Composer';
+import { CopyButton } from './CopyButton';
 import { EmptyState } from './EmptyState';
 import { IconBack, IconPanel } from './Icons';
 import styles from './Thread.module.css';
@@ -389,9 +390,7 @@ export function PendingBubble({ p, onEdit }: { p: PendingSend; onEdit: (text: st
                 Discard
               </button>
               {(err.trace_id || err.request_id) && (
-                <button type="button" className={ui.button} onClick={() => void navigator.clipboard?.writeText(`code: ${err.code}\ntrace_id: ${err.trace_id}\nrequest_id: ${err.request_id}`)}>
-                  Copy details
-                </button>
+                <CopyButton text={`code: ${err.code}\ntrace_id: ${err.trace_id}\nrequest_id: ${err.request_id}`}>Copy details</CopyButton>
               )}
             </span>
           </div>

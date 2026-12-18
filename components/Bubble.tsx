@@ -12,8 +12,10 @@ import { fromNow } from '@/lib/copy/time';
 import { api, ApiFailure } from '@/client/api';
 import { stamp, upsertMessages, useLive } from '@/client/live';
 import { useNow } from '@/client/useNow';
+import { copyText } from '@/client/clipboard';
 import { bytes, formatHandle } from '@/client/format';
 import { shown, textParts } from '@/client/text';
+import { CopyButton } from './CopyButton';
 import { IconAlert, IconFile, IconMore } from './Icons';
 import styles from './Thread.module.css';
 import ui from './ui.module.css';
@@ -283,7 +285,7 @@ function Menu(props: BubbleProps & { ours: TapbackType | undefined; close: () =>
         Details
       </button>
       {m.body && (
-        <button type="button" role="menuitem" className={styles.menuItem} onClick={() => void navigator.clipboard?.writeText(m.body ?? '').then(close)}>
+        <button type="button" role="menuitem" className={styles.menuItem} onClick={() => void copyText(m.body ?? '').then((ok) => (ok ? close() : setError('Could not copy.')))}>
           Copy text
         </button>
       )}
@@ -379,9 +381,7 @@ function FailureNote({ m, line, onSendAgain }: { m: MessageView; line: LineView 
                   Send again
                 </button>
               )}
-              <button type="button" className={ui.button} onClick={() => void navigator.clipboard?.writeText(details)}>
-                Copy details
-              </button>
+              <CopyButton text={details}>Copy details</CopyButton>
               {copy.lineLink && line && (
                 <Link className={ui.button} href={`/lines/${line.id}`}>
                   Line health
