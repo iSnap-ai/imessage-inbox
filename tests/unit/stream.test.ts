@@ -16,7 +16,7 @@ function streamResponse(chunks: string[], signal?: AbortSignal | null, close = f
   return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
 }
 
-function harness(responses: ((init: RequestInit | undefined) => Response | Promise<Response>)[], heartbeatTimeoutMs = 40, pausedUntil?: number) {
+function harness(responses: ((init: RequestInit | undefined) => Response | Promise<Response>)[], heartbeatTimeoutMs = 40, pausedUntil?: number, sinkMs = 0) {
   const statuses: EventSourceStatus['state'][] = [];
   const sleeps: number[] = [];
   const events: string[] = [];
@@ -34,7 +34,10 @@ function harness(responses: ((init: RequestInit | undefined) => Response | Promi
       }
       return next(init);
     }) as typeof fetch,
-    sink: async (raw) => void events.push(raw),
+    sink: async (raw) => {
+      if (sinkMs) await new Promise((r) => setTimeout(r, sinkMs));
+      events.push(raw);
+    },
     onStatus: (s) => void statuses.push(s.state),
     heartbeatTimeoutMs,
     sleep: async (ms) => {
@@ -53,6 +56,39 @@ describe('stream consumer', () => {
     await h.consumer.run();
     expect(h.calls()).toBeGreaterThanOrEqual(2);
     expect(h.statuses.filter((s) => s === 'opened').length).toBe(2); // reconcile after each open
+  });
+
+  it('does not count the time an event takes as silence, and counts again when it is done', async () => {
+    const data = (n: number) => `data: {"n":${n}}\n\n`;
+    // Each event takes three times the limit, and each frame comes in a chunk of its own.
+    const slow = harness([() => streamResponse([data(1), data(2), 'event: heartbeat\ndata: {}\n\n', data(3), data(4)], null, true)], 40, undefined, 120);
+    await slow.consumer.run();
+    expect(slow.events).toEqual(['{"n":1}', '{"n":2}', '{"n":3}', '{"n":4}']);
+
+    const aborted = { first: 0 };
+    const started = Date.now();
+    const open = harness([
+      (init) => (init?.signal?.addEventListener('abort', () => (aborted.first = Date.now() - started)), streamResponse([data(1), data(2), data(3)], init?.signal)),
+      () => streamResponse([data(4)], null, true),
+    ], 40, undefined, 120);
+    await open.consumer.run();
+    expect(open.events).toEqual(['{"n":1}', '{"n":2}', '{"n":3}', '{"n":4}']);
+    expect(open.statuses.filter((s) => s === 'opened'), 'one connection for the first three, then silence').toHaveLength(2);
+    expect(aborted.first, 'ms until the silent connection is given up').toBeGreaterThan(3 * 120);
+  });
+
+  it('gives up an opening that gets no answer in time, as for a dropped connection', async () => {
+    const until = (signal: AbortSignal | null | undefined) => new Promise<never>((_, reject) => signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+    const h = harness([
+      (init) => until(init?.signal), // takes the connection and never answers
+      (init) => until(init?.signal),
+      (init) => new Response(streamResponse(['{"success":'], init?.signal).body, { status: 429 }), // a refusal that never ends
+      () => streamResponse(['data: {"n":1}\n\n'], null, true),
+    ]);
+    await h.consumer.run();
+    expect(h.sleeps.slice(0, 3)).toEqual([1_000, 2_000, 4_000]);
+    expect(h.statuses.slice(0, 4)).toEqual(['reconnecting', 'reconnecting', 'stream_limit', 'opened']);
+    expect(h.events).toEqual(['{"n":1}']);
   });
 
   it('passes event frames to the sink in order', async () => {

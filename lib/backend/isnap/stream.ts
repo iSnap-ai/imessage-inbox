@@ -14,6 +14,7 @@ import { log } from '@/lib/log';
  * | Frame or answer                     | Action                                      |
  * | event (data = the event JSON)       | sink, in order                              |
  * | heartbeat (on open, every 15 s)     | liveness; no frame for 45 s → reconnect     |
+ * | no answer to the opening for 45 s   | back off, as for a dropped connection       |
  * | reconnect_required {retry_after_ms} | wait that long, then reopen (data that is   |
  * |                                     | not JSON: back off, as for a drop)          |
  * | key_revoked                         | stop for good: auth_error                   |
@@ -25,7 +26,8 @@ import { log } from '@/lib/log';
  *
  * While the jobs are paused after a 429 rate_limit_exceeded on any call
  * (`pausedUntil`), the stream does not open again; an open stream stays open.
- * A path prefix of the base URL is kept, as the client keeps it.
+ * A path prefix of the base URL is kept, as the client keeps it. The time the
+ * sink takes for an event is not silence: a read in it can wait out a 429.
  *
  * After every (re)open the caller runs reconcile: the stream is live only,
  * sends nothing from before it opened and ignores Last-Event-ID.
@@ -56,6 +58,9 @@ export function streamUrl(baseUrl: string, lineId?: string): URL {
 
 const FIRST_DELAY_MS = 1_000;
 const MAX_DELAY_MS = 30_000;
+
+/** The longest silence, of an open stream and of one that is being opened. */
+const SILENCE_MS = 45_000;
 
 const defaultSleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -105,6 +110,11 @@ export class StreamConsumer {
       const conn = new AbortController();
       const onStop = () => conn.abort();
       this.stop$.signal.addEventListener('abort', onStop, { once: true });
+      // Runs until the answer is there: the headers of a stream, the whole of a refusal.
+      const opening = setTimeout(() => {
+        log.warn('event stream got no answer, reconnecting', { state: 'open_timeout' });
+        conn.abort();
+      }, this.o.heartbeatTimeoutMs ?? SILENCE_MS);
       try {
         let res: Response;
         try {
@@ -113,6 +123,7 @@ export class StreamConsumer {
             signal: conn.signal,
           });
         } catch {
+          clearTimeout(opening);
           if (this.stopped) return;
           this.o.onStatus({ state: 'reconnecting' });
           await this.backoff();
@@ -126,6 +137,7 @@ export class StreamConsumer {
         }
         if (res.status === 429) {
           const body = (await res.json().catch(() => null)) as { error?: { code?: string; retry_after?: number } } | null;
+          clearTimeout(opening);
           const retryAfter = typeof body?.error?.retry_after === 'number' ? body.error.retry_after : null;
           if (body?.error?.code === 'rate_limit_exceeded') {
             // Each refused request counts against the limit: wait the full time.
@@ -140,6 +152,7 @@ export class StreamConsumer {
           }
           continue;
         }
+        clearTimeout(opening);
         if (!res.ok || !res.body) {
           this.o.onStatus({ state: 'reconnecting' });
           await this.backoff();
@@ -160,6 +173,7 @@ export class StreamConsumer {
         if (next.kind === 'reconnect_required') await this.sleep(next.waitMs);
         else await this.backoff();
       } finally {
+        clearTimeout(opening);
         this.stop$.signal.removeEventListener('abort', onStop);
         conn.abort();
       }
@@ -174,9 +188,10 @@ export class StreamConsumer {
     const decoder = new TextDecoder();
     const reader = body.getReader();
     let lastFrame = Date.now();
-    const timeout = this.o.heartbeatTimeoutMs ?? 45_000;
+    let working = false; // the sink has an event: what the stream sends meanwhile waits
+    const timeout = this.o.heartbeatTimeoutMs ?? SILENCE_MS;
     const watchdog = setInterval(() => {
-      if (Date.now() - lastFrame > timeout) {
+      if (!working && Date.now() - lastFrame > timeout) {
         log.warn('event stream silent, reconnecting', { state: 'heartbeat_timeout' });
         conn.abort();
       }
@@ -204,7 +219,13 @@ export class StreamConsumer {
             return { kind: 'reconnect_required', waitMs: Number.isFinite(ms) && ms > 0 ? ms : 0 };
           }
           if (frame.event === 'key_revoked') return { kind: 'revoked' };
-          await this.o.sink(frame.data);
+          working = true;
+          try {
+            await this.o.sink(frame.data);
+          } finally {
+            working = false;
+            lastFrame = Date.now();
+          }
         }
       }
     } finally {
