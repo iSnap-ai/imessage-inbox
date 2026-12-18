@@ -34,6 +34,9 @@ const envelope = (success: boolean, data: unknown, error: unknown) =>
 export const ok = (data: unknown, status = 200) =>
   new Response(envelope(true, data, null), { status, headers: { 'content-type': 'application/json' } });
 
+/** A body without the envelope: GET /v1/health answers this way (200 ok, 503 degraded). */
+export const bare = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
 export const fail = (status: number, code: string, extra: Record<string, unknown> = {}) =>
   new Response(envelope(false, null, { status, code, message: 'fake', ...extra }), { status, headers: { 'content-type': 'application/json' } });
 
@@ -109,7 +112,7 @@ export const FAKE_LINE = {
   shared: false,
   test_line: false,
   inbound_only: false,
-  capabilities: { imessage: true, sms: true, rcs: false },
+  capabilities: ['imessage', 'sms'],
   status: 'active',
   cancel_at: null,
   pending_variant: null,
@@ -204,7 +207,7 @@ export function fakeWorld() {
       case 'GET /v1/lines/{id}/health-score': return ok({ items: [] });
       case 'GET /v1/lines/{id}/health-score/report': return ok({ score: 92, band: 'healthy', summary: 'Healthy.', items: [] });
       case 'GET /v1/attention': return ok({ entries: [] });
-      case 'GET /v1/health': return ok({ status: 'ok' });
+      case 'GET /v1/health': return bare({ status: 'ok', timestamp: iso(), checks: { database: 'ok' } }); // no envelope, as iSnap sends it
       case 'GET /v1/version': return ok({ version: '2.143.19' });
       case 'GET /v1/fleet/health': return ok({ summary: { median: 90, lowest_tenth: 70, back_per_100: 40, rated: 10, one_way: 0 } });
       case 'GET /v1/webhooks': return ok({ webhooks: [] });

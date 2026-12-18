@@ -579,14 +579,15 @@ Write a small client by hand that covers exactly the operations of
 `operations.json`. It is not an official SDK; name nothing `isnap*` at the top
 level and publish nothing.
 - Requests: `Authorization: Bearer <ISNAP_API_KEY>`, `Accept: application/json`, `Content-Type: application/json` with a body, `User-Agent: imessage-inbox-<lang>/<version>`. An `Idempotency-Key` on every POST, PATCH and DELETE (the caller's when given, else one the client makes), the same on every retry. Query strings keep insertion order; path segments are percent-encoded. A path prefix on `ISNAP_BASE_URL` is kept.
-- Answers are `{success, data, error, trace_id, request_id}`; return `data`. Keep unknown fields and enum values: never fail on them.
+- Answers are `{success, data, error, trace_id, request_id}`; return `data`. Keep unknown fields and enum values: never fail on them. Each list comes from its own key: `GET /v1/lines/my` `{lines}`, `GET /v1/attention` `{entries}`, `GET /v1/webhooks` `{webhooks}`, the pages and the other lists `{items}`.
+- `GET /v1/health` is the exception: a bare body `{status, timestamp, checks}`, without the envelope, on 200 and on 503. A 503 with `status: "degraded"` is an answer, not an error. Any other status, or a body that is not JSON, is the status `unknown`.
 - Errors: the status and code of `error` (no code: `http_<status>`; no envelope: the HTTP status and `unknown_error`; a body that is not JSON: `invalid_response`), `retry_after` as sent, the issues with array paths joined by `.`, and `trace_id` and `request_id` (from the body, else the `X-Trace-Id` and `X-Request-Id` headers). Never keep `message`.
 - Retries: at most 2 (0 for the operations `operations.json` marks), on a connection error, 500, 503, a 5xx that is not JSON (a JSON 502 is not retried), and a 429 that is not a quota error. Branch on the envelope's status. Wait `retry_after` seconds when a 429 states one; otherwise 250 ms × 2ⁿ plus up to 100 ms of jitter. An interactive call fails at once, with `retry_after`, when the wait would pass 5 s; a background call waits up to 60 s.
 - Timeouts: interactive 10 s per attempt and 20 s for the whole call; background 30 s per attempt. A connection failure is status 0, kind `connection`, code `connection_error` (`timeout` is allowed for a deadline).
 - The rate budget: at most 100 calls per rolling 60 s; `POST` and `GET /v1/messages` together at most 60, and reads wait while fewer than 20 are left (kept for sends). A refused call counts too. After a 429 `rate_limit_exceeded` on any call, from the very first one (the lines refresh at start, before the event source runs, included), the background jobs and the feed pause for its `retry_after` (60 s when none), and the event stream does not open again before the pause ends. A stream that is already open stays open: it costs no calls.
 - Lenient reads: `GET /v1/lines/{id}/health` 403 `rental_health_not_exposed` is `{kind: "not_exposed"}`; `{byod: false, state}` is `{kind: "rental", state}`. `POST /v1/lookup` 202 is pending. `GET /v1/messages/{id}` and `GET /v1/chats/{id}` 404 are null. A list's `next_cursor` counts only when `has_more`.
 - `GET /v1/lines/{id}/queue`: iSnap sends `waiting_by_reason` as a list of `{reason, count, next_at}`; the view is an object `{reason: count}`: `[]` is `{}`, a missing value is `null`, and an entry that is not a reason and a count is skipped.
-- `vectors/isnap-client.json` calls the reference's backend (`lib/backend/isnap`, the `InboxBackend` interface on top of the client), not the bare client: its `call.method`, `call.args` and results are backend shapes (`markRead` gives `{readAt, markedCount}`, `lineHealth` a `LineHealthView`, a 404 read is `null`, a lookup 202 has `pending: true`). Run it against your backend layer, or through a thin adapter from your client.
+- `vectors/isnap-client.json` calls the reference's backend (`lib/backend/isnap`, the `InboxBackend` interface on top of the client), not the bare client: its `call.method`, `call.args` and results are backend shapes (`markRead` gives `{readAt, markedCount}`, `lineHealth` a `LineHealthView`, a 404 read is `null`, a lookup 202 has `pending: true`). Run it against your backend layer, or through a thin adapter from your client. A case with `any_order: true` (`apiStatus`: `GET /v1/health` and `GET /v1/version` go out together) is answered by path: each reply names its `path`; compare the requests sorted by path; it has no delays.
 - Tests use a fake transport or a fake server on 127.0.0.1, and a guard that fails any other connection, the client's own transport included.
 
 **P-56. The event stream**, in stream mode (`ISNAP_EVENTS=stream`, or `auto`
@@ -805,8 +806,9 @@ a test for a bug in your own code. An empty list is `[]`.
 **P-73. The fake iSnap** (`conformance/fake-isnap/index.ts`, plain Node 24,
 no dependency) listens on 127.0.0.1 and answers the routes the inbox calls
 with made-up data: one line (`line_FakeLine000000000000000001`,
-+1 202 555-0100, a rented iPhone line), its chats and messages, quota,
-config, queue, health score, attention, status, the webhook list and feed,
++1 202 555-0100, a rented iPhone line, `capabilities: ["imessage", "sms"]`),
+its chats and messages, quota, config, queue, health score, attention, status
+(`GET /v1/health` as a bare body, P-55), the webhook list and feed,
 `POST /v1/messages` (202, then `message.sent` and `message.delivered` on the
 stream; the same `Idempotency-Key` returns the same message), and the event
 stream (`heartbeat` at once and every 10 s). It accepts only
