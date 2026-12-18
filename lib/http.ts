@@ -65,11 +65,48 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
   };
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * A JSON body (P-9): a body that is missing or not JSON is 400 invalid_json;
+ * JSON that is not an object (an array, a string, a number, true, false or
+ * null) is read as `{}`, so the field checks answer.
+ */
 export async function readJson<T>(req: Request): Promise<T> {
+  let data: unknown;
   try {
-    return (await req.json()) as T;
+    data = await req.json();
   } catch {
     throw new AppError(400, 'invalid_json');
+  }
+  return (isObject(data) ? data : {}) as T;
+}
+
+/** An optional JSON body (P-9): missing, not JSON or not an object is `{}`. */
+export async function readOptionalJson<T>(req: Request): Promise<T> {
+  const data: unknown = await req.json().catch(() => ({}));
+  return (isObject(data) ? data : {}) as T;
+}
+
+/** The JSON type a request field must have (P-8). */
+export type FieldType = 'string' | 'boolean' | 'string[]' | 'object';
+
+const hasType: Record<FieldType, (v: unknown) => boolean> = {
+  string: (v) => typeof v === 'string',
+  boolean: (v) => typeof v === 'boolean',
+  'string[]': (v) => Array.isArray(v) && v.every((x) => typeof x === 'string'),
+  object: isObject,
+};
+
+/**
+ * P-8: a field of the wrong JSON type is 400 validation_failed with the field
+ * as the issue path (code `invalid`, `prefix` before nested fields), never
+ * 500. `null` counts as absent. Fields are checked in the order given.
+ */
+export function checkFields(body: Record<string, unknown>, fields: Record<string, FieldType>, prefix = ''): void {
+  for (const [name, type] of Object.entries(fields)) {
+    const v = body[name];
+    if (v !== undefined && v !== null && !hasType[type](v)) throw new AppError(400, 'validation_failed', [{ path: `${prefix}${name}`, code: 'invalid' }]);
   }
 }
 

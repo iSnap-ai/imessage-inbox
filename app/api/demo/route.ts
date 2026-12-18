@@ -29,6 +29,6 @@ export const POST = handle(async (req: Request) => {
     rt.bus.publish({ type: 'resync' });
     return json({ ok: true });
   }
-  if (body.action === 'inbound' && body.chat_id) return json(await demo().simulateInbound(body.chat_id));
+  if (body.action === 'inbound' && typeof body.chat_id === 'string' && body.chat_id) return json(await demo().simulateInbound(body.chat_id));
   throw new AppError(400, 'validation_failed');
 });

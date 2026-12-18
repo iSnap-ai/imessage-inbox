@@ -1,6 +1,6 @@
 import { getRuntime } from '@/lib/runtime';
 import { lines, updateLine } from '@/lib/inbox';
-import { AppError, handle, json, readJson, type Ctx } from '@/lib/http';
+import { AppError, checkFields, handle, json, readJson, type Ctx } from '@/lib/http';
 import type { LinePatchRequest } from '@/lib/view';
 
 export const runtime = 'nodejs';
@@ -17,5 +17,6 @@ export const GET = handle(async (_req: Request, { params }: Ctx<{ id: string }>)
 export const PATCH = handle(async (req: Request, { params }: Ctx<{ id: string }>) => {
   const { id } = await params;
   const body = await readJson<LinePatchRequest>(req);
+  checkFields(body as Record<string, unknown>, { owned_since: 'string', label: 'string' });
   return json(await updateLine(getRuntime(), id, body));
 });

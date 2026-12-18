@@ -93,8 +93,8 @@ export const OPERATIONS: Operation[] = [
   },
   {
     id: 'searchChats', method: 'POST', path: '/api/chats', summary: 'The same list with a local search by name or number: the terms go in the body, never in a URL.',
-    auth: true, csrf: true, request: { json: 'ChatListRequest', optional: true, note: 'A body that is not JSON counts as {}.' },
-    responses: { 200: json('ChatPage') }, errors: [],
+    auth: true, csrf: true, request: { json: 'ChatListRequest', optional: true, note: 'A body that is missing, not JSON or not a JSON object counts as {}.' },
+    responses: { 200: json('ChatPage') }, errors: ['validation_failed'], notes: ['validation_failed issue: the field of the wrong JSON type, code invalid (P-8).'],
   },
   { id: 'getChat', method: 'GET', path: '/api/chats/{id}', summary: 'One chat.', auth: true, csrf: false, responses: { 200: json('ChatView') }, errors: ['not_found'] },
   {
@@ -106,8 +106,8 @@ export const OPERATIONS: Operation[] = [
   { id: 'chatParticipants', method: 'GET', path: '/api/chats/{id}/participants', summary: 'Group members; a 1:1 chat returns its one contact.', auth: true, csrf: false, responses: { 200: { array: 'Participant' } }, errors: ['not_found'], isnap: true },
   {
     id: 'markRead', method: 'POST', path: '/api/chats/{id}/read', summary: 'The chat was opened, or "Send read receipt" in manual mode.',
-    auth: true, csrf: true, request: { json: 'ReadRequest', optional: true, note: 'A body that is not JSON counts as {}.' },
-    responses: { 200: json('ReadResult') }, errors: ['not_found'], isnap: true,
+    auth: true, csrf: true, request: { json: 'ReadRequest', optional: true, note: 'A body that is missing, not JSON or not a JSON object counts as {}.' },
+    responses: { 200: json('ReadResult') }, errors: ['not_found', 'validation_failed'], isnap: true,
     notes: ['An iSnap 422 comes back as refused (status 200), not as an error.'],
   },
   { id: 'markUnread', method: 'DELETE', path: '/api/chats/{id}/read', summary: '"Mark unread": local only.', auth: true, csrf: true, responses: { 200: json('ChatView') }, errors: ['not_found'] },
@@ -177,7 +177,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     id: 'search', method: 'POST', path: '/api/search', summary: 'Local message search: stored bodies only.',
-    auth: true, csrf: true, request: { json: 'SearchRequest' }, responses: { 200: { array: 'MessageView' } }, errors: ['invalid_json'],
+    auth: true, csrf: true, request: { json: 'SearchRequest' }, responses: { 200: { array: 'MessageView' } }, errors: ['invalid_json', 'validation_failed'],
     notes: ['Terms are trimmed; fewer than 2 characters give []; terms are cut at 200 characters; at most 50 results, newest first.'],
   },
   // ── live channel ──────────────────────────────────────────────────────────
@@ -197,7 +197,7 @@ export const OPERATIONS: Operation[] = [
   // ── access ────────────────────────────────────────────────────────────────
   {
     id: 'login', method: 'POST', path: '/api/login', summary: 'Sign in with APP_PASSWORD; sets the inbox_session cookie.',
-    auth: false, csrf: true, request: { json: 'LoginRequest' }, responses: { 200: json('OkResponse') }, errors: ['invalid_json', 'wrong_password'],
+    auth: false, csrf: true, request: { json: 'LoginRequest' }, responses: { 200: json('OkResponse') }, errors: ['invalid_json', 'validation_failed', 'wrong_password'],
     notes: ['With no APP_PASSWORD it answers {ok: true} without reading the body.'],
   },
   { id: 'logout', method: 'POST', path: '/api/logout', summary: 'Deletes the session cookie.', auth: true, csrf: true, responses: { 200: json('OkResponse') }, errors: [] },

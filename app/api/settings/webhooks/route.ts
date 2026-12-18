@@ -18,8 +18,9 @@ export const GET = handle(async () => {
 export const POST = handle(async (req: Request) => {
   const rt = getRuntime();
   const body = await readJson<WebhookActionRequest>(req);
-  if (body.action === 'replay' && body.id && body.delivery_id) await rt.backend.webhooks.replay(body.id, body.delivery_id);
-  else if (body.action === 'activate' && body.id) await rt.backend.webhooks.setActive(body.id, true);
+  const text = (v: unknown): v is string => typeof v === 'string' && v !== '';
+  if (body.action === 'replay' && text(body.id) && text(body.delivery_id)) await rt.backend.webhooks.replay(body.id, body.delivery_id);
+  else if (body.action === 'activate' && text(body.id)) await rt.backend.webhooks.setActive(body.id, true);
   else if (body.action === 'reconcile') await reconcile(rt);
   else throw new AppError(400, 'validation_failed');
   return json({ ok: true });

@@ -1,6 +1,6 @@
 import { getRuntime } from '@/lib/runtime';
 import { markUnread, openChat } from '@/lib/inbox';
-import { handle, json, type Ctx } from '@/lib/http';
+import { checkFields, handle, json, readOptionalJson, type Ctx } from '@/lib/http';
 import type { ReadRequest } from '@/lib/view';
 
 export const runtime = 'nodejs';
@@ -11,8 +11,9 @@ export const dynamic = 'force-dynamic';
  * local unread count and, per INBOX_READ_RECEIPTS, calls POST /v1/chats/{chat_id}/read once.
  */
 export const POST = handle(async (req: Request, { params }: Ctx<{ id: string }>) => {
-  const body = (await req.json().catch(() => ({}))) as ReadRequest;
-  return json(await openChat(getRuntime(), (await params).id, { manual: Boolean(body.manual) }));
+  const body = await readOptionalJson<ReadRequest>(req);
+  checkFields(body as Record<string, unknown>, { manual: 'boolean' });
+  return json(await openChat(getRuntime(), (await params).id, { manual: body.manual === true }));
 });
 
 /** DELETE: "Mark unread", local only (C9). */

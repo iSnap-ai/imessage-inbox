@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { APIRequestContext } from '@playwright/test';
 import { expect, resetDemo, test } from '../lib/conformance.ts';
 import { raw, type RawAnswer } from '../lib/contract.ts';
+import { cacheProblem, mediaTypeProblem } from '../lib/headers.ts';
 import { LiveReader } from '../lib/sse.ts';
 
 /**
@@ -46,7 +47,7 @@ test.describe('headers', () => {
       const a = await get(baseURL!, path);
       expect(a.status, path).toBe(200);
       expect(String(header(a, 'content-type')).toLowerCase(), path).toMatch(/^text\/html(;|$)/);
-      expect(header(a, 'cache-control'), path).toBe('no-cache');
+      expect(cacheProblem(header(a, 'cache-control'), 'no-cache'), path).toBeNull();
       expect(a.body.equals(INDEX), `${path}: the body is kit/ui/index.html`).toBe(true);
       siteHeaders(a, path);
     }
@@ -75,7 +76,7 @@ test.describe('headers', () => {
     for (const path of assets) {
       const a = await get(baseURL!, path);
       expect(a.status, path).toBe(200);
-      expect(header(a, 'cache-control'), path).toBe('public, max-age=31536000, immutable');
+      expect(cacheProblem(header(a, 'cache-control'), 'public, max-age=31536000, immutable'), path).toBeNull();
       const type = String(header(a, 'content-type')).toLowerCase();
       if (path.endsWith('.js')) expect(type, path).toMatch(/^(text|application)\/javascript(;|$)/);
       if (path.endsWith('.css')) expect(type, path).toMatch(/^text\/css(;|$)/);
@@ -98,8 +99,8 @@ test.describe('headers', () => {
     for (const method of ['GET', 'POST', 'DELETE']) {
       const a = await raw(baseURL!, method, '/api/nothing/here', { 'content-type': 'application/json' }, method === 'GET' ? undefined : '{}');
       expect(a.status, method).toBe(404);
-      expect(String(header(a, 'content-type')), method).toMatch(/^application\/json/i);
-      expect(header(a, 'cache-control'), method).toBe('no-store');
+      expect(mediaTypeProblem(header(a, 'content-type'), 'application/json'), method).toBeNull();
+      expect(cacheProblem(header(a, 'cache-control'), 'no-store'), method).toBeNull();
       expect(JSON.parse(a.body.toString('utf8')).error, method).toMatchObject({ status: 404, code: 'not_found', kind: 'app' });
     }
   });
@@ -116,8 +117,8 @@ test.describe('headers', () => {
       if (a.status === 410) continue; // expired on purpose in the demo
       expect(a.status, f.filename).toBe(200);
       served += 1;
-      expect(header(a, 'content-type'), f.filename).toBe(f.content_type);
-      expect(header(a, 'cache-control'), f.filename).toBe('private, no-store');
+      expect(mediaTypeProblem(header(a, 'content-type'), f.content_type), f.filename).toBeNull();
+      expect(cacheProblem(header(a, 'cache-control'), 'private, no-store'), f.filename).toBeNull();
       expect(header(a, 'x-content-type-options'), f.filename).toBe('nosniff');
       expect(header(a, 'content-security-policy'), f.filename).toBe('sandbox');
       expect(header(a, 'content-disposition'), f.filename).toBe(`${safe.test(f.content_type) ? 'inline' : 'attachment'}; filename*=UTF-8''${enc(f.filename)}`);

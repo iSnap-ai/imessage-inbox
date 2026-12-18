@@ -63,9 +63,14 @@ those of `contract/routes.json`. Fields are snake_case except `attachmentId`
 (upload) and `messageId` (contact card, demo inbound).
 
 **P-5. JSON answers** have media type `application/json` (a charset parameter
-is allowed) and `Cache-Control: no-store`. Exceptions: `GET /api/app-health`
-needs no `Cache-Control`; the auth answers of P-20 (401, 403, 503) carry none
-in the reference, and `no-store` there is allowed.
+is allowed) and `Cache-Control: no-store`. Exception: `GET /api/app-health`
+needs no `Cache-Control`.
+
+Header values count by meaning, not as exact strings (here and in P-23 to
+P-27): `Cache-Control` is a set of directives, in any order and case, and a
+`private` added to a value that has no `public` is accepted (Symfony adds
+one); a media type is compared in any case, with its parameters, and a
+`charset=utf-8` parameter may be added. The suite checks them that way.
 
 **P-6. Strict views.** A response holds exactly the fields its schema lists:
 - a field in `required` is always present;
@@ -88,15 +93,27 @@ A `?:` field typed without `null` is never `null`. Keep `0` and `false`: they
 are values (`daily_replies_used: 0`).
 
 **P-8. Request bodies.** Read the fields you know and ignore any other. A
-missing optional field is the same as `undefined` in the reference. A field of
-the wrong JSON type gets 400 `validation_failed` with the field as the issue
-path (code `invalid`), not 500. The reference answers some of these with 500
-`app_error`; that is a known kit problem, and `vectors/http-cases.json` has no
-wrong-type case except `type` of a reaction.
+missing optional field is the same as `undefined` in the reference, and so is
+`null` for a field that is not nullable (`"body": null` is no body). A field
+of the wrong JSON type gets 400 `validation_failed` with the field as the
+issue path and code `invalid`, never 500: a string where a string is due, a
+list of strings for `attachments`, `phone_numbers` and `emails`, `true` or
+`false` for the option fields (`use_typing_indicator`, `ignore_quiet_hours`,
+`priority`, `cancel_on_reply`, `manual`), an object for `effect` and `card`.
+Inside a contact card the path is `card.<field>` (`card` itself when it is not
+an object). `vectors/http-cases.json` pins these cases on the main routes.
+`POST /api/settings/webhooks` and `POST /api/demo` answer a field of the wrong
+type as P-32 says (`validation_failed`; its issues may be empty or name the
+field).
 
 **P-9. Optional bodies.** `POST /api/chats` and `POST /api/chats/{id}/read`
 read a body that is missing or not JSON as `{}`. Every other JSON route answers
 400 `invalid_json` to a body that is missing or not JSON.
+
+A body that is JSON but not an object (a list, a string, a number, `true`,
+`false` or `null`) is read as `{}` on every route, so the field checks answer
+(`POST /api/messages` with `[]` is 400 `key`/`invalid`). The reference does
+this. Answering 400 `invalid_json` to one instead is allowed; 500 is not.
 
 ## 2. Errors
 
@@ -116,7 +133,7 @@ text is never passed on, logged or shown.
 | No answer from iSnap (connection refused, timeout, deadline) | 504 | 0 | `connection_error`, `timeout` or `upload_failed` |
 | A body that is not JSON | 400 | 400 | `invalid_json` |
 | An unknown `/api/*` path, any method | 404 | 404 | `not_found`, kind `app` |
-| A known `/api` path with a method it does not handle | 405 | | the body is not part of the contract |
+| A known `/api` path with a method it does not handle | 405 | | the body is not part of the contract: empty, text or the envelope (any code) |
 | Anything else | 500 | 500 | `app_error` |
 
 `trace_id` and `request_id` are iSnap's for an iSnap error (`"demo"` in demo
@@ -235,7 +252,7 @@ reference itself (Next.js) sends `script-src 'self' 'unsafe-inline'`, plus
 **P-24. File downloads** (`GET /api/files/{id}`):
 
 ```
-Content-Type: <the file's type>
+Content-Type: <the file's type> (a charset=utf-8 parameter may be added)
 Cache-Control: private, no-store
 X-Content-Type-Options: nosniff
 Content-Security-Policy: sandbox
@@ -267,8 +284,11 @@ a welcome page.
 
 **P-27. Headers:** `Content-Type: text/event-stream; charset=utf-8` (media type
 and charset are compared case-insensitively), `Cache-Control: no-cache,
-no-transform`, `Connection: keep-alive`, `X-Accel-Buffering: no`, and the site
-headers. No compression. Write frames as they happen, with no buffering.
+no-transform`, `X-Accel-Buffering: no`, and the site headers. No compression.
+Write frames as they happen, with no buffering. `Connection` is a hop-by-hop
+header that the HTTP server sets, not the app: it is not part of the contract
+(HTTP/1.1 keeps the connection open by default; the reference's server sends
+`Connection: keep-alive`). Do not add one that the server would repeat.
 
 **P-28. Framing.** Event-stream lines (`field: value`; one optional space after
 the colon). No frame has an `event:` name: every frame is a `data:` line with
@@ -335,13 +355,13 @@ Basic Multilingual Plane counts 2).
 | `POST /api/search` | `terms` trimmed; fewer than 2 characters answer `[]`; cut at 200 | at most 50 results, newest first |
 | `POST /api/messages/{id}/reactions` | `type` is one of `love`, `like`, `dislike`, `laugh`, `emphasize`, `question` | else 400 `type`/`invalid` |
 | `POST /api/chats/{id}/contact-card` | a 1:1 chat whose contact is a phone number | else 422 `unsupported_handle` |
-| | `first_name` not blank, and one of `phone_numbers`, `emails`, `organization` | else 400 `first_name`/`needs_one_of_phone_email_organization` |
-| `POST /api/settings/webhooks` | `replay` with `id` and `delivery_id`, `activate` with `id`, or `reconcile` | else 400 `validation_failed` with no issues |
-| `POST /api/demo` | `reset`, or `inbound` with `chat_id` | else 400 `validation_failed` with no issues |
+| | `first_name` not blank, and one of `phone_numbers`, `emails`, `organization` | else 400 `first_name`/`needs_one_of_phone_email_organization`; a missing `card` counts as an empty one (`card`/`required` is allowed too) |
+| `POST /api/settings/webhooks` | `replay` with `id` and `delivery_id`, `activate` with `id`, or `reconcile` (each a string) | else 400 `validation_failed` with no issues (or the field of the wrong type) |
+| `POST /api/demo` | `reset`, or `inbound` with `chat_id` (a string) | else 400 `validation_failed` with no issues (or the field of the wrong type) |
 
 **P-33. Uploads** (`POST /api/attachments`, multipart field `file`):
 1. `Content-Length` over `INBOX_MAX_UPLOAD_BYTES` + 1,000,000: 413 `file_too_large`, before reading the body.
-2. No `file` field: 400 `file`/`required`.
+2. No `file` field: 400 `file`/`required`. That includes a form with no part at all, whose body is only the closing delimiter `--<boundary>--` and CRLF (what `vectors/http-cases.json` sends for `{"multipart": []}`).
 3. The file name trimmed must have 1 to 255 characters: else 400 `filename`/`length`.
 4. The type is the part's type, else from the extension (`jpg`, `jpeg`, `png`, `gif`, `webp`, `heic`, `mp4`, `mov`, `m4a`, `mp3`, `caf`, `webm`, `ogg`, `pdf`, `vcf`, `txt`), else `application/octet-stream`; cut at 100 characters.
 5. No bytes: 400 `file`/`empty`. More than `INBOX_MAX_UPLOAD_BYTES`: 413 `file_too_large`. An `audio/*` file over 52,428,800 bytes: 413 `audio_too_large`.
@@ -707,7 +727,7 @@ never set by the runner, so `Secure` on the cookie is not checked.
 | Project | What it checks |
 | - | - |
 | `desktop`, `mobile` | The inbox in a browser at 1440 px and 390 px: the demo data, sends, receipts, holds, failures, tapbacks, uploads, typing, the line panel, reconnecting, accessibility (axe) and the optional features. |
-| `api-schema` | Every operation of `contract/routes.json` answers with its schema from `schemas/view.schema.json` (ajv, discriminators on); every `*_at` value has the form of P-62; no `?:` field of P-7 is `null`; errors use the envelope with a code `routes.json` lists; `vectors/http-cases.json` replays with its recorded answers (the replay sends `Host: localhost`; a 405's body is not compared). |
+| `api-schema` | Every operation of `contract/routes.json` answers with its schema from `schemas/view.schema.json` (ajv, discriminators on); every `*_at` value has the form of P-62; no `?:` field of P-7 is `null`; errors use the envelope with a code `routes.json` lists; `vectors/http-cases.json` replays with its recorded answers (with the client's own `Host` header: no case depends on it, and `{{host}}` in a header value is that header; only the status of the 405 case is compared). |
 | `live` | `/api/live` read as raw bytes (P-27, P-28): the headers, no compression, `retry: 3000`, the `connection` frame with no id, the bare id, resume after `Last-Event-ID` or `since` oldest first with no duplicates, non-digit resume points, ids on store changes only, no `event:` names, `resync` after a demo reset, a comment within 16 s. |
 | `headers` | P-23 to P-26: the page paths serve `kit/ui/index.html` unchanged with `no-cache`; `/` is 307 to `/inbox`; `/index.html` and other paths are 404; `/assets/*` with the immutable cache; the site headers on pages, assets, JSON, 404s and the live channel; the file-download headers. |
 | `auth` | P-13 to P-21: 401 `not_signed_in`, the 307 to `/login?next=<path>`, the open paths, login and the cookie, refused sessions, logout, `bad_origin` before the session check, and `/login` loading with no session. |

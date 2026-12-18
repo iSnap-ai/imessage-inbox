@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { APIRequestContext, APIResponse } from '@playwright/test';
 import { expect, resetDemo, test } from '../lib/conformance.ts';
 import { definition, errorsText, multipart, operation, problems, raw, routes } from '../lib/contract.ts';
+import { cacheProblem, mediaTypeProblem } from '../lib/headers.ts';
 
 /**
  * The server API against the written contract, in demo mode: every
@@ -25,8 +26,8 @@ async function check(request: APIRequestContext, id: string, path: string, init:
   const status = res.status();
   const text = await res.text();
   expect(op.responses[String(status)], `${method} ${path}: status ${status} ${text.slice(0, 300)}`).toBeDefined();
-  expect(res.headers()['content-type'] ?? '', `${method} ${path}: Content-Type`).toMatch(/^application\/json(;|$)/i);
-  if (id !== 'appHealth') expect(res.headers()['cache-control'], `${method} ${path}: Cache-Control`).toBe('no-store');
+  expect(mediaTypeProblem(res.headers()['content-type'], 'application/json'), `${method} ${path}`).toBeNull();
+  if (id !== 'appHealth') expect(cacheProblem(res.headers()['cache-control'], 'no-store'), `${method} ${path}`).toBeNull();
   const body = JSON.parse(text);
   expect(problems(op, status, body), `${method} ${path}`).toEqual([]);
   return body;
@@ -126,7 +127,7 @@ test.describe('api-schema', () => {
       const where = `${method} ${path} ${JSON.stringify(data) ?? ''}`.slice(0, 120);
       expect(envelope(body), `${where}: ${errorsText(envelope)}`).toBe(true);
       expect(body.error.status, where).toBe(res.status());
-      expect(res.headers()['cache-control'], where).toBe('no-store');
+      expect(cacheProblem(res.headers()['cache-control'], 'no-store'), where).toBeNull();
       expect([...op.errors, ...routes.conventions.common_errors], where).toContain(body.error.code);
       expect(body.error.kind, where).toBe('app');
     }
@@ -150,15 +151,18 @@ test.describe('api-schema', () => {
     const features = ((await (await request.get('/api/app')).json()).app.features ?? []) as string[];
     const chats = (await (await request.get('/api/chats')).json()).items as Chat[];
     const lines = (await (await request.get('/api/lines')).json()) as Line[];
+    // {{host}}: the Host header these requests carry (host and port of the server).
+    const host = new URL(baseURL!).host;
     const resolve = (text: string) =>
       text
+        .replaceAll('{{host}}', host)
         .replace(/\{\{chat:([^}]+)\}\}/g, (_, h: string) => chats.find((c) => c.contact_handle === h && c.is_group === (h === '+12025550113'))!.id)
         .replace(/\{\{line:([^}]+)\}\}/g, (_, p: string) => lines.find((l) => l.phone_number === p)!.id);
     const results: string[] = [];
     for (const c of cases) {
       // Without webhook_admin, POST /api/settings/webhooks is not part of the server.
       if (c.path === '/api/settings/webhooks' && c.method === 'POST' && !features.includes('webhook_admin')) continue;
-      const headers: Record<string, string> = { host: 'localhost', ...c.headers };
+      const headers: Record<string, string> = Object.fromEntries(Object.entries(c.headers).map(([k, v]) => [k, resolve(v)]));
       let body: Buffer | string | undefined;
       if (c.body && 'json' in c.body) (body = resolve(JSON.stringify(c.body.json))), (headers['content-type'] = 'application/json');
       else if (c.body && 'text' in c.body) (body = c.body.text), (headers['content-type'] = 'application/json');

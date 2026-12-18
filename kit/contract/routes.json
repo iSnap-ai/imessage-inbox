@@ -392,15 +392,20 @@
           "$ref": "../schemas/view.schema.json#/definitions/ChatListRequest"
         },
         "optional": true,
-        "note": "A body that is not JSON counts as {}."
+        "note": "A body that is missing, not JSON or not a JSON object counts as {}."
       },
       "responses": {
         "200": {
           "$ref": "../schemas/view.schema.json#/definitions/ChatPage"
         }
       },
-      "errors": [],
-      "isnap_errors": false
+      "errors": [
+        "validation_failed"
+      ],
+      "isnap_errors": false,
+      "notes": [
+        "validation_failed issue: the field of the wrong JSON type, code invalid (P-8)."
+      ]
     },
     {
       "id": "getChat",
@@ -506,7 +511,7 @@
           "$ref": "../schemas/view.schema.json#/definitions/ReadRequest"
         },
         "optional": true,
-        "note": "A body that is not JSON counts as {}."
+        "note": "A body that is missing, not JSON or not a JSON object counts as {}."
       },
       "responses": {
         "200": {
@@ -514,7 +519,8 @@
         }
       },
       "errors": [
-        "not_found"
+        "not_found",
+        "validation_failed"
       ],
       "isnap_errors": true,
       "notes": [
@@ -915,7 +921,8 @@
         }
       },
       "errors": [
-        "invalid_json"
+        "invalid_json",
+        "validation_failed"
       ],
       "isnap_errors": false,
       "notes": [
@@ -1019,6 +1026,7 @@
       },
       "errors": [
         "invalid_json",
+        "validation_failed",
         "wrong_password"
       ],
       "isnap_errors": false,

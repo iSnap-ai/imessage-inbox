@@ -1,13 +1,11 @@
 {
-  "note": "Requests to the app server in demo mode (INBOX_MODE=demo DEMO_AUTOPLAY=false DEMO_SEED=1 DEMO_FAIL_RATE=0, no APP_PASSWORD), sent in order to a freshly reset demo (POST /api/demo {\"action\":\"reset\"}). In path and in JSON bodies, {{chat:<handle>}} and {{line:<phone>}} stand for the id of the demo chat with that contact_handle (the group chat for its group handle, otherwise the 1:1 chat) and of the line with that phone_number, read from GET /api/chats and GET /api/lines. body is {json} (sent as application/json), {text} (sent as is, as application/json), {multipart} (form fields with file bytes in base64) or null. headers come on top of Host: localhost (Origin values name that host). expect gives the status, the error code and issues of the JSON error body (null when the answer is not an error), and count for a JSON array answer.",
+  "note": "Requests to the app server in demo mode (INBOX_MODE=demo DEMO_AUTOPLAY=false DEMO_SEED=1 DEMO_FAIL_RATE=0, no APP_PASSWORD), sent in order to a freshly reset demo (POST /api/demo {\"action\":\"reset\"}). In path and in JSON bodies, {{chat:<handle>}} and {{line:<phone>}} stand for the id of the demo chat with that contact_handle (the group chat for its group handle, otherwise the 1:1 chat) and of the line with that phone_number, read from GET /api/chats and GET /api/lines. body is {json} (sent as application/json), {text} (sent as is, as application/json), {multipart} (file parts with their bytes in base64, sent as multipart/form-data; an empty list is a form with no part: the body is only the closing delimiter, --<boundary>--\r\n) or null. headers are sent as given, beside the Host header the client sends by default: no case depends on Host, so a client that cannot set it needs nothing more. In a header value, {{host}} stands for that Host header (host and port, as sent); a replay that does not put it in still gets the recorded answer. expect gives the status, the error code and issues of the JSON error body (null when the answer is not an error), and count for a JSON array answer. For the 405 case only the status counts: the body of a 405 is not part of the contract (PORTING.md P-11), so its code and issues are null here whatever it holds.",
   "cases": [
     {
       "name": "send: a body of 5,000 characters is accepted",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0001",
@@ -25,9 +23,7 @@
       "name": "send: a body of 5,001 characters is refused",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0002",
@@ -50,9 +46,7 @@
       "name": "send: no key",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "chat_id": "{{chat:+12025550110}}",
@@ -74,9 +68,7 @@
       "name": "send: a key of 7 characters",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "abcdefg",
@@ -99,9 +91,7 @@
       "name": "send: a key with a character outside A-Z a-z 0-9 _ -",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-key!",
@@ -124,9 +114,7 @@
       "name": "send: a key of 129 characters",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
@@ -149,9 +137,7 @@
       "name": "send: neither chat_id nor line_id",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0003",
@@ -174,9 +160,7 @@
       "name": "send: an unknown chat",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0004",
@@ -194,9 +178,7 @@
       "name": "send: an unknown line",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0005",
@@ -215,9 +197,7 @@
       "name": "send: line_id without to",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0006",
@@ -235,9 +215,7 @@
       "name": "send: to an email address",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0007",
@@ -256,9 +234,7 @@
       "name": "send: to text that is not a number",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0008",
@@ -277,9 +253,7 @@
       "name": "send: into a group chat",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0009",
@@ -297,9 +271,7 @@
       "name": "send: an empty body and no file",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0010",
@@ -322,9 +294,7 @@
       "name": "send: a body of spaces only",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0011",
@@ -347,9 +317,7 @@
       "name": "send: two attachments",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0012",
@@ -376,9 +344,7 @@
       "name": "send: a body that is not JSON",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "text": "{\"key\":"
       },
@@ -392,9 +358,7 @@
       "name": "send: an empty request body",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": null,
       "expect": {
         "status": 400,
@@ -406,9 +370,7 @@
       "name": "send: the same key with another payload",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0001",
@@ -426,9 +388,7 @@
       "name": "send: the same key with the same payload again",
       "method": "POST",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "key": "kit-http-0001",
@@ -443,12 +403,169 @@
       }
     },
     {
+      "name": "send: a key that is a number",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {},
+      "body": {
+        "json": {
+          "key": 12345678,
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "key",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: a chat_id that is a number",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {},
+      "body": {
+        "json": {
+          "key": "kit-http-0013",
+          "chat_id": 5,
+          "body": "Hello"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "chat_id",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: a body that is a number",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {},
+      "body": {
+        "json": {
+          "key": "kit-http-0014",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": 42
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "body",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: a body of null counts as no body",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {},
+      "body": {
+        "json": {
+          "key": "kit-http-0015",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": null
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "body",
+            "code": "required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: attachments that are not a list",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {},
+      "body": {
+        "json": {
+          "key": "kit-http-0016",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Hello",
+          "attachments": "att_A"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "attachments",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: use_typing_indicator that is not true or false",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {},
+      "body": {
+        "json": {
+          "key": "kit-http-0017",
+          "chat_id": "{{chat:+12025550110}}",
+          "body": "Hello",
+          "use_typing_indicator": "yes"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "use_typing_indicator",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "send: a JSON list counts as an empty object",
+      "method": "POST",
+      "path": "/api/messages",
+      "headers": {},
+      "body": {
+        "json": []
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "key",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
       "name": "line label: 40 characters",
       "method": "PATCH",
       "path": "/api/lines/{{line:+12025550100}}",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "label": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
@@ -464,9 +581,7 @@
       "name": "line label: 41 characters",
       "method": "PATCH",
       "path": "/api/lines/{{line:+12025550100}}",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "label": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
@@ -487,9 +602,7 @@
       "name": "line label: 40 characters inside spaces (trimmed)",
       "method": "PATCH",
       "path": "/api/lines/{{line:+12025550100}}",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "label": "  LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL  "
@@ -505,9 +618,7 @@
       "name": "line label: null removes it",
       "method": "PATCH",
       "path": "/api/lines/{{line:+12025550100}}",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "label": null
@@ -523,9 +634,7 @@
       "name": "line owned_since: not a date",
       "method": "PATCH",
       "path": "/api/lines/{{line:+12025550100}}",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "owned_since": "last tuesday"
@@ -546,9 +655,7 @@
       "name": "line owned_since: a date is stored in UTC with milliseconds",
       "method": "PATCH",
       "path": "/api/lines/{{line:+12025550100}}",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "owned_since": "2026-11-30T09:00:00-05:00"
@@ -564,9 +671,7 @@
       "name": "line owned_since: null clears it",
       "method": "PATCH",
       "path": "/api/lines/{{line:+12025550100}}",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "owned_since": null
@@ -579,12 +684,52 @@
       }
     },
     {
+      "name": "line label: a number",
+      "method": "PATCH",
+      "path": "/api/lines/{{line:+12025550100}}",
+      "headers": {},
+      "body": {
+        "json": {
+          "label": 123
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "label",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "line owned_since: a number",
+      "method": "PATCH",
+      "path": "/api/lines/{{line:+12025550100}}",
+      "headers": {},
+      "body": {
+        "json": {
+          "owned_since": 5
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "owned_since",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
       "name": "line patch: not JSON",
       "method": "PATCH",
       "path": "/api/lines/{{line:+12025550100}}",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "text": "label=x"
       },
@@ -622,9 +767,7 @@
       "name": "lookup: a handle of 320 characters",
       "method": "POST",
       "path": "/api/lookup",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com"
@@ -640,9 +783,7 @@
       "name": "lookup: a handle of 321 characters",
       "method": "POST",
       "path": "/api/lookup",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com"
@@ -663,9 +804,7 @@
       "name": "lookup: no handle",
       "method": "POST",
       "path": "/api/lookup",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {}
       },
@@ -684,9 +823,7 @@
       "name": "lookup: an empty handle",
       "method": "POST",
       "path": "/api/lookup",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "handle": ""
@@ -704,12 +841,31 @@
       }
     },
     {
+      "name": "lookup: a handle that is a number",
+      "method": "POST",
+      "path": "/api/lookup",
+      "headers": {},
+      "body": {
+        "json": {
+          "handle": 123
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "handle",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
       "name": "lookup: a known demo contact",
       "method": "POST",
       "path": "/api/lookup",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "handle": "+12025550110"
@@ -725,9 +881,7 @@
       "name": "search: 1 character gives no results",
       "method": "POST",
       "path": "/api/search",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "terms": "P"
@@ -744,9 +898,7 @@
       "name": "search: 2 characters",
       "method": "POST",
       "path": "/api/search",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "terms": "PM"
@@ -763,9 +915,7 @@
       "name": "search: 2 characters inside spaces",
       "method": "POST",
       "path": "/api/search",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "terms": "  PM  "
@@ -782,9 +932,7 @@
       "name": "search: 200 characters",
       "method": "POST",
       "path": "/api/search",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "terms": "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ"
@@ -801,9 +949,7 @@
       "name": "search: 201 characters are cut to 200",
       "method": "POST",
       "path": "/api/search",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "terms": "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ"
@@ -820,9 +966,7 @@
       "name": "search: no terms",
       "method": "POST",
       "path": "/api/search",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {}
       },
@@ -837,9 +981,7 @@
       "name": "search: not JSON",
       "method": "POST",
       "path": "/api/search",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "text": "terms"
       },
@@ -850,12 +992,31 @@
       }
     },
     {
+      "name": "search: terms that are a number",
+      "method": "POST",
+      "path": "/api/search",
+      "headers": {},
+      "body": {
+        "json": {
+          "terms": 5
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "terms",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
       "name": "reaction: an unknown type",
       "method": "POST",
       "path": "/api/messages/msg_Unknown0000000000000000001/reactions",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "type": "wink"
@@ -876,9 +1037,7 @@
       "name": "reaction: no type",
       "method": "POST",
       "path": "/api/messages/msg_Unknown0000000000000000001/reactions",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {}
       },
@@ -897,9 +1056,7 @@
       "name": "reaction: a type that is a number",
       "method": "POST",
       "path": "/api/messages/msg_Unknown0000000000000000001/reactions",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "type": 1
@@ -920,12 +1077,10 @@
       "name": "contact card: no phone, email or organization",
       "method": "POST",
       "path": "/api/chats/{{chat:+12025550110}}/contact-card",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0013",
+          "key": "kit-http-0018",
           "card": {
             "first_name": "Avery"
           }
@@ -946,12 +1101,10 @@
       "name": "contact card: no first name",
       "method": "POST",
       "path": "/api/chats/{{chat:+12025550110}}/contact-card",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0014",
+          "key": "kit-http-0019",
           "card": {
             "first_name": "  ",
             "phone_numbers": [
@@ -972,15 +1125,87 @@
       }
     },
     {
+      "name": "contact card: a card that is text",
+      "method": "POST",
+      "path": "/api/chats/{{chat:+12025550110}}/contact-card",
+      "headers": {},
+      "body": {
+        "json": {
+          "key": "kit-http-0020",
+          "card": "Avery"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "card",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "contact card: a first name that is a number",
+      "method": "POST",
+      "path": "/api/chats/{{chat:+12025550110}}/contact-card",
+      "headers": {},
+      "body": {
+        "json": {
+          "key": "kit-http-0021",
+          "card": {
+            "first_name": 5,
+            "phone_numbers": [
+              "+12025550110"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "card.first_name",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "contact card: phone_numbers that are not a list",
+      "method": "POST",
+      "path": "/api/chats/{{chat:+12025550110}}/contact-card",
+      "headers": {},
+      "body": {
+        "json": {
+          "key": "kit-http-0022",
+          "card": {
+            "first_name": "Avery",
+            "phone_numbers": "+12025550110"
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "card.phone_numbers",
+            "code": "invalid"
+          }
+        ]
+      }
+    },
+    {
       "name": "contact card: into a group",
       "method": "POST",
       "path": "/api/chats/{{chat:+12025550113}}/contact-card",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0015",
+          "key": "kit-http-0023",
           "card": {
             "first_name": "Avery",
             "phone_numbers": [
@@ -999,12 +1224,10 @@
       "name": "contact card: to an email contact",
       "method": "POST",
       "path": "/api/chats/{{chat:finley@example.com}}/contact-card",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0016",
+          "key": "kit-http-0024",
           "card": {
             "first_name": "Avery",
             "phone_numbers": [
@@ -1023,9 +1246,7 @@
       "name": "upload: no file field",
       "method": "POST",
       "path": "/api/attachments",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "multipart": []
       },
@@ -1044,9 +1265,7 @@
       "name": "upload: an empty file",
       "method": "POST",
       "path": "/api/attachments",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "multipart": [
           {
@@ -1072,9 +1291,7 @@
       "name": "upload: a file name of 256 characters",
       "method": "POST",
       "path": "/api/attachments",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "multipart": [
           {
@@ -1100,9 +1317,7 @@
       "name": "upload: a small file",
       "method": "POST",
       "path": "/api/attachments",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "multipart": [
           {
@@ -1123,9 +1338,7 @@
       "name": "chats: a list request that is not JSON counts as {}",
       "method": "POST",
       "path": "/api/chats",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "text": "search=x"
       },
@@ -1133,6 +1346,41 @@
         "status": 200,
         "code": null,
         "issues": null
+      }
+    },
+    {
+      "name": "chats: a JSON list counts as {}",
+      "method": "POST",
+      "path": "/api/chats",
+      "headers": {},
+      "body": {
+        "json": []
+      },
+      "expect": {
+        "status": 200,
+        "code": null,
+        "issues": null
+      }
+    },
+    {
+      "name": "chats: a search that is a number",
+      "method": "POST",
+      "path": "/api/chats",
+      "headers": {},
+      "body": {
+        "json": {
+          "search": 5
+        }
+      },
+      "expect": {
+        "status": 400,
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": "search",
+            "code": "invalid"
+          }
+        ]
       }
     },
     {
@@ -1163,9 +1411,7 @@
       "name": "mark read: a body that is not JSON counts as {}",
       "method": "POST",
       "path": "/api/chats/{{chat:+12025550113}}/read",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "text": "manual"
       },
@@ -1179,9 +1425,7 @@
       "name": "typing: unknown chat",
       "method": "POST",
       "path": "/api/chats/chat_Unknown000000000000000001/typing",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": null,
       "expect": {
         "status": 404,
@@ -1193,9 +1437,7 @@
       "name": "webhook action: unknown action",
       "method": "POST",
       "path": "/api/settings/webhooks",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "action": "delete"
@@ -1211,9 +1453,7 @@
       "name": "webhook action: replay without a delivery id",
       "method": "POST",
       "path": "/api/settings/webhooks",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "action": "replay",
@@ -1230,9 +1470,7 @@
       "name": "demo: unknown action",
       "method": "POST",
       "path": "/api/demo",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "action": "explode"
@@ -1248,9 +1486,7 @@
       "name": "demo: inbound without chat_id",
       "method": "POST",
       "path": "/api/demo",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "action": "inbound"
@@ -1266,9 +1502,7 @@
       "name": "demo: inbound into an unknown chat answers null",
       "method": "POST",
       "path": "/api/demo",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "action": "inbound",
@@ -1285,9 +1519,7 @@
       "name": "login: without APP_PASSWORD any request is ok",
       "method": "POST",
       "path": "/api/login",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {
           "password": "anything"
@@ -1308,7 +1540,7 @@
       },
       "body": {
         "json": {
-          "key": "kit-http-0017",
+          "key": "kit-http-0025",
           "chat_id": "{{chat:+12025550110}}",
           "body": "Hello"
         }
@@ -1324,11 +1556,12 @@
       "method": "POST",
       "path": "/api/messages",
       "headers": {
-        "origin": "http://localhost:9999"
+        "origin": "https://inbox.example.com:8443",
+        "x-forwarded-host": "inbox.example.com"
       },
       "body": {
         "json": {
-          "key": "kit-http-0018",
+          "key": "kit-http-0026",
           "chat_id": "{{chat:+12025550110}}",
           "body": "Hello"
         }
@@ -1348,7 +1581,7 @@
       },
       "body": {
         "json": {
-          "key": "kit-http-0019",
+          "key": "kit-http-0027",
           "chat_id": "{{chat:+12025550110}}",
           "body": "Hello"
         }
@@ -1369,7 +1602,7 @@
       },
       "body": {
         "json": {
-          "key": "kit-http-0020",
+          "key": "kit-http-0028",
           "chat_id": "{{chat:+12025550110}}",
           "body": "x"
         }
@@ -1385,12 +1618,12 @@
       "method": "POST",
       "path": "/api/messages",
       "headers": {
-        "origin": "http://localhost",
+        "origin": "http://{{host}}",
         "x-forwarded-host": "inbox.example.com"
       },
       "body": {
         "json": {
-          "key": "kit-http-0021",
+          "key": "kit-http-0029",
           "chat_id": "{{chat:+12025550110}}",
           "body": "x"
         }
@@ -1410,7 +1643,7 @@
       },
       "body": {
         "json": {
-          "key": "kit-http-0022",
+          "key": "kit-http-0030",
           "chat_id": "{{chat:+12025550110}}",
           "body": "x"
         }
@@ -1430,7 +1663,7 @@
       },
       "body": {
         "json": {
-          "key": "kit-http-0023",
+          "key": "kit-http-0031",
           "chat_id": "{{chat:+12025550110}}",
           "body": "x"
         }
@@ -1448,7 +1681,7 @@
       "headers": {},
       "body": {
         "json": {
-          "key": "kit-http-0024",
+          "key": "kit-http-0032",
           "chat_id": "{{chat:+12025550110}}",
           "body": "x"
         }
@@ -1520,9 +1753,7 @@
       "name": "unknown /api path: POST",
       "method": "POST",
       "path": "/api/nothing/here",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {}
       },
@@ -1536,9 +1767,7 @@
       "name": "unknown /api path: DELETE under a known prefix",
       "method": "DELETE",
       "path": "/api/chats/{{chat:+12025550110}}/unknown",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": null,
       "expect": {
         "status": 404,
@@ -1550,9 +1779,7 @@
       "name": "unknown /api path: PUT",
       "method": "PUT",
       "path": "/api/nothing-here",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {}
       },
@@ -1582,9 +1809,7 @@
       "name": "a known path with a method it does not handle: 405",
       "method": "PUT",
       "path": "/api/messages",
-      "headers": {
-        "origin": "http://localhost"
-      },
+      "headers": {},
       "body": {
         "json": {}
       },

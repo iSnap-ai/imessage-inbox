@@ -1,6 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { expect, resetDemo, test } from '../lib/conformance.ts';
 import { badTimestamps, definition, errorsText } from '../lib/contract.ts';
+import { cacheProblem } from '../lib/headers.ts';
 import { field, hasField, LiveReader, sleep, type Block } from '../lib/sse.ts';
 
 /**
@@ -61,8 +62,8 @@ test.describe('live', () => {
     const type = String(r.headers['content-type']).toLowerCase().split(';').map((s) => s.trim());
     expect(type[0]).toBe('text/event-stream');
     expect(type.slice(1)).toContain('charset=utf-8');
-    expect(String(r.headers['cache-control']).toLowerCase().split(',').map((s) => s.trim()).sort()).toEqual(['no-cache', 'no-transform']);
-    expect(String(r.headers.connection).toLowerCase()).toBe('keep-alive');
+    expect(cacheProblem(String(r.headers['cache-control']), 'no-cache, no-transform')).toBeNull();
+    // Connection is hop-by-hop: the HTTP server sets it, not the app (P-27).
     expect(String(r.headers['x-accel-buffering']).toLowerCase()).toBe('no');
     expect(r.headers['content-encoding'] ?? 'identity').toBe('identity');
     await opening(r);
