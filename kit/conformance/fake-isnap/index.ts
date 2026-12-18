@@ -9,7 +9,15 @@
  *      the `message.received` event goes to every open stream.
  *    - `POST /_fake/reconnect` `{retry_after_ms?}`: every open stream gets
  *      `reconnect_required` and is closed.
- *    - `GET /_fake/requests`: every request received, oldest first.
+ *    - `POST /_fake/line` `{...fields}`: sets fields of the line, as the next
+ *      line list gives them (no event is sent); answers the line.
+ *    - `POST /_fake/event` `{event_type, data}`: the event goes to every open
+ *      stream.
+ *    - `POST /_fake/answer` `{path, status, body, method?}`: the next request
+ *      for that path gets this answer, once. Several wait their turn. The
+ *      event stream's path works too.
+ *    - `GET /_fake/requests`: every request received, oldest first, with the
+ *      time it came (`at`, Unix ms) and the `status` it got.
  *    - `GET /_fake/state`: `{streams}`, the number of open streams.
  *    Run on its own: `node kit/conformance/fake-isnap/index.ts [port]`.
  *
@@ -24,6 +32,9 @@ export interface Recorded {
   query: Record<string, string>;
   headers: Record<string, string>;
   body: unknown;
+  /** Set by the HTTP server: when the request came (Unix ms), and the status it got. */
+  at?: number;
+  status?: number;
 }
 
 export type Handler = (r: Recorded, init?: RequestInit) => Response | undefined | Promise<Response | undefined>;
@@ -140,6 +151,7 @@ const health = (last_inbound_at: string | null, last_outbound_at: string | null,
 
 /** The world behind the server: one line, its chats and messages, the event log and the open streams. */
 export function fakeWorld() {
+  const line: Record<string, unknown> = { ...FAKE_LINE };
   let n = 0;
   const id = (prefix: string) => `${prefix}_Fake${String((n += 1)).padStart(21, "0")}`;
   const chats = new Map<string, Chat>();
@@ -195,6 +207,16 @@ export function fakeWorld() {
     return ok({ ...m }, 202);
   };
 
+  /** PATCH /v1/lines/{id}: metadata is merged (null removes a key, a key not sent is kept); the answer has no health_score and no protection. */
+  const patchLine = (r: Recorded): Response => {
+    const { metadata } = (r.body ?? {}) as { metadata?: Record<string, unknown> };
+    if (!metadata) return fail(400, 'no_fields_to_patch');
+    const merged = Object.entries({ ...(line.metadata as Record<string, unknown> | null), ...metadata }).filter(([, v]) => v !== null);
+    line.metadata = merged.length > 0 ? Object.fromEntries(merged) : null;
+    const { health_score: _score, protection: _protection, ...answer } = line;
+    return ok(answer);
+  };
+
   const quota = {
     line_id: FAKE_LINE.id,
     daily_new_contacts_used: 0, daily_new_contact_limit: 20, daily_new_frees_at: null,
@@ -211,14 +233,15 @@ export function fakeWorld() {
     const p = r.path.split('/').slice(1); // ['v1', ...]
     const q = r.query;
     const route = `${r.method} /${p.map((s, i) => (i >= 2 && s.includes('_Fake') ? '{id}' : s)).join('/')}`;
-    const line = p[2] === FAKE_LINE.id;
+    const known = p[2] === FAKE_LINE.id;
     switch (route) {
-      case 'GET /v1/lines/my': return ok({ lines: [FAKE_LINE] });
-      case 'GET /v1/lines/{id}': return line ? ok(FAKE_LINE) : fail(404, 'not_found');
+      case 'GET /v1/lines/my': return ok({ lines: [line] });
+      case 'GET /v1/lines/{id}': return known ? ok(line) : fail(404, 'not_found');
+      case 'PATCH /v1/lines/{id}': return known ? patchLine(r) : fail(404, 'not_found');
       case 'GET /v1/lines/{id}/health': return fail(403, 'rental_health_not_exposed');
       case 'GET /v1/lines/{id}/quota': return ok(quota);
       case 'GET /v1/lines/{id}/config': return ok({ config: { quota_overflow_behavior: 'queue', timezone: 'America/New_York', default_use_typing_indicator: false, reply_window_hours: 24, activity_curve: [] } });
-      case 'GET /v1/lines/{id}/queue': return ok({ summary: { total_queued: 0, total_scheduled: 0, total_delivered_to_device: 0, next_scheduled_at: null, last_scheduled_at: null, timezone: 'America/New_York', waiting_by_reason: null }, items: [], next_cursor: null });
+      case 'GET /v1/lines/{id}/queue': return ok({ summary: { total_queued: 0, total_scheduled: 0, total_delivered_to_device: 0, next_scheduled_at: null, last_scheduled_at: null, timezone: 'America/New_York', waiting_by_reason: null }, items: [], has_more: false, next_cursor: null });
       case 'GET /v1/lines/{id}/health-score': return ok({ items: [] });
       case 'GET /v1/lines/{id}/health-score/report': return ok({ score: 92, band: 'healthy', summary: 'Healthy.', items: [] });
       case 'GET /v1/attention': return ok({ entries: [] });
@@ -268,7 +291,7 @@ export function fakeWorld() {
     return { closed };
   };
 
-  return { handle, openStream, inbound, reconnect, emit, chats, messages, events, streams };
+  return { handle, openStream, inbound, reconnect, emit, line, chats, messages, events, streams };
 }
 
 const readBody = (req: IncomingMessage) =>
@@ -279,10 +302,41 @@ const readBody = (req: IncomingMessage) =>
     req.on('end', () => resolve(text));
   });
 
-/** Starts the fake iSnap on 127.0.0.1 (port 0: a free one). */
-export async function startFakeIsnap(port = 0) {
+const STREAM = '/v1/webhooks/events/stream';
+
+interface Scripted {
+  method: string;
+  path: string;
+  status: number;
+  body: unknown;
+}
+
+/**
+ * Starts the fake iSnap on 127.0.0.1 (port 0: a free one).
+ *
+ * `refuseFirstLines`: until the event stream opens, the first `times` reads
+ * of the line list get a 429 rate_limit_exceeded. With 3 (a call and its two
+ * retries), the first lines refresh of the server under test fails while the
+ * pause of P-55 still runs, and the event stream must wait for its end.
+ */
+export async function startFakeIsnap(port = 0, o: { refuseFirstLines?: { times: number; retry_after: number } } = {}) {
   const world = fakeWorld();
   const requests: Recorded[] = [];
+  const scripted: Scripted[] = [];
+  let refuse = o.refuseFirstLines?.times ?? 0;
+
+  /** The scripted answer for a request, if any. */
+  const answerFor = (r: Recorded): Response | undefined => {
+    if (refuse > 0 && r.method === 'GET' && r.path === '/v1/lines/my') {
+      refuse -= 1;
+      return fail(429, 'rate_limit_exceeded', { retry_after: o.refuseFirstLines!.retry_after });
+    }
+    const i = scripted.findIndex((x) => x.method === r.method && x.path === r.path);
+    if (i < 0) return undefined;
+    const [next] = scripted.splice(i, 1);
+    return bare(next!.body, next!.status);
+  };
+
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const text = await readBody(req);
@@ -294,15 +348,29 @@ export async function startFakeIsnap(port = 0) {
     }
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers[k] = v;
-    const r: Recorded = { method: req.method ?? 'GET', path: url.pathname, query: Object.fromEntries(url.searchParams), headers, body };
+    const r: Recorded = { method: req.method ?? 'GET', path: url.pathname, query: Object.fromEntries(url.searchParams), headers, body, at: Date.now() };
     const json = (data: unknown) => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(data));
     if (r.path === '/_fake/requests') return json(requests);
     if (r.path === '/_fake/state') return json({ streams: world.streams.size });
     if (r.path === '/_fake/inbound' && r.method === 'POST') return json(world.inbound((body ?? {}) as { from?: string; body?: string }));
     if (r.path === '/_fake/reconnect' && r.method === 'POST') return json(world.reconnect((body as { retry_after_ms?: number } | undefined)?.retry_after_ms));
+    if (r.path === '/_fake/line' && r.method === 'POST') return json(Object.assign(world.line, body));
+    if (r.path === '/_fake/event' && r.method === 'POST') {
+      const e = body as { event_type: string; data: Record<string, unknown> };
+      return json({ streamed: world.emit(e.event_type, e.data) });
+    }
+    if (r.path === '/_fake/answer' && r.method === 'POST') return json({ waiting: scripted.push({ method: 'GET', ...(body as Omit<Scripted, 'method'> & { method?: string }) }) });
     requests.push(r);
-    if (r.path === '/v1/webhooks/events/stream' && r.method === 'GET') return world.openStream(r, res);
-    const answer = world.handle(r);
+    const stream = r.path === STREAM && r.method === 'GET';
+    let answer = answerFor(r);
+    if (!answer && stream) {
+      world.openStream(r, res);
+      r.status = res.statusCode;
+      if (r.status === 200) refuse = 0;
+      return;
+    }
+    answer ??= world.handle(r);
+    r.status = answer.status;
     res.writeHead(answer.status, { 'content-type': 'application/json' }).end(await answer.text());
   });
   await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));

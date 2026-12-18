@@ -14,14 +14,56 @@ const PASSWORD = process.env.CONFORMANCE_PASSWORD ?? '';
 const SECRET = 'whsec_00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 const LINE = 'line_FakeLine000000000000000001';
 
-type Recorded = { method: string; path: string; query: Record<string, string>; headers: Record<string, string>; body: unknown };
+const STREAM = '/v1/webhooks/events/stream';
+/** The retry_after run.mjs gives the first lines refresh, in ms. */
+const FIRST_PAUSE_MS = 2_000;
+/** Clocks round: a wait may look this much shorter in the fake's log. */
+const ROUNDING_MS = 50;
+
+type Recorded = { method: string; path: string; query: Record<string, string>; headers: Record<string, string>; body: unknown; at: number; status: number };
 
 async function fake<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${FAKE}${path}`, body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   return (await res.json()) as T;
 }
 
-const streamOpens = async () => (await fake<Recorded[]>('/_fake/requests')).filter((r) => r.path === '/v1/webhooks/events/stream').length;
+const requests = () => fake<Recorded[]>('/_fake/requests');
+const streamOpens = async () => (await requests()).filter((r) => r.path === STREAM).length;
+const openStreams = async () => (await fake<{ streams: number }>('/_fake/state')).streams;
+const envelope = (error: unknown) => ({ success: false, data: null, error, trace_id: '0'.repeat(32), request_id: 'req_FakeScripted' });
+
+/**
+ * Reopens the event stream and waits for the reconcile that follows (P-58),
+ * which reads the lines (forced), the chats, the messages, then attention.
+ * Returns where it starts in the fake's log.
+ */
+async function reconciled(): Promise<number> {
+  const from = (await requests()).length;
+  await fake('/_fake/reconnect', { retry_after_ms: 0 });
+  const done = async () => {
+    const log = (await requests()).slice(from);
+    let next = 0;
+    for (const path of [STREAM, '/v1/lines/my', '/v1/chats', '/v1/messages', '/v1/attention']) {
+      const at = log.findIndex((r, i) => i >= next && r.path === path && r.status === 200);
+      if (at < 0) return false;
+      next = at + 1;
+    }
+    return true;
+  };
+  await expect.poll(done, { message: 'the stream reopens and a reconcile follows', timeout: 30_000 }).toBe(true);
+  return from;
+}
+/** The reads of the line's health since a point in the fake's log. */
+const healthReads = async (from: number) => (await requests()).slice(from).filter((r) => r.path === `/v1/lines/${LINE}/health`).length;
+
+/** A line's protection, as iSnap sends it. */
+const NORMAL = { state: 'normal', since: null, reason: null, detail: null, still_sending: 'all' };
+const PAUSED = { state: 'paused', since: '2026-12-01T08:00:00.000Z', reason: 'reply_rate_drop', detail: null, still_sending: 'replies_only' };
+/** line.protection_changed on the stream, now. */
+async function protectionEvent(from: typeof NORMAL | typeof PAUSED, to: typeof NORMAL | typeof PAUSED): Promise<void> {
+  const line = await fake<Record<string, unknown>>('/_fake/line', {});
+  await fake('/_fake/event', { event_type: 'line.protection_changed', data: { line: { ...line, protection: to }, from: from.state, to: to.state, protection: to, changed_at: new Date().toISOString() } });
+}
 
 let cookie = '';
 
@@ -49,13 +91,39 @@ async function get(baseURL: string, path: string): Promise<{ status: number; bod
   return { status: a.status, body: JSON.parse(a.body.toString('utf8')) };
 }
 
+type Line = { label: string | null; health_score: { score: number | null } | null; protection: { state: string } | null; last_line_event: string | null };
+/** The fake's line as the server under test serves it, checked against the view schema. */
+async function servedLine(baseURL: string): Promise<Line> {
+  const a = await get(baseURL, `/api/lines/${LINE}`);
+  expect(problems(operation('getLine'), a.status, a.body), 'GET /api/lines/{id}').toEqual([]);
+  return a.body as Line;
+}
+async function saveLabel(baseURL: string, label: string | null): Promise<Line> {
+  const a = await raw(baseURL, 'PATCH', `/api/lines/${LINE}`, { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, JSON.stringify({ label }));
+  const body = JSON.parse(a.body.toString('utf8'));
+  expect(problems(operation('patchLine'), a.status, body), 'PATCH /api/lines/{id}').toEqual([]);
+  return body as Line;
+}
+
 test.describe('live-smoke', () => {
   test.skip(!FAKE, 'needs the fake iSnap (FAKE_ISNAP_URL): run it through kit/conformance/run.mjs');
 
   test.beforeEach(async ({ baseURL, context }) => {
     await signIn(baseURL!, context);
     // The server holds the event stream open once it has started.
-    await expect.poll(async () => (await fake<{ streams: number }>('/_fake/state')).streams, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect.poll(openStreams, { timeout: 30_000 }).toBeGreaterThan(0);
+  });
+
+  test('a 429 on the first lines refresh holds back every call and the event stream until it ends', async () => {
+    // P-55, read from the log of the server's start: run.mjs refuses the first lines refresh and its two retries.
+    const log = await requests();
+    const start = log.slice(0, log.findIndex((r) => r.path === STREAM) + 1);
+    const refused = start.filter((r) => r.status === 429);
+    expect(refused.map((r) => r.path), 'the refused calls').toContain('/v1/lines/my');
+    for (const no of refused) {
+      const early = start.slice(start.indexOf(no) + 1).filter((r) => r.at < no.at + FIRST_PAUSE_MS - ROUNDING_MS);
+      expect(early.map((r) => `${r.method} ${r.path} after ${r.at - no.at} ms`), `sent during a pause of ${FIRST_PAUSE_MS} ms`).toEqual([]);
+    }
   });
 
   test('an inbound message on the stream appears in the UI', async ({ page }) => {
@@ -78,8 +146,8 @@ test.describe('live-smoke', () => {
     const text = `Send smoke ${randomUUID().slice(0, 8)}`;
     await page.getByRole('textbox', { name: /^Message/ }).fill(text);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect.poll(async () => (await fake<Recorded[]>('/_fake/requests')).filter((r) => r.method === 'POST' && r.path === '/v1/messages' && (r.body as { body?: string }).body === text).length).toBe(1);
-    const req = (await fake<Recorded[]>('/_fake/requests')).find((r) => r.method === 'POST' && r.path === '/v1/messages' && (r.body as { body?: string }).body === text)!;
+    await expect.poll(async () => (await requests()).filter((r) => r.method === 'POST' && r.path === '/v1/messages' && (r.body as { body?: string }).body === text).length).toBe(1);
+    const req = (await requests()).find((r) => r.method === 'POST' && r.path === '/v1/messages' && (r.body as { body?: string }).body === text)!;
     const key = req.headers['idempotency-key'];
     expect(key, 'Idempotency-Key').toMatch(/^[A-Za-z0-9_-]{8,128}$/);
     expect((req.body as { metadata?: unknown }).metadata).toEqual({ inbox_send_id: key });
@@ -112,6 +180,78 @@ test.describe('live-smoke', () => {
     expect(sent.streamed, 'the event went out while no stream was open').toBe(0);
     await expect.poll(streamOpens, { timeout: 30_000 }).toBeGreaterThan(opens);
     await expect.poll(async () => (await stored(baseURL!, text)).length, { timeout: 30_000 }).toBe(1);
+  });
+
+  test('a label is saved and removed without touching the score, the protection or the other metadata', async ({ baseURL }) => {
+    // Another program's keys: names ending in _at, dates in forms of their own (P-62).
+    const others = { crm_synced_at: '2026-03-04T09:30:00+01:00', renewed_at: '2026-03-04' };
+    await fake('/_fake/line', {
+      metadata: others,
+      protection: PAUSED,
+      health_score: { score: 34, band: 'medium', version: 1, computed_at: '2026-12-01T09:05:00.000Z', top_factors: [{ id: 'reply_rate_drop', label: 'Fewer replies', contribution: 22.5 }] },
+    });
+    await reconciled();
+    const known = { protection: { state: 'paused' }, health_score: { score: 34 } };
+    await expect.poll(() => servedLine(baseURL!)).toMatchObject({ label: null, ...known });
+
+    expect(await saveLabel(baseURL!, 'Front desk')).toMatchObject({ label: 'Front desk', ...known });
+    expect((await fake<{ metadata: unknown }>('/_fake/line', {})).metadata, 'the metadata on iSnap').toEqual({ ...others, inbox_label: 'Front desk' });
+    expect(await servedLine(baseURL!)).toMatchObject({ label: 'Front desk', ...known });
+
+    expect(await saveLabel(baseURL!, null)).toMatchObject({ label: null, ...known });
+    expect((await fake<{ metadata: unknown }>('/_fake/line', {})).metadata, 'the label is gone from iSnap').toEqual(others);
+    expect(await servedLine(baseURL!)).toMatchObject({ label: null, ...known });
+  });
+
+  test('a paused or offline line whose end was missed recovers at the next lines refresh', async ({ baseURL }) => {
+    await fake('/_fake/line', { protection: NORMAL });
+    expect(await healthReads(await reconciled()), 'a healthy rented line costs no health read').toBe(0);
+    await protectionEvent(NORMAL, PAUSED);
+    await fake('/_fake/event', { event_type: 'line.offline', data: { line_id: LINE } });
+    await expect.poll(() => servedLine(baseURL!)).toMatchObject({ protection: { state: 'paused' }, last_line_event: 'line.offline' });
+
+    // No event says it is over. The list says normal; the health read is refused (403), which proves nothing.
+    const refused = await reconciled();
+    await expect.poll(() => healthReads(refused), { message: 'the health of a line in trouble is read' }).toBe(1);
+    await expect.poll(() => servedLine(baseURL!)).toMatchObject({ protection: { state: 'normal' }, last_line_event: 'line.offline' });
+
+    await fake('/_fake/answer', { path: `/v1/lines/${LINE}/health`, status: 200, body: { success: true, data: { line_id: LINE, byod: false, state: 'active' }, error: null, trace_id: '0'.repeat(32), request_id: 'req_FakeScripted' } });
+    const read = await reconciled();
+    await expect.poll(() => servedLine(baseURL!)).toMatchObject({ last_line_event: null });
+    expect(await healthReads(read), 'one health read per refresh').toBe(1);
+
+    // An event after the refresh wins over it.
+    await protectionEvent(NORMAL, PAUSED);
+    await expect.poll(() => servedLine(baseURL!)).toMatchObject({ protection: { state: 'paused' } });
+    await protectionEvent(PAUSED, NORMAL);
+    await expect.poll(() => servedLine(baseURL!)).toMatchObject({ protection: { state: 'normal' } });
+  });
+
+  test('a 429 on the stream whose error is text or a list backs off, and the stream opens again', async () => {
+    const opens = await streamOpens();
+    for (const error of ['Too many streams', [{ code: 'event_stream_limit_exceeded' }]]) await fake('/_fake/answer', { path: STREAM, status: 429, body: envelope(error) });
+    await fake('/_fake/reconnect', { retry_after_ms: 0 });
+    await expect.poll(streamOpens, { message: 'two refused opens, then a good one', timeout: 30_000 }).toBeGreaterThanOrEqual(opens + 3);
+    await expect.poll(openStreams).toBeGreaterThan(0);
+    const tries = (await requests()).filter((r) => r.path === STREAM).slice(opens);
+    expect(tries.slice(0, 3).map((r) => r.status)).toEqual([429, 429, 200]);
+  });
+
+  test('a 429 on any call leaves an open stream open, and holds back the next open until it ends', async ({ baseURL }) => {
+    const pause = 6; // seconds: over the 5 s an interactive call waits, so it fails at once
+    const opens = await streamOpens();
+    await fake('/_fake/answer', { path: `/v1/lines/${LINE}/quota`, status: 429, body: envelope({ status: 429, code: 'rate_limit_exceeded', message: 'fake', retry_after: pause }) });
+    const refused = await get(baseURL!, `/api/lines/${LINE}/quota`);
+    expect(refused.status).toBe(429);
+    const { at } = (await requests()).findLast((r) => r.status === 429)!;
+    await new Promise((r) => setTimeout(r, 1_000));
+    expect([await openStreams(), await streamOpens()], 'the open stream stays open').toEqual([1, opens]);
+
+    await fake('/_fake/reconnect', { retry_after_ms: 0 });
+    await expect.poll(streamOpens, { timeout: 30_000 }).toBeGreaterThan(opens);
+    const next = (await requests()).filter((r) => r.path === STREAM)[opens]!;
+    expect(next.at - at, 'ms from the 429 to the next stream open').toBeGreaterThanOrEqual(pause * 1_000 - ROUNDING_MS);
+    await expect.poll(openStreams).toBeGreaterThan(0);
   });
 
   test('a signed webhook gets 204, a duplicate is stored once, a bad signature gets 400 (never 410)', async ({ baseURL }) => {

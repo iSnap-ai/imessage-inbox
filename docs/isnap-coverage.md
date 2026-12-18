@@ -17,8 +17,8 @@ All SDK calls live in `lib/backend/isnap/backend.ts` unless stated. The same ope
 | - | - | - | - | - |
 | `GET /v1/lines/my` | `lines.listMine()` | D | Key check (never a send), the line list, the known-line set (`lib/runtime.ts` LineSync) | api-reference/lines/list-my-lines, authentication |
 | `GET /v1/lines/{id}` | `lines.get(id)` | D | Re-reading a rented or BYOD line (404 for shared, test and pool lines) | api-reference/lines |
-| `PATCH /v1/lines/{id}` | `lines.patch(id, { metadata })` | D | Line label (O18), behind a warning | guides/managing-lines#metadata |
-| `GET /v1/lines/{id}/health` | `lines.health(id)` | D | Line panel; capability gating. Two shapes: 403 `rental_health_not_exposed` or `{ byod: false, state }` | api-reference/lines/get-line-health |
+| `PATCH /v1/lines/{id}` | `lines.patch(id, { metadata })` | D | Line label (O18), behind a warning. Sends only `inbox_label` (`null` removes it): iSnap merges | guides/managing-lines#metadata |
+| `GET /v1/lines/{id}/health` | `lines.health(id)` | D | Line panel; capability gating. With each line refresh: BYOD lines, and any other line whose last event is offline, degraded or disconnected. Two shapes: 403 `rental_health_not_exposed` or `{ byod: false, state }` | api-reference/lines/get-line-health |
 | `GET /v1/lines/{id}/quota` | `lines.quota(id)` | D | Quota meter next to the composer; `*_frees_at` | guides/sending-limits |
 | `GET /v1/lines/{id}/config` | `lines.getConfig(id)` | D | Read-only config in the line panel | api-reference/lines |
 | `GET /v1/lines/{id}/queue` | `lines.queue(id, { status })` | D | Queue in the line panel, with Cancel on message items | api-reference/lines/get-line-queue |
@@ -73,7 +73,7 @@ All events enter through `lib/events/ingest.ts` and are applied by `lib/events/r
 | `line.terminated` | D | Line marked ended |
 | `line.variant_changed`, `.variant_scheduled`, `.variant_unscheduled` | D | `inbound_only` and `pending_variant` |
 | `line.phone_number_changed` | N | Applied when `changed_at` is later |
-| `line.protection_changed` | M | Applied when `changed_at` is later |
+| `line.protection_changed` | M | Applied when `changed_at` is later; the next line list replaces it |
 | `binding.released` | D | Shared-line note: the contact's number was released |
 | `pre_order.fulfilled` | D | Refresh `listMine()` |
 | `pool.member_added` | N | Refresh `listMine()` |

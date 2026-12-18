@@ -141,7 +141,8 @@ async function runSuite(name, projects, o) {
       const serverEnv = { ...env, ...suite.env, PORT: String(port) };
       if (suite.fake) {
         const { startFakeIsnap } = await import('./fake-isnap/index.ts');
-        fake = await startFakeIsnap();
+        // The first lines refresh is refused three times: the live suite checks the pause of P-55.
+        fake = await startFakeIsnap(0, { refuseFirstLines: { times: 3, retry_after: 2 } });
         dataDir = mkdtempSync(join(tmpdir(), 'inbox-conformance-'));
         Object.assign(serverEnv, { ISNAP_BASE_URL: fake.url, INBOX_DATA_DIR: dataDir });
       }

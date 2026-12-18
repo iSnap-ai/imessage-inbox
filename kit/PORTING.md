@@ -623,7 +623,7 @@ with no secret): one stream per process,
 - Parse it per `vectors/sse-parser.json`: a streaming UTF-8 decoder that drops one leading BOM and replaces invalid bytes with U+FFFD, then the WHATWG event-stream rules across chunk boundaries (an empty chunk changes nothing, not even a CR waiting for its LF; the vectors have none, so that a test counting the cases stays valid). Limits are allowed if a line of at least 1 MiB still passes.
 - Frames: `heartbeat` (liveness), `reconnect_required` (`{retry_after_ms}`: wait that long, 0 when missing, then reopen), `key_revoked` (stop for good: `auth_error`), and events (the data is the event JSON: the pipeline). Deduplicate on the event's `event_id`, never on the SSE id.
 - No frame for 45 s after the open: reconnect. Comments do not count as frames. (The reference's own watchdog starts once the headers arrive.)
-- 401: stop for good (`auth_error`). 429 `rate_limit_exceeded`: wait `retry_after` (60 s when none) and pause the jobs. Another 429 (`event_stream_limit_exceeded`: 5 streams per account): `stream_limit`, then wait `retry_after` when given, else back off. Any other failure, a dropped connection, or `reconnect_required` with data that is not JSON: back off from 1 s, doubling up to 30 s. A good open resets the back-off.
+- 401: stop for good (`auth_error`). 429 `rate_limit_exceeded`: wait `retry_after` (60 s when none) and pause the jobs. Another 429 (`event_stream_limit_exceeded`: 5 streams per account): `stream_limit`, then wait `retry_after` when given, else back off. A 429 whose body is not JSON, or whose `error` is missing or not an object (a text, a list), is another 429 with no `retry_after`: it backs off, and never ends the stream loop. Any other failure, a dropped connection, or `reconnect_required` with data that is not JSON: back off from 1 s, doubling up to 30 s. A good open resets the back-off.
 - Every (re)open runs a reconcile: the stream sends nothing from before it opened.
 
 **P-57. The feed**, in webhook mode: at start and every
@@ -817,7 +817,7 @@ without it (P-59), and its tests sign in first.
 | `live` | `/api/live` read as raw bytes (P-27, P-28): the headers, no compression, `retry: 3000`, the `connection` frame with no id, the bare id, resume after `Last-Event-ID` or `since` oldest first with no duplicates, non-digit resume points, ids on store changes only, no `event:` names, `resync` after a demo reset, `resync` for a `since` older than the log (after a reset), a comment within 16 s. |
 | `headers` | P-23 to P-26: the page paths serve `kit/ui/index.html` unchanged with `no-cache`; a trailing slash answers 404, a redirect or the page; `/` is 307 to `/inbox`; `/index.html`, other paths and other cases (`/Inbox`) are 404; `/assets/*` with the immutable cache; the site headers on pages, assets, JSON, 404s and the live channel; the file-download headers. |
 | `auth` | P-13 to P-21: 401 `not_signed_in` and 403 `bad_origin` with `no-store`, the 307 to `/login?next=<path>` (`next` compared after one decoding), the open paths, login and the cookie (`Secure` in production), refused sessions, logout, `bad_origin` before the session check, and `/login` loading with no session. |
-| `live-smoke` | Against the fake iSnap (P-73): an inbound message on the stream shows in the UI; a send from the UI reaches iSnap with an `Idempotency-Key` equal to `metadata.inbox_send_id` and reaches Delivered; a chat that iSnap sends with its full `health` is served as the view schema says, without `rule` (P-63); after `reconnect_required` the server reopens the stream and backfills a message it missed; a signed webhook gets 204, a duplicate is stored once, and a bad signature gets 400 with an empty body. |
+| `live-smoke` | Against the fake iSnap (P-73): an inbound message on the stream shows in the UI; a send from the UI reaches iSnap with an `Idempotency-Key` equal to `metadata.inbox_send_id` and reaches Delivered; a chat that iSnap sends with its full `health` is served as the view schema says, without `rule` (P-63); after `reconnect_required` the server reopens the stream and backfills a message it missed; a 429 on the first lines refresh holds back every call and the stream until its `retry_after` is over, and one on a later call leaves an open stream open and holds back the next open (P-55); a 429 on the stream whose `error` is text or a list backs off (P-56); a label is saved and removed without touching the risk score, the protection or another program's metadata (P-32, P-62); a paused or offline line whose end was missed recovers at the next lines refresh, and a refused health read changes nothing (P-38); a signed webhook gets 204, a duplicate is stored once, and a bad signature gets 400 with an empty body. |
 
 **P-71. Optional features in the suite.** A test tagged `@optional:archive`
 or `@optional:webhook_admin` skips when `GET /api/app` does not list the
@@ -839,19 +839,26 @@ its chats (each with the full iSnap `health`, `rule` included) and messages,
 quota, config, queue, health score, attention, status (`GET /v1/health` as a
 bare body, P-55), the webhook list and feed,
 `POST /v1/messages` (202, then `message.sent` and `message.delivered` on the
-stream; the same `Idempotency-Key` returns the same message), and the event
+stream; the same `Idempotency-Key` returns the same message),
+`PATCH /v1/lines/{id}` (metadata merged as iSnap does; the answer has no
+`health_score` and no `protection`), and the event
 stream (`heartbeat` at once and every 10 s). It accepts only
 `Authorization: Bearer isnap_test_` + 64 zeros on the stream. Control
 routes: `POST /_fake/inbound {from?, body?, contact_name?}`,
-`POST /_fake/reconnect {retry_after_ms?}`, `GET /_fake/requests` and
+`POST /_fake/reconnect {retry_after_ms?}`, `POST /_fake/line {…fields}` (the
+line as the next list gives it), `POST /_fake/event {event_type, data}`,
+`POST /_fake/answer {path, status, body, method?}` (the next answer for that
+path, once), `GET /_fake/requests` (each with its time `at` and `status`) and
 `GET /_fake/state`. Any other route is 404 `not_found`
 (`FAKE_ISNAP_VERBOSE=1` prints them). The runner starts it in its own process
-for the live suite; `node kit/conformance/fake-isnap/index.ts [port]` runs it
-alone.
+for the live suite, and has it refuse the first lines refresh three times
+(429 `rate_limit_exceeded`, `retry_after` 2), so the server opens its stream
+about 6 s after it starts; `node kit/conformance/fake-isnap/index.ts [port]`
+runs it alone.
 
 The fake covers one rented iPhone line in stream mode. `live-smoke` does not
-reach BYOD lines (health, device features), attention entries, quota and
-queue values, uploads and downloads, reactions, read receipts, typing, or
+reach BYOD lines (the full health, device features, the Apple ID flag that a
+health read clears), attention entries, quota and queue values, uploads and downloads, reactions, read receipts, typing, or
 webhook mode with its feed. Cover those in your own tests: the client cases
 of `vectors/isnap-client.json`, the pipeline cases of `vectors/ingest.json`,
 and tests of your backend against a fake transport (P-55).
