@@ -249,6 +249,28 @@ test('a file over the upload limit is refused at once, with the words for the se
   expect(await chip.getByRole('status').innerText()).toBe(words);
 });
 
+test('on a plain-http address, where browsers leave out some functions, sending, files and copying work', async ({ page, request }) => {
+  // What such a page lacks (it is no secure context); 127.0.0.1 has it all.
+  await page.addInitScript(() => {
+    delete (Crypto.prototype as { randomUUID?: unknown }).randomUUID;
+    delete (Navigator.prototype as { clipboard?: unknown }).clipboard;
+    delete (Navigator.prototype as { mediaDevices?: unknown }).mediaDevices;
+    document.addEventListener('copy', () => Object.assign(window, { copied: String((document.activeElement as HTMLTextAreaElement | null)?.value) }));
+  });
+  await openChat(page, request, AVERY);
+  expect(await page.evaluate(() => [typeof crypto.randomUUID, typeof navigator.clipboard, typeof navigator.mediaDevices])).toEqual(['undefined', 'undefined', 'undefined']);
+  for (const text of ['Over plain http', 'And once more']) {
+    await sendText(page, text);
+    await expect(bubble(page, text)).toBeVisible();
+  }
+  await page.getByTestId('attach').setInputFiles(FLOOR_PLAN);
+  await expect(page.locator('[data-attachment-status="ready"]')).toBeVisible({ timeout: 20_000 });
+  await bubble(page, 'And once more').getByRole('button', { name: 'Message actions' }).click();
+  await page.getByRole('menuitem', { name: 'Copy text' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { copied?: string }).copied)).toBe('And once more');
+});
+
 /** A thread of 20 such messages opens in well under a second; the limit leaves room for a slow machine. */
 const LONG_THREAD_MS = 12_000;
 

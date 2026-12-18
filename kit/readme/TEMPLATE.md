@@ -72,7 +72,7 @@ Open http://localhost:{{PORT_DEFAULT}}. With no settings it opens in demo mode: 
 ### Connect your iSnap line
 
 1. Create an API key in the [iSnap dashboard](https://platform.isnap.ai), for this deployment only. Your account needs an active line ([Getting a line](https://docs.isnap.ai/guides/getting-a-line)).
-2. Set `INBOX_MODE=live`, `ISNAP_API_KEY` and `APP_PASSWORD`. Live mode does not start without a password of at least 16 characters, also on your own machine: `openssl rand -base64 24` makes one. The network your computer is in can reach the server. The key stays on the server: the browser never sees it.
+2. Set `INBOX_MODE=live`, `ISNAP_API_KEY` and `APP_PASSWORD`. Live mode does not start without a password of at least 16 characters, also on your own machine: `openssl rand -base64 24` makes one. When the server listens on every interface, as the Docker image does, every machine of its network can reach it. The key stays on the server: the browser never sees it.
 3. Start the server again.
 
 <!-- STACK: where settings go for this stack (an env file, environment variables), in one sentence. -->

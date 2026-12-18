@@ -190,6 +190,10 @@ test.describe('auth', () => {
       if (over.status === 400) expect(JSON.parse(over.body.toString('utf8')).error.code).toBe('invalid_json');
       expect(cookies(over), 'no session').toEqual([]);
     }
+    // Where the body is optional, one that is too large is an error too, never {}: that would answer with every chat.
+    const { cookie } = await signIn(baseURL!);
+    const search = await raw(baseURL!, 'POST', '/api/chats', { cookie, 'content-type': 'application/json' }, padded(JSON.stringify({ search: 'x' }), 4_000_001));
+    expect([400, 413], `POST /api/chats: ${search.status}`).toContain(search.status);
   });
 
   test('/login loads its script and styles with no session, and signing in opens the inbox', async ({ baseURL, page }) => {
@@ -242,6 +246,57 @@ test.describe('auth', () => {
     await context.setOffline(false);
     await page.goto('/inbox');
     await expect(page, 'the session is over').toHaveURL(/\/login\?next=%2Finbox$/);
+  });
+
+  test('signing out in one tab reaches the others', async ({ page, context }) => {
+    await signInOn(page, '/login');
+    await expect(page).toHaveURL(/\/inbox$/);
+    const other = await context.newPage();
+    await other.goto('/settings');
+    await expect(page.getByRole('list', { name: 'Conversation list' })).toBeVisible();
+    await other.getByRole('button', { name: /^Sign out/ }).click();
+    await expect(other).toHaveURL(/\/login$/);
+    await expect(page, 'the tab nobody touched').toHaveURL(/\/login$/);
+    await expect(page.getByLabel('Password')).toBeVisible();
+  });
+
+  test('a sign-out that fails says so and keeps the drafts; one whose session was over already signs out', async ({ page, context }) => {
+    await signInOn(page, '/login?next=%2Fsettings');
+    const out = page.getByRole('button', { name: /^Sign out/ });
+    await expect(out).toBeVisible();
+    const draft = () => page.evaluate(() => localStorage.getItem('inbox:draft:chat_x'));
+    await page.evaluate(() => localStorage.setItem('inbox:draft:chat_x', 'Not sent yet'));
+    for (const answer of ['no answer', 'a 503'] as const) {
+      await page.route('**/api/logout', (route) => (answer === 'a 503' ? route.fulfill({ status: 503, body: 'Service unavailable' }) : route.abort()));
+      await out.click();
+      await expect(page.getByText('Could not sign out. Try again.'), answer).toBeVisible();
+      await expect(page).toHaveURL(/\/settings$/);
+      expect(await draft(), `${answer}: the draft stays`).toBe('Not sent yet');
+      await page.unroute('**/api/logout');
+    }
+    await context.clearCookies();
+    await out.click();
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByLabel('Password')).toBeVisible();
+    expect(await draft(), 'signed out: the draft is gone').toBeNull();
+  });
+
+  test('an inbox left open asks for the password once its session is over', async ({ page, context }) => {
+    await signInOn(page, '/login');
+    await expect(page.locator('[data-connection="live"]')).toBeVisible();
+    await context.clearCookies();
+    // The live channel drops, as after a sleep or a restart. Nobody clicks anything.
+    await page.evaluate(() => (window as unknown as { __inboxDropLive: () => void }).__inboxDropLive());
+    await expect(page).toHaveURL(/\/login\?next=%2Finbox$/, { timeout: 30_000 });
+    await expect(page.getByLabel('Password')).toBeVisible();
+  });
+
+  test('a browser that keeps no session cookie is told so, not shown an empty form', async ({ page }) => {
+    // What a Secure cookie comes to over plain http: the right password, and no cookie.
+    await page.route('**/api/login', (route) => route.fulfill({ status: 200, json: { ok: true } }));
+    await signInOn(page, '/login');
+    await expect(page.getByText(/this browser kept no session/)).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
   });
 
   test('an id in the address is used as it stands: no link to the inbox signs anyone out', async ({ page }) => {
