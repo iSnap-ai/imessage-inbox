@@ -42,6 +42,20 @@ export async function call<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * A list the contract requires in an answer. Without it the answer is broken,
+ * not empty (P-55): read as [], a lost `lines` would take every line off the
+ * account.
+ */
+export function requiredList<K extends string, T>(data: { [P in K]?: T[] | null } | null | undefined, key: K): T[] {
+  const list = data?.[key];
+  if (!Array.isArray(list)) throw invalidResponse();
+  return list;
+}
+
+/** A 200 whose body is not what the contract says. */
+export const invalidResponse = () => new BackendError({ status: 200, code: 'invalid_response' });
+
 export function isNotFound(err: unknown): boolean {
   return err instanceof APIError ? err.status === 404 : err instanceof BackendError && err.status === 404;
 }

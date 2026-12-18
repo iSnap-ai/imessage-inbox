@@ -101,7 +101,8 @@ export function waitingByReason(raw: unknown): Record<string, number> | null {
 }
 
 /** Delivery-health fields of a subscription, not in the 2.4.0 WebhookV1 type. */
-export type WebhookX = Webhook & {
+export type WebhookX = Omit<Webhook, 'events'> & {
+  events?: string[] | null;
   failure_count?: number;
   last_success_at?: string | null;
   last_failure_at?: string | null;

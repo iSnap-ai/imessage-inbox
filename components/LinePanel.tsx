@@ -325,8 +325,14 @@ function Health({ health }: { health: LineHealthView | null }) {
             <dd>{health.last_error}</dd>
           </>
         )}
+        {health.warnings === null && (
+          <>
+            <dt>Warnings</dt>
+            <dd>Not measured</dd>
+          </>
+        )}
       </dl>
-      {health.warnings.length > 0 && <div className={`${ui.notice} ${ui.noticeWarning}`}>{health.warnings.join(', ').replaceAll('_', ' ')}</div>}
+      {health.warnings !== null && health.warnings.length > 0 && <div className={`${ui.notice} ${ui.noticeWarning}`}>{health.warnings.join(', ').replaceAll('_', ' ')}</div>}
       <h3 className={styles.sectionTitle}>Device features</h3>
       <ul className={styles.list} aria-label="Outbound device features">
         {Object.entries(OUTBOUND).map(([key, label]) => (

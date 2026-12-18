@@ -138,6 +138,50 @@ describe('IsnapBackend: requests', () => {
     expect(await rental.backend.lineHealth('line_X')).toEqual({ kind: 'rental', state: 'active' });
   });
 
+  it('warnings null is not measured: it stays null, and [] stays no warning', async () => {
+    const health = { line_id: 'line_1', byod: true, state: 'offline', last_heartbeat_at: null, daily_quota_remaining: 0, apple_id_flagged: false, last_error: null, last_offline_at: null, bridge_version: null, runtime_capabilities: null, device_state: null, storage_free_bytes: null };
+    for (const warnings of [null, [], ['messages_spam_filter_on']]) {
+      const { backend } = live([() => ok({ ...health, warnings })]);
+      expect(await backend.lineHealth('line_1')).toMatchObject({ kind: 'byod', warnings, runtime_capabilities: null });
+    }
+  });
+
+  it('a subscription with no events list is served with an empty one', async () => {
+    const hook = { id: 'wh_1', url: 'https://hooks.example.com/isnap', line_ids: null, active: true, failure_count: 0, last_success_at: null, last_failure_at: null };
+    const { backend } = live([() => ok({ webhooks: [{ ...hook, events: null }, hook, { ...hook, events: ['*'] }] })]);
+    expect((await backend.webhooks.list()).map((w) => w.events)).toEqual([[], [], ['*']]);
+  });
+
+  it('a queue page gives a cursor only when there is more', async () => {
+    const summary = { total_queued: 0, total_scheduled: 0, total_delivered_to_device: 0, next_scheduled_at: null, last_scheduled_at: null, timezone: null, waiting_by_reason: [] };
+    const page = async (has_more: boolean) => (await live([() => ok({ line_id: 'line_1', summary, items: [], has_more, next_cursor: 'c2' })]).backend.lineQueue('line_1', {})).next_cursor;
+    expect([await page(true), await page(false)]).toEqual(['c2', null]);
+  });
+
+  it.each<[string, (b: IsnapBackend) => Promise<unknown>, Record<string, unknown>]>([
+    ['listLines', (b) => b.listLines(), { lines: null }],
+    ['attention', (b) => b.attention(), { entries: null }],
+    ['listChats', (b) => b.listChats({}), { items: null, has_more: false, next_cursor: null }],
+    ['listMessages', (b) => b.listMessages({ line_id: 'line_1' }), { items: null, has_more: false, next_cursor: null }],
+    ['participants', (b) => b.participants('chat_1'), { items: null }],
+    ['lineQueue', (b) => b.lineQueue('line_1', {}), { summary: {}, items: null, has_more: false, next_cursor: null }],
+    ['lineScoreHistory', (b) => b.lineScoreHistory('line_1'), { items: null }],
+    ['lineReport', (b) => b.lineReport('line_1'), { score: null, band: 'unknown', summary: '', items: null }],
+    ['webhooks.list', (b) => b.webhooks.list(), { webhooks: null }],
+    ['webhooks.deliveries', (b) => b.webhooks.deliveries('wh_1'), { items: null, has_more: false, next_cursor: null }],
+  ])('%s: a required list that is null or missing is invalid_response, never an empty list', async (_name, read, data) => {
+    const missing = Object.fromEntries(Object.entries(data).filter(([k, v]) => v !== null || !['lines', 'entries', 'items', 'webhooks'].includes(k)));
+    for (const answer of [data, missing, null]) {
+      const { backend } = live([() => ok(answer)]);
+      await expect(read(backend)).rejects.toMatchObject({ name: 'BackendError', status: 200, code: 'invalid_response', kind: 'api' });
+    }
+  });
+
+  it('checkKey says invalid_response when the lines are missing', async () => {
+    const { backend } = live([() => ok({})]);
+    expect(await backend.checkKey()).toMatchObject({ ok: false, code: 'invalid_response' });
+  });
+
   it('calls /v1/attention and /participants through request()', async () => {
     const { backend, requests } = live([
       (r) => (r.path === '/v1/attention' ? ok({ entries: [{ line_id: 'line_X', phone_number: null, ownership: 'byod', since: null, reasons: ['offline'], detail_withheld: true }] }) : undefined),

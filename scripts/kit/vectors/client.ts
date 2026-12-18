@@ -42,6 +42,8 @@ export interface ClientCase {
 }
 
 const ok = (data: unknown, status = 200): Reply => ({ status, body: { success: true, data, error: null, trace_id: TRACE, request_id: 'req_KitVector0001' } });
+/** A 200 without trace_id and request_id, so a failure to read it has none, whichever the client keeps. */
+const okNoIds = (data: unknown): Reply => ({ status: 200, body: { success: true, data, error: null } });
 const fail = (status: number, code: string | undefined, extra: Record<string, unknown> = {}): Reply => ({
   status,
   body: { success: false, data: null, error: { status, ...(code ? { code } : {}), message: 'Ignored by the client.', ...extra }, trace_id: TRACE, request_id: 'req_KitVector0001' },
@@ -63,12 +65,17 @@ const backoff = (attempt: number) => ({ min_ms: 250 * 2 ** attempt, max_ms: 250 
 // one object and null in another. A client that reads a list from the wrong
 // key, or whose models are stricter than those types, fails.
 
+/**
+ * Metadata another program keeps on a line. Its keys end in _at and its dates
+ * are not in the form of P-62: nothing in it is rewritten, read or sent.
+ */
+const othersMetadata = { crm_synced_at: '2026-03-04T09:30:00+01:00', renewed_at: '2026-03-04', visit: { booked_at: '2026-03-04T09:30:00Z' } };
 /** Lines as GET /v1/lines/my sends them; `capabilities` is an array of service names, or null. */
 const rentalLine = {
   id: 'line_KitClient000000000000001', phone_number: '+12025550100', area_code: '202', country_code: 'US', state: 'DC', state_name: 'District of Columbia',
   billing_tier: 'rental_iphone', byod: false, inbound_only: false, capabilities: ['imessage', 'sms'], status: 'active', monthly_price: 0, stripe_subscription_id: null,
   activated_at: '2026-11-01T10:00:00.000Z', expires_at: null, anniversary_at: '2026-11-01T10:00:00.000Z', cancel_at: null, billing_anchor_at: null, next_anchor_at: null,
-  pending_variant: null, created_at: '2026-11-01T09:58:00.000Z', metadata: { inbox_label: 'Front desk' }, end_user_ref: null, test_line: false, shared: false,
+  pending_variant: null, created_at: '2026-11-01T09:58:00.000Z', metadata: { inbox_label: 'Front desk', ...othersMetadata }, end_user_ref: null, test_line: false, shared: false,
   fulfillment_status: null, health_score: null,
 };
 const byodLine = {
@@ -84,7 +91,11 @@ const byodLine = {
 const reservedLine = {
   ...rentalLine, id: 'line_KitClient000000000000003', phone_number: '+12025550102', capabilities: null, status: 'reserved', activated_at: null,
   expires_at: '2026-12-01T10:15:00.000Z', anniversary_at: null, created_at: '2026-12-01T09:00:00.000Z', metadata: {}, fulfillment_status: 'open',
+  health_score: { score: null, band: 'unknown', version: 1, computed_at: '2026-12-01T09:05:00.000Z', top_factors: [] },
+  protection: { state: 'normal', since: null, reason: null, detail: null, still_sending: 'all' },
 };
+/** A line as PATCH /v1/lines/{id} answers it: no health_score, and no protection. */
+const { health_score: _noScore, ...patchedLine } = { ...rentalLine, metadata: othersMetadata };
 const attentionEntries = [
   { line_id: 'line_KitClient000000000000002', phone_number: null, ownership: 'byod', since: '2026-12-01T09:30:00.000Z', reasons: ['line_bridge_not_reporting', 'storage_below_floor'], detail_withheld: false },
   { line_id: 'line_KitClient000000000000001', phone_number: '+12025550100', ownership: 'rental', since: null, reasons: [], detail_withheld: true },
@@ -96,10 +107,9 @@ const byodHealth = {
   runtime_capabilities: { imessage: 'active', sms_fallback: 'degraded', send_text: 'active', reactions_out: 'disabled' }, device_state: 'degraded',
   storage_free_bytes: 52428800, warnings: ['messages_spam_filter_on'],
 };
-// runtime_capabilities stays {}: the versions read a null one as {} or keep it, and
-// the gates treat both alike, so the case pins neither.
+/** null is "not reported" (runtime_capabilities) and "not measured" (warnings), not {} and []. */
 const byodHealthNoSession = {
-  ...byodHealth, state: 'offline', last_heartbeat_at: null, last_error: null, last_offline_at: null, bridge_version: null, runtime_capabilities: {},
+  ...byodHealth, state: 'offline', last_heartbeat_at: null, last_error: null, last_offline_at: null, bridge_version: null, runtime_capabilities: null,
   device_state: null, storage_free_bytes: null, warnings: null,
 };
 /** Messages as GET /v1/messages and GET /v1/messages/{id} send them. */
@@ -125,6 +135,11 @@ const heldMessage = {
   scheduled_for: '2026-12-01T13:00:00.000Z', schedule_reason: 'new_contact_quota_exceeded', reason_detail: { used: 20, limit: 20, resets_at: '2026-12-01T13:00:00.000Z' },
   reply_lane: false, priority: false, ignore_quiet_hours: false, cancel_on_reply: true, contact_origin: 'cold', engagement: 'unengaged', queue_info: queueInfo,
   created_at: '2026-12-01T09:00:00.000Z', queued_at: '2026-12-01T09:00:00.000Z', sent_at: null, delivered_at: null, read_at: null,
+};
+/** Waits for its contact to write: no departure time, and a next_at that is null. */
+const waitingMessage = {
+  ...heldMessage, id: 'msg_KitClient0000000000000016', to: '+12025550115', body: 'Still interested?', effect: null, scheduled_for: null, schedule_reason: 'followup_backoff',
+  reason_detail: { next_at: null }, attachments: [{ ...fullMessage.attachments[0] }], reactions: [{ ...fullMessage.reactions[0], from_handle: '+12025550115' }],
 };
 const inboundVoice = {
   ...fullMessage, id: 'msg_KitClient0000000000000013', direction: 'inbound', kind: 'voice', to: '+12025550100', from: '+12025550111',
@@ -154,6 +169,10 @@ const sharedChat = {
   ...chat, id: 'chat_KitClient000000000000003', line_id: 'line_KitClient000000000000004', contact_handle: '+12025550115', outbound_number: '+12025550103', message_count: 1,
   unread_count: 1, health: { ...chatHealth, status: 'healthy', reason: null, unanswered_outbound: 0, last_outbound_at: null },
 };
+const newChat = {
+  ...chat, id: 'chat_KitClient000000000000004', contact_handle: '+12025550116', message_count: 1, unread_count: 0,
+  health: { ...chatHealth, status: 'healthy', reason: null, unanswered_outbound: 1, last_inbound_at: null },
+};
 const webhooks = [
   {
     id: 'wh_KitClient00000000000000001', url: 'https://inbox.example.com/api/webhooks/isnap', events: ['*'], line_ids: null, active: true, failure_count: 0,
@@ -163,6 +182,11 @@ const webhooks = [
     id: 'wh_KitClient00000000000000002', url: 'https://hooks.example.com/isnap', events: ['message.*', 'line.*'], line_ids: ['line_KitClient000000000000001'], active: false,
     failure_count: 3, last_success_at: null, last_failure_at: '2026-12-01T08:00:00.000Z', created_at: '2026-11-15T10:00:00.000Z',
   },
+];
+/** The public schema types events nullable and optional, and says it is never null. */
+const webhooksNoEvents = [
+  { ...webhooks[0], id: 'wh_KitClient00000000000000003', events: null },
+  { ...webhooks[0], id: 'wh_KitClient00000000000000004', events: undefined },
 ];
 /** GET /v1/health answers a bare body, without the envelope, on 200 and on 503. */
 const health = (status: 'ok' | 'degraded'): Reply => ({
@@ -210,6 +234,15 @@ const queueWithBadReasons = {
     ],
   },
   items: [],
+  has_more: true,
+  next_cursor: 'c2',
+};
+/** Nothing is held: the summary has no times, and an item has every nullable field null. A cursor without has_more counts for nothing. */
+const queueNulls = {
+  ...queue,
+  summary: { ...queue.summary, total_scheduled: 0, next_scheduled_at: null, last_scheduled_at: null, waiting_by_reason: [] },
+  items: [{ ...queue.items[0], body: null, is_new_contact: null }],
+  next_cursor: 'c3',
 };
 /** The numbers differ, so a field read from another one fails. Counters over their limit have a time, the others null. */
 const quota = {
@@ -221,6 +254,12 @@ const quota = {
   priority: { limit: 50, used: 12, remaining: 38 }, cold_contacts: { limit: 15, used: 4, remaining: 11 },
   buckets_warning: { new_contacts_at_80_percent: true, known_contacts_at_80_percent: false, messages_at_80_percent: false, hourly_at_80_percent: true, minute_at_80_percent: false },
   warming: { stage: 'ramping_2', active_days: 6, active_days_until_warm: 8, held: true, band: 'medium' }, effective_caps: { daily_new: 21, daily_total: 500, hourly: 60, minute: 10 },
+};
+/** No counter at its limit, and a line whose warming is done. */
+const quotaNulls = {
+  ...quota, hourly_messages_used: 5, daily_new_contacts_used: 2, daily_replies_used: 10, hourly_frees_at: null, daily_new_frees_at: null, daily_reply_frees_at: null,
+  buckets_warning: { new_contacts_at_80_percent: false, known_contacts_at_80_percent: false, messages_at_80_percent: false, hourly_at_80_percent: false, minute_at_80_percent: false },
+  warming: { stage: 'warm', active_days: 21, active_days_until_warm: null, held: false, band: null },
 };
 const knob = (current: number, max: number) => ({ current, default: max, min: 0, max });
 const config = {
@@ -243,12 +282,14 @@ const scoreHistory = {
   items: [
     { score: 12, band: 'low', version: 1, computed_at: '2026-12-01T08:05:00.000Z', top_factors: [], hour: '2026-12-01T08:00:00.000Z' },
     { score: 34, band: 'medium', version: 1, computed_at: '2026-12-01T09:05:00.000Z', top_factors: [{ id: 'reply_rate_drop', label: 'Fewer replies', contribution: 22 }], hour: '2026-12-01T09:00:00.000Z' },
+    { score: null, band: 'unknown', version: 1, computed_at: '2026-12-01T10:05:00.000Z', top_factors: [], hour: '2026-12-01T10:00:00.000Z' },
   ],
 };
 const report = {
   line_id: 'line_KitClient000000000000001', version: 1, computed_at: '2026-12-01T09:05:00.000Z', score: 34, band: 'medium', summary: 'Worth watching.',
   items: [{ factor_id: 'reply_rate_drop', explanation: 'Fewer contacts reply than last week.', action: 'Send fewer first messages for a few days.' }],
 };
+const reportNulls = { line_id: 'line_KitClient000000000000001', version: null, computed_at: null, score: null, band: 'unknown', summary: 'Not enough traffic to judge.', items: [] };
 /** Deliveries as GET /v1/webhooks/{id}/deliveries sends them; request_body_snippet is never read. */
 const delivery = {
   id: 'whd_KitClient000000000000001', webhook_id: 'wh_KitClient00000000000000001', event_id: 'evt_KitClient000000000000001', event_type: 'message.received', attempt_number: 7,
@@ -265,6 +306,7 @@ const deliveries = [
     ...delivery, id: 'whd_KitClient000000000000003', event_id: 'evt_KitClient000000000000003', event_type: 'line.status_changed', attempt_number: 0, status: 'pending',
     request_headers: null, request_body_snippet: null, response_status: null, response_body_snippet: null, next_retry_at: '2026-12-01T10:01:00.000Z', created_at: '2026-12-01T10:00:00.000Z',
   },
+  { ...delivery, id: 'whd_KitClient000000000000004', event_id: null, event_type: null, created_at: '2026-12-01T10:00:30.000Z' }, // typed nullable, though described as never null
 ];
 
 const CASES: Omit<ClientCase, 'expect'>[] = [
@@ -300,20 +342,28 @@ const CASES: Omit<ClientCase, 'expect'>[] = [
   { name: 'getLine: a line with every field set', call: { method: 'getLine', args: ['line_KitClient000000000000002'] }, client: 'interactive', replies: [ok(byodLine)] },
   { name: 'lineHealth: a BYOD line with every field set', call: { method: 'lineHealth', args: ['line_KitClient000000000000002'] }, client: 'interactive', replies: [ok(byodHealth)] },
   { name: 'lineHealth: a BYOD line with no device session, its nullable fields null', call: { method: 'lineHealth', args: ['line_KitClient000000000000002'] }, client: 'interactive', replies: [ok(byodHealthNoSession)] },
+  { name: 'patchLineMetadata: the metadata goes out as given, null included, and comes back as sent', call: { method: 'patchLineMetadata', args: ['line_KitClient000000000000001', { inbox_label: null, ...othersMetadata }] }, client: 'interactive', replies: [ok(patchedLine)] },
   { name: 'attention: the entries of GET /v1/attention', call: { method: 'attention', args: [] }, client: 'background', replies: [ok({ entries: attentionEntries })] },
   { name: 'webhooks.list: the subscriptions of GET /v1/webhooks', call: { method: 'webhooks.list', args: [] }, client: 'interactive', replies: [ok({ webhooks })] },
+  { name: 'webhooks.list: a subscription with events null or missing has an empty list', call: { method: 'webhooks.list', args: [] }, client: 'interactive', replies: [ok({ webhooks: webhooksNoEvents })] },
   { name: 'webhooks.deliveries: the items of a page', call: { method: 'webhooks.deliveries', args: ['wh_KitClient00000000000000001'] }, client: 'interactive', replies: [ok({ items: deliveries, has_more: false, next_cursor: null })] },
-  { name: 'listChats: a page of chats with every field', call: { method: 'listChats', args: [{ health: 'at_risk,critical,opted_out', limit: 100 }] }, client: 'background', replies: [ok({ items: [chat, groupChat, sharedChat], has_more: true, next_cursor: 'c2' })] },
+  { name: 'listChats: a page of chats with every field', call: { method: 'listChats', args: [{ health: 'at_risk,critical,opted_out', limit: 100 }] }, client: 'background', replies: [ok({ items: [chat, groupChat, sharedChat, newChat], has_more: true, next_cursor: 'c2' })] },
   { name: 'getChat: a chat with every field', call: { method: 'getChat', args: ['chat_KitClient000000000000003'] }, client: 'background', replies: [ok(sharedChat)] },
-  { name: 'listMessages: a page of messages with every field', call: { method: 'listMessages', args: [{ line_id: 'line_KitClient000000000000001', since: '2026-12-01T09:00:00.000Z', limit: 100 }] }, client: 'background', replies: [ok({ items: [heldMessage, inboundVoice, failedMessage, cancelledMessage], has_more: false, next_cursor: null })] },
+  { name: 'listMessages: a page of messages with every field', call: { method: 'listMessages', args: [{ line_id: 'line_KitClient000000000000001', since: '2026-12-01T09:00:00.000Z', limit: 100 }] }, client: 'background', replies: [ok({ items: [heldMessage, waitingMessage, inboundVoice, failedMessage, cancelledMessage], has_more: false, next_cursor: null })] },
   { name: 'getMessage: a message with every field', call: { method: 'getMessage', args: ['msg_KitClient0000000000000011'] }, client: 'interactive', replies: [ok(fullMessage)] },
   { name: 'participants: the members of a group', call: { method: 'participants', args: ['chat_KitClient000000000000002'] }, client: 'interactive', replies: [ok({ items: [{ handle: '+12025550110', joined_at: '2026-11-20T10:00:00.000Z' }, { handle: 'avery@example.com', joined_at: '2026-11-21T10:00:00.000Z' }] })] },
   { name: 'lineQuota: every counter, limit and time', call: { method: 'lineQuota', args: ['line_KitClient000000000000001'] }, client: 'interactive', replies: [ok(quota)] },
+  { name: 'lineQuota: no counter at its limit, the nullable fields null', call: { method: 'lineQuota', args: ['line_KitClient000000000000001'] }, client: 'interactive', replies: [ok(quotaNulls)] },
   { name: 'lineConfig: the settings in force, under config', call: { method: 'lineConfig', args: ['line_KitClient000000000000001'] }, client: 'interactive', replies: [ok(config)] },
   { name: 'lineQueue: a page of the queue, waiting_by_reason as an object', call: { method: 'lineQueue', args: ['line_KitClient000000000000001', { limit: 50 }] }, client: 'interactive', replies: [ok(queue)] },
+  { name: 'lineQueue: the nullable fields null, and no next cursor without has_more', call: { method: 'lineQueue', args: ['line_KitClient000000000000001', { limit: 50 }] }, client: 'interactive', replies: [ok(queueNulls)] },
   { name: 'lineQueue: a malformed waiting_by_reason entry is skipped, the others kept', call: { method: 'lineQueue', args: ['line_KitClient000000000000001', { limit: 50 }] }, client: 'interactive', replies: [ok(queueWithBadReasons)] },
   { name: 'lineScoreHistory: the hourly scores', call: { method: 'lineScoreHistory', args: ['line_KitClient000000000000001'] }, client: 'interactive', replies: [ok(scoreHistory)] },
   { name: 'lineReport: the score and its factors', call: { method: 'lineReport', args: ['line_KitClient000000000000001'] }, client: 'interactive', replies: [ok(report)] },
+  { name: 'lineReport: a line with no score yet', call: { method: 'lineReport', args: ['line_KitClient000000000000001'] }, client: 'interactive', replies: [ok(reportNulls)] },
+  // A required list that is missing or null: the answer is broken, not empty (an empty list would take every line off the account).
+  { name: 'listLines: an answer without lines is invalid_response, never an empty list', call: { method: 'listLines', args: [] }, client: 'background', replies: [okNoIds({})] },
+  { name: 'listMessages: items null is invalid_response, never an empty page', call: { method: 'listMessages', args: [{ line_id: 'line_KitClient000000000000001', limit: 100 }] }, client: 'background', replies: [okNoIds({ items: null, has_more: false, next_cursor: null })] },
   // GET /v1/health and GET /v1/version go out together: answered by path, in any order.
   { name: 'apiStatus: GET /v1/health is a bare body', call: { method: 'apiStatus', args: [] }, client: 'interactive', any_order: true, replies: [health('ok'), version] },
   { name: 'apiStatus: a bare 503 from GET /v1/health is degraded, not an error', call: { method: 'apiStatus', args: [] }, client: 'interactive', any_order: true, replies: [health('degraded'), version] },
@@ -397,7 +447,7 @@ export async function clientVectors() {
   }
   return {
     note:
-      'Each case calls the reference iSnap backend with a fake transport that answers replies in order ({network_error: true} means the connection failed). The calls (call.method and call.args) and their results are those of the reference backend (lib/backend/isnap, the InboxBackend interface) on top of its client, not of the bare client: run these cases against your backend layer, or a thin adapter (also for a call your backend does not have, such as checkKey or getLine), and compare results in its shapes (for example markRead gives {readAt, markedCount}, lineHealth a LineHealthView, getMessage null for a 404, lookup pending: true for a 202). The answers with content are what iSnap sends: every field of the public schema (kit/isnap/openapi.subset.json), typed as it says (arrays as arrays), and each nullable field set in one object and null in another, so your models must accept them; a message or a chat is kept with every field (unknown fields too). Each list comes from its own key: GET /v1/lines/my {lines} (checkKey gives a KeyCheck, listLines and getLine the line as PORTING.md P-63 stores it, capabilities an array of names or null), GET /v1/attention {entries}, GET /v1/webhooks {webhooks} (WebhookView), deliveries {items} (DeliveryView, never request_body_snippet), participants {items}, the queue {summary, items} (QueuePage, waiting_by_reason as an object, each item cancellable: false since the caller decides it), the score history {items} (ScorePoint) and the report {items} (LineReportView); the settings come under config (LineConfigView, its own activity_curve and not default_activity_curve), and the quota is flat (QuotaView). GET /v1/health answers a bare body, without the envelope, on 200 and on 503 (status degraded is an answer, not an error); apiStatus gives {status, version}. A case with any_order: true (apiStatus) sends its requests together: its replies name their path, so answer each request with the unused reply for its path, compare the requests sorted by path, and expect no delays (the requests are separate calls, not attempts). requests lists what the client sent: method, path, query, body, and the headers that are part of the contract (authorization, accept, content-type); User-Agent is free (send imessage-inbox-<lang>/<version>). idempotency_key is the Idempotency-Key header, the same on every attempt of a call: the given value, "any" for one the client makes itself (every POST, PATCH and DELETE gets one), or null when none is sent (GET). delays are the waits between attempts, as bounds: 250 ms x 2^n plus up to 100 ms of jitter, or exactly retry_after seconds for a 429 that states one. outcome is the method result, or the error the server passes on: status (0 for a connection failure), code, kind, retry_after (seconds, as iSnap sent it), issues (path segments joined with "."), trace_id and request_id (from the envelope). iSnap\'s message is never kept. The base URL is ' + BASE_URL + ' and the key ' + KEY.slice(0, 15) + '... (64 zeros, fake).',
+      'Each case calls the reference iSnap backend with a fake transport that answers replies in order ({network_error: true} means the connection failed). The calls (call.method and call.args) and their results are those of the reference backend (lib/backend/isnap, the InboxBackend interface) on top of its client, not of the bare client: run these cases against your backend layer, or a thin adapter (also for a call your backend does not have, such as checkKey or getLine), and compare results in its shapes (for example markRead gives {readAt, markedCount}, lineHealth a LineHealthView, getMessage null for a 404, lookup pending: true for a 202). The answers with content are what iSnap sends: every field of the public schema (kit/isnap/openapi.subset.json), typed as it says (arrays as arrays), and each nullable field set in one object and null in another, so your models must accept them, and serve a null as null where the view has one (a queue item with no text has the body "", and a subscription with no events the list []); a message or a chat is kept with every field (unknown fields too). A line\'s metadata is kept and sent back as it is, texts that look like dates included. An answer whose required list is missing or null is the error invalid_response with the status of the answer, never an empty list. Each list comes from its own key: GET /v1/lines/my {lines} (checkKey gives a KeyCheck, listLines and getLine the line as PORTING.md P-63 stores it, capabilities an array of names or null), GET /v1/attention {entries}, GET /v1/webhooks {webhooks} (WebhookView), deliveries {items} (DeliveryView, never request_body_snippet), participants {items}, the queue {summary, items} (QueuePage, waiting_by_reason as an object, each item cancellable: false since the caller decides it), the score history {items} (ScorePoint) and the report {items} (LineReportView); the settings come under config (LineConfigView, its own activity_curve and not default_activity_curve), and the quota is flat (QuotaView). GET /v1/health answers a bare body, without the envelope, on 200 and on 503 (status degraded is an answer, not an error); apiStatus gives {status, version}. A case with any_order: true (apiStatus) sends its requests together: its replies name their path, so answer each request with the unused reply for its path, compare the requests sorted by path, and expect no delays (the requests are separate calls, not attempts). requests lists what the client sent: method, path, query, body, and the headers that are part of the contract (authorization, accept, content-type); User-Agent is free (send imessage-inbox-<lang>/<version>). idempotency_key is the Idempotency-Key header, the same on every attempt of a call: the given value, "any" for one the client makes itself (every POST, PATCH and DELETE gets one), or null when none is sent (GET). delays are the waits between attempts, as bounds: 250 ms x 2^n plus up to 100 ms of jitter, or exactly retry_after seconds for a 429 that states one. outcome is the method result, or the error the server passes on: status (0 for a connection failure), code, kind, retry_after (seconds, as iSnap sent it), issues (path segments joined with "."), trace_id and request_id (from the envelope). iSnap\'s message is never kept. The base URL is ' + BASE_URL + ' and the key ' + KEY.slice(0, 15) + '... (64 zeros, fake).',
     base_url: BASE_URL,
     api_key: KEY,
     cases,

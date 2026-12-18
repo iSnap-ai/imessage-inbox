@@ -206,7 +206,7 @@ export type LineHealthView =
       storage_free_bytes: number | null;
       daily_quota_remaining: number | null;
       last_error: string | null; // free text, never an enum
-      warnings: string[];
+      warnings: string[] | null; // null: not measured, never "no warning"
     }
   | { kind: 'rental'; state: string | null } // newest types: { byod: false, state }
   | { kind: 'not_exposed' }; // 403 rental_health_not_exposed (docs, SDK 2.4.0)

@@ -34,7 +34,7 @@ import type {
 import { keyKind, type Env } from '@/lib/env';
 import { log } from '@/lib/log';
 import { createClients, type ClientOptions, type Clients } from './client';
-import { call, isNotFound, toBackendError } from './errors';
+import { call, invalidResponse, isNotFound, requiredList, toBackendError } from './errors';
 import { waitingByReason, type AttentionEntry, type CursorPage, type LineHealthX, type LineX, type MessageX, type Participant as RemoteParticipant, type QueueSummaryX, type WebhookX } from './compat';
 import { StreamConsumer } from './stream';
 import { pollFeed } from './feed';
@@ -90,8 +90,8 @@ export class IsnapBackend implements InboxBackend {
     const kind = keyKind(this.env.apiKey);
     try {
       // GET /v1/lines/my: the docs say never to send a message to check a key.
-      const { lines } = await this.ui.lines.listMine(this.o());
-      return { ok: true, kind, lines: lines.length };
+      const r = await this.ui.lines.listMine(this.o());
+      return { ok: true, kind, lines: requiredList(r, 'lines').length };
     } catch (err) {
       const e = toBackendError(err);
       return { ok: false, kind, lines: 0, code: e.code };
@@ -100,8 +100,8 @@ export class IsnapBackend implements InboxBackend {
 
   async listLines(): Promise<RemoteLine[]> {
     // GET /v1/lines/my: active and reserved lines only, in one response.
-    const { lines } = await call(() => this.bg.lines.listMine());
-    return lines.map((l) => toRemoteLine(l as LineX));
+    const r = await call(() => this.bg.lines.listMine());
+    return requiredList(r, 'lines').map((l) => toRemoteLine(l as LineX));
   }
 
   async getLine(id: string): Promise<RemoteLine | null> {
@@ -131,7 +131,7 @@ export class IsnapBackend implements InboxBackend {
         storage_free_bytes: h.storage_free_bytes,
         daily_quota_remaining: h.daily_quota_remaining,
         last_error: h.last_error,
-        warnings: h.warnings ?? [],
+        warnings: h.warnings ?? null, // null: not measured, never "no warning"
       };
     } catch (err) {
       // Docs and SDK 2.4.0: non-BYOD lines get 403 rental_health_not_exposed.
@@ -161,6 +161,7 @@ export class IsnapBackend implements InboxBackend {
   async lineQueue(id: string, q: { status?: 'queued' | 'scheduled'; limit?: number; cursor?: string }): Promise<QueuePage> {
     // GET /v1/lines/{id}/queue. delivered_to_device is never asked for: SMS/RCS pile up there for 72 h or more.
     const r = await call(() => this.ui.lines.queue(id, { status: q.status, limit: q.limit, cursor: q.cursor }, this.o()));
+    const items = requiredList(r, 'items');
     const summary = r.summary as QueueSummaryX;
     return {
       summary: {
@@ -172,7 +173,7 @@ export class IsnapBackend implements InboxBackend {
         timezone: summary.timezone ?? null,
         waiting_by_reason: waitingByReason(summary.waiting_by_reason),
       },
-      items: r.items
+      items: items
         .filter((i) => i.status !== 'delivered_to_device')
         .map((i) => ({
           id: i.id,
@@ -188,20 +189,21 @@ export class IsnapBackend implements InboxBackend {
           created_at: i.created_at,
           cancellable: false, // decided by the caller: only items known to be messages
         })),
-      next_cursor: r.next_cursor,
+      next_cursor: r.has_more ? r.next_cursor : null,
     };
   }
 
   async lineReport(id: string): Promise<LineReportView> {
     // GET /v1/lines/{id}/health-score/report
     const r = await call(() => this.ui.lines.healthReport(id, this.o()));
-    return { score: r.score, band: r.band, summary: r.summary, items: r.items.map((i) => ({ factor_id: i.factor_id, explanation: i.explanation, action: i.action })) };
+    const items = requiredList(r, 'items');
+    return { score: r.score, band: r.band, summary: r.summary, items: items.map((i) => ({ factor_id: i.factor_id, explanation: i.explanation, action: i.action })) };
   }
 
   async lineScoreHistory(id: string, since?: string): Promise<ScorePoint[]> {
     // GET /v1/lines/{id}/health-score (at most 30 days back)
     const r = await call(() => this.ui.lines.healthScore(id, since ? { since } : undefined, this.o()));
-    return r.items.map((i) => ({ hour: i.hour, score: i.score, band: i.band }));
+    return requiredList(r, 'items').map((i) => ({ hour: i.hour, score: i.score, band: i.band }));
   }
 
   async patchLineMetadata(id: string, metadata: Record<string, unknown>): Promise<RemoteLine> {
@@ -213,8 +215,7 @@ export class IsnapBackend implements InboxBackend {
 
   async attention(): Promise<AttentionEntry[]> {
     // GET /v1/attention: no SDK method.
-    const r = await call(() => this.bg.request<{ entries: AttentionEntry[] }>('GET', '/v1/attention'));
-    return r.entries ?? [];
+    return requiredList(await call(() => this.bg.request<{ entries?: AttentionEntry[] }>('GET', '/v1/attention')), 'entries');
   }
 
   // ── chats and messages ────────────────────────────────────────────────────
@@ -225,7 +226,7 @@ export class IsnapBackend implements InboxBackend {
         query: { line_id: q.line_id, since: q.since, health: q.health, cursor: q.cursor, limit: q.limit },
       }),
     );
-    return { items: r.items, next_cursor: r.has_more ? r.next_cursor : null };
+    return { items: requiredList(r, 'items'), next_cursor: r.has_more ? r.next_cursor : null };
   }
 
   async getChat(id: string): Promise<RemoteChat | null> {
@@ -241,9 +242,9 @@ export class IsnapBackend implements InboxBackend {
   async participants(chatId: string, at?: string): Promise<Participant[]> {
     // GET /v1/chats/{chat_id}/participants: no SDK method. A group with no recorded members returns [].
     const r = await call(() =>
-      this.ui.request<{ items: RemoteParticipant[] }>('GET', `/v1/chats/${encodeURIComponent(chatId)}/participants`, undefined, this.o({ query: { at } })),
+      this.ui.request<{ items?: RemoteParticipant[] }>('GET', `/v1/chats/${encodeURIComponent(chatId)}/participants`, undefined, this.o({ query: { at } })),
     );
-    return r.items ?? [];
+    return requiredList(r, 'items');
   }
 
   async listMessages(q: MessageQuery): Promise<{ items: RemoteMessage[]; next_cursor: string | null }> {
@@ -263,7 +264,7 @@ export class IsnapBackend implements InboxBackend {
         },
       }),
     );
-    return { items: r.items as RemoteMessage[], next_cursor: r.has_more ? r.next_cursor : null };
+    return { items: requiredList(r, 'items') as RemoteMessage[], next_cursor: r.has_more ? r.next_cursor : null };
   }
 
   async getMessage(id: string): Promise<RemoteMessage | null> {
@@ -452,10 +453,10 @@ export class IsnapBackend implements InboxBackend {
     list: async (): Promise<WebhookView[]> => {
       // GET /v1/webhooks
       const r = await call(() => this.ui.webhooks.list(this.o()));
-      return (r.webhooks as WebhookX[]).map((w) => ({
+      return (requiredList(r, 'webhooks') as WebhookX[]).map((w) => ({
         id: w.id,
         url: w.url,
-        events: w.events,
+        events: w.events ?? [], // typed nullable and optional, though described as never null
         active: w.active,
         failure_count: w.failure_count ?? null,
         last_success_at: w.last_success_at ?? null,
@@ -479,7 +480,8 @@ export class IsnapBackend implements InboxBackend {
           if (out.length >= 50) break;
         }
       } catch (err) {
-        throw toBackendError(err);
+        // The SDK's iterator reads page.items itself: without it, it throws a TypeError.
+        throw err instanceof TypeError ? invalidResponse() : toBackendError(err);
       }
       return out;
     },
