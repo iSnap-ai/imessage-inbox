@@ -1,5 +1,5 @@
 {
-  "note": "Each case calls the reference iSnap backend with a fake transport that answers replies in order ({network_error: true} means the connection failed). The calls (call.method and call.args) and their results are those of the reference backend (lib/backend/isnap, the InboxBackend interface) on top of its client, not of the bare client: run these cases against your backend layer, or a thin adapter, and compare results in its shapes (for example markRead gives {readAt, markedCount}, lineHealth a LineHealthView, getMessage null for a 404, lookup pending: true for a 202). The answers with content are what iSnap sends (every field of the public schema) and each list comes from its own key: GET /v1/lines/my {lines} (checkKey gives a KeyCheck, listLines the lines as PORTING.md P-63 stores them, capabilities an array of names), GET /v1/attention {entries}, GET /v1/webhooks {webhooks} (WebhookView), deliveries {items} (DeliveryView, never request_body_snippet), participants {items}, the queue {summary, items} (QueuePage, waiting_by_reason as an object), the score history {items} (ScorePoint) and the report {items} (LineReportView). GET /v1/health answers a bare body, without the envelope, on 200 and on 503 (status degraded is an answer, not an error); apiStatus gives {status, version}. A case with any_order: true (apiStatus) sends its requests together: its replies name their path, so answer each request with the unused reply for its path, compare the requests sorted by path, and expect no delays (the requests are separate calls, not attempts). requests lists what the client sent: method, path, query, body, and the headers that are part of the contract (authorization, accept, content-type); User-Agent is free (send imessage-inbox-<lang>/<version>). idempotency_key is the Idempotency-Key header, the same on every attempt of a call: the given value, \"any\" for one the client makes itself (every POST, PATCH and DELETE gets one), or null when none is sent (GET). delays are the waits between attempts, as bounds: 250 ms x 2^n plus up to 100 ms of jitter, or exactly retry_after seconds for a 429 that states one. outcome is the method result, or the error the server passes on: status (0 for a connection failure), code, kind, retry_after (seconds, as iSnap sent it), issues (path segments joined with \".\"), trace_id and request_id (from the envelope). iSnap's message is never kept. The base URL is http://127.0.0.1:4010 and the key isnap_test_0000... (64 zeros, fake).",
+  "note": "Each case calls the reference iSnap backend with a fake transport that answers replies in order ({network_error: true} means the connection failed). The calls (call.method and call.args) and their results are those of the reference backend (lib/backend/isnap, the InboxBackend interface) on top of its client, not of the bare client: run these cases against your backend layer, or a thin adapter (also for a call your backend does not have, such as checkKey or getLine), and compare results in its shapes (for example markRead gives {readAt, markedCount}, lineHealth a LineHealthView, getMessage null for a 404, lookup pending: true for a 202). The answers with content are what iSnap sends: every field of the public schema (kit/isnap/openapi.subset.json), typed as it says (arrays as arrays), and each nullable field set in one object and null in another, so your models must accept them; a message or a chat is kept with every field (unknown fields too). Each list comes from its own key: GET /v1/lines/my {lines} (checkKey gives a KeyCheck, listLines and getLine the line as PORTING.md P-63 stores it, capabilities an array of names or null), GET /v1/attention {entries}, GET /v1/webhooks {webhooks} (WebhookView), deliveries {items} (DeliveryView, never request_body_snippet), participants {items}, the queue {summary, items} (QueuePage, waiting_by_reason as an object, each item cancellable: false since the caller decides it), the score history {items} (ScorePoint) and the report {items} (LineReportView). GET /v1/health answers a bare body, without the envelope, on 200 and on 503 (status degraded is an answer, not an error); apiStatus gives {status, version}. A case with any_order: true (apiStatus) sends its requests together: its replies name their path, so answer each request with the unused reply for its path, compare the requests sorted by path, and expect no delays (the requests are separate calls, not attempts). requests lists what the client sent: method, path, query, body, and the headers that are part of the contract (authorization, accept, content-type); User-Agent is free (send imessage-inbox-<lang>/<version>). idempotency_key is the Idempotency-Key header, the same on every attempt of a call: the given value, \"any\" for one the client makes itself (every POST, PATCH and DELETE gets one), or null when none is sent (GET). delays are the waits between attempts, as bounds: 250 ms x 2^n plus up to 100 ms of jitter, or exactly retry_after seconds for a 429 that states one. outcome is the method result, or the error the server passes on: status (0 for a connection failure), code, kind, retry_after (seconds, as iSnap sent it), issues (path segments joined with \".\"), trace_id and request_id (from the envelope). iSnap's message is never kept. The base URL is http://127.0.0.1:4010 and the key isnap_test_0000... (64 zeros, fake).",
   "base_url": "http://127.0.0.1:4010",
   "api_key": "isnap_test_0000000000000000000000000000000000000000000000000000000000000000",
   "cases": [
@@ -2507,34 +2507,88 @@
                 },
                 {
                   "id": "line_KitClient000000000000002",
-                  "phone_number": "+12025550101",
-                  "area_code": "202",
-                  "country_code": "US",
-                  "state": "DC",
-                  "state_name": "District of Columbia",
+                  "phone_number": "",
+                  "area_code": null,
+                  "country_code": null,
+                  "state": null,
+                  "state_name": null,
                   "billing_tier": "byod_imessage",
                   "byod": true,
-                  "inbound_only": false,
+                  "inbound_only": true,
                   "capabilities": [
                     "imessage",
                     "sms"
                   ],
                   "status": "active",
                   "monthly_price": 0,
-                  "stripe_subscription_id": null,
+                  "stripe_subscription_id": "sub_KitClient0000000000000001",
                   "activated_at": "2026-11-02T10:00:00.000Z",
                   "expires_at": null,
                   "anniversary_at": "2026-11-02T10:00:00.000Z",
+                  "cancel_at": "2027-01-02T10:00:00.000Z",
+                  "billing_anchor_at": "2026-11-02T10:00:00.000Z",
+                  "next_anchor_at": "2027-01-02T10:00:00.000Z",
+                  "pending_variant": {
+                    "inbound_only": false,
+                    "effective_at": "2027-01-02T10:00:00.000Z"
+                  },
+                  "created_at": "2026-11-02T09:58:00.000Z",
+                  "metadata": null,
+                  "end_user_ref": "kit-user-0001",
+                  "test_line": false,
+                  "shared": false,
+                  "fulfillment_status": null,
+                  "health_score": {
+                    "score": 34,
+                    "band": "medium",
+                    "version": 1,
+                    "computed_at": "2026-12-01T09:05:00.000Z",
+                    "top_factors": [
+                      {
+                        "id": "reply_rate_drop",
+                        "label": "Fewer replies",
+                        "contribution": 22.5
+                      }
+                    ]
+                  },
+                  "protection": {
+                    "state": "slowed",
+                    "since": "2026-12-01T08:00:00.000Z",
+                    "reason": "reply_rate_drop",
+                    "detail": {
+                      "replied": 1,
+                      "of": 12
+                    },
+                    "still_sending": "all"
+                  }
+                },
+                {
+                  "id": "line_KitClient000000000000003",
+                  "phone_number": "+12025550102",
+                  "area_code": "202",
+                  "country_code": "US",
+                  "state": "DC",
+                  "state_name": "District of Columbia",
+                  "billing_tier": "rental_iphone",
+                  "byod": false,
+                  "inbound_only": false,
+                  "capabilities": null,
+                  "status": "reserved",
+                  "monthly_price": 0,
+                  "stripe_subscription_id": null,
+                  "activated_at": null,
+                  "expires_at": "2026-12-01T10:15:00.000Z",
+                  "anniversary_at": null,
                   "cancel_at": null,
                   "billing_anchor_at": null,
                   "next_anchor_at": null,
                   "pending_variant": null,
-                  "created_at": "2026-11-02T09:58:00.000Z",
-                  "metadata": null,
+                  "created_at": "2026-12-01T09:00:00.000Z",
+                  "metadata": {},
                   "end_user_ref": null,
                   "test_line": false,
                   "shared": false,
-                  "fulfillment_status": null,
+                  "fulfillment_status": "open",
                   "health_score": null
                 }
               ]
@@ -2564,7 +2618,7 @@
           "result": {
             "ok": true,
             "kind": "api_test",
-            "lines": 2
+            "lines": 3
           }
         }
       }
@@ -2619,34 +2673,88 @@
                 },
                 {
                   "id": "line_KitClient000000000000002",
-                  "phone_number": "+12025550101",
-                  "area_code": "202",
-                  "country_code": "US",
-                  "state": "DC",
-                  "state_name": "District of Columbia",
+                  "phone_number": "",
+                  "area_code": null,
+                  "country_code": null,
+                  "state": null,
+                  "state_name": null,
                   "billing_tier": "byod_imessage",
                   "byod": true,
-                  "inbound_only": false,
+                  "inbound_only": true,
                   "capabilities": [
                     "imessage",
                     "sms"
                   ],
                   "status": "active",
                   "monthly_price": 0,
-                  "stripe_subscription_id": null,
+                  "stripe_subscription_id": "sub_KitClient0000000000000001",
                   "activated_at": "2026-11-02T10:00:00.000Z",
                   "expires_at": null,
                   "anniversary_at": "2026-11-02T10:00:00.000Z",
+                  "cancel_at": "2027-01-02T10:00:00.000Z",
+                  "billing_anchor_at": "2026-11-02T10:00:00.000Z",
+                  "next_anchor_at": "2027-01-02T10:00:00.000Z",
+                  "pending_variant": {
+                    "inbound_only": false,
+                    "effective_at": "2027-01-02T10:00:00.000Z"
+                  },
+                  "created_at": "2026-11-02T09:58:00.000Z",
+                  "metadata": null,
+                  "end_user_ref": "kit-user-0001",
+                  "test_line": false,
+                  "shared": false,
+                  "fulfillment_status": null,
+                  "health_score": {
+                    "score": 34,
+                    "band": "medium",
+                    "version": 1,
+                    "computed_at": "2026-12-01T09:05:00.000Z",
+                    "top_factors": [
+                      {
+                        "id": "reply_rate_drop",
+                        "label": "Fewer replies",
+                        "contribution": 22.5
+                      }
+                    ]
+                  },
+                  "protection": {
+                    "state": "slowed",
+                    "since": "2026-12-01T08:00:00.000Z",
+                    "reason": "reply_rate_drop",
+                    "detail": {
+                      "replied": 1,
+                      "of": 12
+                    },
+                    "still_sending": "all"
+                  }
+                },
+                {
+                  "id": "line_KitClient000000000000003",
+                  "phone_number": "+12025550102",
+                  "area_code": "202",
+                  "country_code": "US",
+                  "state": "DC",
+                  "state_name": "District of Columbia",
+                  "billing_tier": "rental_iphone",
+                  "byod": false,
+                  "inbound_only": false,
+                  "capabilities": null,
+                  "status": "reserved",
+                  "monthly_price": 0,
+                  "stripe_subscription_id": null,
+                  "activated_at": null,
+                  "expires_at": "2026-12-01T10:15:00.000Z",
+                  "anniversary_at": null,
                   "cancel_at": null,
                   "billing_anchor_at": null,
                   "next_anchor_at": null,
                   "pending_variant": null,
-                  "created_at": "2026-11-02T09:58:00.000Z",
-                  "metadata": null,
+                  "created_at": "2026-12-01T09:00:00.000Z",
+                  "metadata": {},
                   "end_user_ref": null,
                   "test_line": false,
                   "shared": false,
-                  "fulfillment_status": null,
+                  "fulfillment_status": "open",
                   "health_score": null
                 }
               ]
@@ -2698,25 +2806,200 @@
             },
             {
               "id": "line_KitClient000000000000002",
-              "phone_number": "+12025550101",
+              "phone_number": "",
               "billing_tier": "byod_imessage",
               "byod": true,
               "shared": false,
               "test_line": false,
-              "inbound_only": false,
+              "inbound_only": true,
               "capabilities": [
                 "imessage",
                 "sms"
               ],
               "status": "active",
+              "cancel_at": "2027-01-02T10:00:00.000Z",
+              "pending_variant": {
+                "inbound_only": false,
+                "effective_at": "2027-01-02T10:00:00.000Z"
+              },
+              "metadata": null,
+              "health_score": {
+                "score": 34,
+                "band": "medium",
+                "top_factors": [
+                  {
+                    "id": "reply_rate_drop",
+                    "label": "Fewer replies"
+                  }
+                ]
+              },
+              "protection": {
+                "state": "slowed",
+                "since": "2026-12-01T08:00:00.000Z",
+                "reason": "reply_rate_drop",
+                "detail": {
+                  "replied": 1,
+                  "of": 12
+                },
+                "still_sending": "all"
+              },
+              "created_at": "2026-11-02T09:58:00.000Z"
+            },
+            {
+              "id": "line_KitClient000000000000003",
+              "phone_number": "+12025550102",
+              "billing_tier": "rental_iphone",
+              "byod": false,
+              "shared": false,
+              "test_line": false,
+              "inbound_only": false,
+              "capabilities": null,
+              "status": "reserved",
               "cancel_at": null,
               "pending_variant": null,
-              "metadata": null,
+              "metadata": {},
               "health_score": null,
               "protection": null,
-              "created_at": "2026-11-02T09:58:00.000Z"
+              "created_at": "2026-12-01T09:00:00.000Z"
             }
           ]
+        }
+      }
+    },
+    {
+      "name": "getLine: a line with every field set",
+      "call": {
+        "method": "getLine",
+        "args": [
+          "line_KitClient000000000000002"
+        ]
+      },
+      "client": "interactive",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "id": "line_KitClient000000000000002",
+              "phone_number": "",
+              "area_code": null,
+              "country_code": null,
+              "state": null,
+              "state_name": null,
+              "billing_tier": "byod_imessage",
+              "byod": true,
+              "inbound_only": true,
+              "capabilities": [
+                "imessage",
+                "sms"
+              ],
+              "status": "active",
+              "monthly_price": 0,
+              "stripe_subscription_id": "sub_KitClient0000000000000001",
+              "activated_at": "2026-11-02T10:00:00.000Z",
+              "expires_at": null,
+              "anniversary_at": "2026-11-02T10:00:00.000Z",
+              "cancel_at": "2027-01-02T10:00:00.000Z",
+              "billing_anchor_at": "2026-11-02T10:00:00.000Z",
+              "next_anchor_at": "2027-01-02T10:00:00.000Z",
+              "pending_variant": {
+                "inbound_only": false,
+                "effective_at": "2027-01-02T10:00:00.000Z"
+              },
+              "created_at": "2026-11-02T09:58:00.000Z",
+              "metadata": null,
+              "end_user_ref": "kit-user-0001",
+              "test_line": false,
+              "shared": false,
+              "fulfillment_status": null,
+              "health_score": {
+                "score": 34,
+                "band": "medium",
+                "version": 1,
+                "computed_at": "2026-12-01T09:05:00.000Z",
+                "top_factors": [
+                  {
+                    "id": "reply_rate_drop",
+                    "label": "Fewer replies",
+                    "contribution": 22.5
+                  }
+                ]
+              },
+              "protection": {
+                "state": "slowed",
+                "since": "2026-12-01T08:00:00.000Z",
+                "reason": "reply_rate_drop",
+                "detail": {
+                  "replied": 1,
+                  "of": 12
+                },
+                "still_sending": "all"
+              }
+            },
+            "error": null,
+            "trace_id": "0123456789abcdef0123456789abcdef",
+            "request_id": "req_KitVector0001"
+          }
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/v1/lines/line_KitClient000000000000002",
+            "query": {},
+            "body": null,
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer isnap_test_0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          }
+        ],
+        "idempotency_key": null,
+        "delays": [],
+        "outcome": {
+          "result": {
+            "id": "line_KitClient000000000000002",
+            "phone_number": "",
+            "billing_tier": "byod_imessage",
+            "byod": true,
+            "shared": false,
+            "test_line": false,
+            "inbound_only": true,
+            "capabilities": [
+              "imessage",
+              "sms"
+            ],
+            "status": "active",
+            "cancel_at": "2027-01-02T10:00:00.000Z",
+            "pending_variant": {
+              "inbound_only": false,
+              "effective_at": "2027-01-02T10:00:00.000Z"
+            },
+            "metadata": null,
+            "health_score": {
+              "score": 34,
+              "band": "medium",
+              "top_factors": [
+                {
+                  "id": "reply_rate_drop",
+                  "label": "Fewer replies"
+                }
+              ]
+            },
+            "protection": {
+              "state": "slowed",
+              "since": "2026-12-01T08:00:00.000Z",
+              "reason": "reply_rate_drop",
+              "detail": {
+                "replied": 1,
+                "of": 12
+              },
+              "still_sending": "all"
+            },
+            "created_at": "2026-11-02T09:58:00.000Z"
+          }
         }
       }
     },
@@ -2736,11 +3019,12 @@
               "entries": [
                 {
                   "line_id": "line_KitClient000000000000002",
-                  "phone_number": "+12025550101",
+                  "phone_number": null,
                   "ownership": "byod",
                   "since": "2026-12-01T09:30:00.000Z",
                   "reasons": [
-                    "line_bridge_not_reporting"
+                    "line_bridge_not_reporting",
+                    "storage_below_floor"
                   ],
                   "detail_withheld": false
                 },
@@ -2779,11 +3063,12 @@
           "result": [
             {
               "line_id": "line_KitClient000000000000002",
-              "phone_number": "+12025550101",
+              "phone_number": null,
               "ownership": "byod",
               "since": "2026-12-01T09:30:00.000Z",
               "reasons": [
-                "line_bridge_not_reporting"
+                "line_bridge_not_reporting",
+                "storage_below_floor"
               ],
               "detail_withheld": false
             },
@@ -2899,8 +3184,7 @@
       "call": {
         "method": "webhooks.deliveries",
         "args": [
-          "wh_KitClient00000000000000001",
-          "failed"
+          "wh_KitClient00000000000000001"
         ]
       },
       "client": "interactive",
@@ -2929,6 +3213,41 @@
                   "next_retry_at": null,
                   "replay_of": null,
                   "created_at": "2026-12-01T08:00:00.000Z"
+                },
+                {
+                  "id": "whd_KitClient000000000000002",
+                  "webhook_id": "wh_KitClient00000000000000001",
+                  "event_id": "evt_KitClient000000000000002",
+                  "event_type": "message.received",
+                  "attempt_number": 1,
+                  "status": "success",
+                  "request_headers": {
+                    "content-type": "application/json",
+                    "webhook-signature": "[redacted]"
+                  },
+                  "request_body_snippet": "{\"event_type\":\"message.received\"}",
+                  "response_status": 204,
+                  "response_body_snippet": null,
+                  "delivered_at": "2026-12-01T08:30:01.000Z",
+                  "next_retry_at": null,
+                  "replay_of": "whd_KitClient000000000000001",
+                  "created_at": "2026-12-01T08:30:00.000Z"
+                },
+                {
+                  "id": "whd_KitClient000000000000003",
+                  "webhook_id": "wh_KitClient00000000000000001",
+                  "event_id": "evt_KitClient000000000000003",
+                  "event_type": "line.status_changed",
+                  "attempt_number": 0,
+                  "status": "pending",
+                  "request_headers": null,
+                  "request_body_snippet": null,
+                  "response_status": null,
+                  "response_body_snippet": null,
+                  "delivered_at": null,
+                  "next_retry_at": "2026-12-01T10:01:00.000Z",
+                  "replay_of": null,
+                  "created_at": "2026-12-01T10:00:00.000Z"
                 }
               ],
               "has_more": false,
@@ -2945,9 +3264,7 @@
           {
             "method": "GET",
             "path": "/v1/webhooks/wh_KitClient00000000000000001/deliveries",
-            "query": {
-              "status": "failed"
-            },
+            "query": {},
             "body": null,
             "headers": {
               "accept": "application/json",
@@ -2967,13 +3284,31 @@
               "attempt_number": 7,
               "created_at": "2026-12-01T08:00:00.000Z",
               "next_retry_at": null
+            },
+            {
+              "id": "whd_KitClient000000000000002",
+              "event_type": "message.received",
+              "status": "success",
+              "response_status": 204,
+              "attempt_number": 1,
+              "created_at": "2026-12-01T08:30:00.000Z",
+              "next_retry_at": null
+            },
+            {
+              "id": "whd_KitClient000000000000003",
+              "event_type": "line.status_changed",
+              "status": "pending",
+              "response_status": null,
+              "attempt_number": 0,
+              "created_at": "2026-12-01T10:00:00.000Z",
+              "next_retry_at": "2026-12-01T10:01:00.000Z"
             }
           ]
         }
       }
     },
     {
-      "name": "listChats: a page with chats",
+      "name": "listChats: a page of chats with every field",
       "call": {
         "method": "listChats",
         "args": [
@@ -2999,13 +3334,53 @@
                   "member_count": null,
                   "outbound_number": null,
                   "last_message_at": "2026-12-01T10:00:00.000Z",
+                  "message_count": 14,
+                  "unread_count": 6,
                   "health": {
                     "status": "at_risk",
                     "reason": "no_reply_streak",
+                    "rule": "chat-health/1",
                     "unanswered_outbound": 2,
                     "last_inbound_at": "2026-11-20T10:00:00.000Z",
                     "last_outbound_at": "2026-12-01T10:00:00.000Z"
-                  }
+                  },
+                  "created_at": "2026-11-20T09:00:00.000Z",
+                  "updated_at": "2026-12-01T10:05:00.000Z"
+                },
+                {
+                  "id": "chat_KitClient000000000000002",
+                  "line_id": "line_KitClient000000000000001",
+                  "contact_handle": "chat123456789012345678",
+                  "is_group": true,
+                  "member_count": 3,
+                  "outbound_number": null,
+                  "last_message_at": "2026-12-01T10:00:00.000Z",
+                  "message_count": 40,
+                  "unread_count": 12,
+                  "health": null,
+                  "created_at": "2026-11-20T09:00:00.000Z",
+                  "updated_at": "2026-12-01T10:05:00.000Z"
+                },
+                {
+                  "id": "chat_KitClient000000000000003",
+                  "line_id": "line_KitClient000000000000004",
+                  "contact_handle": "+12025550115",
+                  "is_group": false,
+                  "member_count": null,
+                  "outbound_number": "+12025550103",
+                  "last_message_at": "2026-12-01T10:00:00.000Z",
+                  "message_count": 1,
+                  "unread_count": 1,
+                  "health": {
+                    "status": "healthy",
+                    "reason": null,
+                    "rule": "chat-health/1",
+                    "unanswered_outbound": 0,
+                    "last_inbound_at": "2026-11-20T10:00:00.000Z",
+                    "last_outbound_at": null
+                  },
+                  "created_at": "2026-11-20T09:00:00.000Z",
+                  "updated_at": "2026-12-01T10:05:00.000Z"
                 }
               ],
               "has_more": true,
@@ -3046,16 +3421,832 @@
                 "member_count": null,
                 "outbound_number": null,
                 "last_message_at": "2026-12-01T10:00:00.000Z",
+                "message_count": 14,
+                "unread_count": 6,
                 "health": {
                   "status": "at_risk",
                   "reason": "no_reply_streak",
+                  "rule": "chat-health/1",
                   "unanswered_outbound": 2,
                   "last_inbound_at": "2026-11-20T10:00:00.000Z",
                   "last_outbound_at": "2026-12-01T10:00:00.000Z"
-                }
+                },
+                "created_at": "2026-11-20T09:00:00.000Z",
+                "updated_at": "2026-12-01T10:05:00.000Z"
+              },
+              {
+                "id": "chat_KitClient000000000000002",
+                "line_id": "line_KitClient000000000000001",
+                "contact_handle": "chat123456789012345678",
+                "is_group": true,
+                "member_count": 3,
+                "outbound_number": null,
+                "last_message_at": "2026-12-01T10:00:00.000Z",
+                "message_count": 40,
+                "unread_count": 12,
+                "health": null,
+                "created_at": "2026-11-20T09:00:00.000Z",
+                "updated_at": "2026-12-01T10:05:00.000Z"
+              },
+              {
+                "id": "chat_KitClient000000000000003",
+                "line_id": "line_KitClient000000000000004",
+                "contact_handle": "+12025550115",
+                "is_group": false,
+                "member_count": null,
+                "outbound_number": "+12025550103",
+                "last_message_at": "2026-12-01T10:00:00.000Z",
+                "message_count": 1,
+                "unread_count": 1,
+                "health": {
+                  "status": "healthy",
+                  "reason": null,
+                  "rule": "chat-health/1",
+                  "unanswered_outbound": 0,
+                  "last_inbound_at": "2026-11-20T10:00:00.000Z",
+                  "last_outbound_at": null
+                },
+                "created_at": "2026-11-20T09:00:00.000Z",
+                "updated_at": "2026-12-01T10:05:00.000Z"
               }
             ],
             "next_cursor": "c2"
+          }
+        }
+      }
+    },
+    {
+      "name": "getChat: a chat with every field",
+      "call": {
+        "method": "getChat",
+        "args": [
+          "chat_KitClient000000000000003"
+        ]
+      },
+      "client": "background",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "id": "chat_KitClient000000000000003",
+              "line_id": "line_KitClient000000000000004",
+              "contact_handle": "+12025550115",
+              "is_group": false,
+              "member_count": null,
+              "outbound_number": "+12025550103",
+              "last_message_at": "2026-12-01T10:00:00.000Z",
+              "message_count": 1,
+              "unread_count": 1,
+              "health": {
+                "status": "healthy",
+                "reason": null,
+                "rule": "chat-health/1",
+                "unanswered_outbound": 0,
+                "last_inbound_at": "2026-11-20T10:00:00.000Z",
+                "last_outbound_at": null
+              },
+              "created_at": "2026-11-20T09:00:00.000Z",
+              "updated_at": "2026-12-01T10:05:00.000Z"
+            },
+            "error": null,
+            "trace_id": "0123456789abcdef0123456789abcdef",
+            "request_id": "req_KitVector0001"
+          }
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/v1/chats/chat_KitClient000000000000003",
+            "query": {},
+            "body": null,
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer isnap_test_0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          }
+        ],
+        "idempotency_key": null,
+        "delays": [],
+        "outcome": {
+          "result": {
+            "id": "chat_KitClient000000000000003",
+            "line_id": "line_KitClient000000000000004",
+            "contact_handle": "+12025550115",
+            "is_group": false,
+            "member_count": null,
+            "outbound_number": "+12025550103",
+            "last_message_at": "2026-12-01T10:00:00.000Z",
+            "message_count": 1,
+            "unread_count": 1,
+            "health": {
+              "status": "healthy",
+              "reason": null,
+              "rule": "chat-health/1",
+              "unanswered_outbound": 0,
+              "last_inbound_at": "2026-11-20T10:00:00.000Z",
+              "last_outbound_at": null
+            },
+            "created_at": "2026-11-20T09:00:00.000Z",
+            "updated_at": "2026-12-01T10:05:00.000Z"
+          }
+        }
+      }
+    },
+    {
+      "name": "listMessages: a page of messages with every field",
+      "call": {
+        "method": "listMessages",
+        "args": [
+          {
+            "line_id": "line_KitClient000000000000001",
+            "since": "2026-12-01T09:00:00.000Z",
+            "limit": 100
+          }
+        ]
+      },
+      "client": "background",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "items": [
+                {
+                  "id": "msg_KitClient0000000000000012",
+                  "line_id": "line_KitClient000000000000001",
+                  "direction": "outbound",
+                  "kind": "message",
+                  "to": "+12025550112",
+                  "from": "+12025550100",
+                  "body": "Welcome to the club",
+                  "channel": "auto",
+                  "service": null,
+                  "status": "scheduled",
+                  "effect": {
+                    "type": "screen",
+                    "name": "confetti"
+                  },
+                  "sender_in_contacts": null,
+                  "reply_to_message_id": null,
+                  "use_typing_indicator": false,
+                  "metadata": null,
+                  "system": false,
+                  "attachments": [],
+                  "content_retained": true,
+                  "reactions": [],
+                  "scheduled_for": "2026-12-01T13:00:00.000Z",
+                  "schedule_reason": "new_contact_quota_exceeded",
+                  "reason_detail": {
+                    "used": 20,
+                    "limit": 20,
+                    "resets_at": "2026-12-01T13:00:00.000Z"
+                  },
+                  "reply_lane": false,
+                  "priority": false,
+                  "ignore_quiet_hours": false,
+                  "cancel_on_reply": true,
+                  "contact_origin": "cold",
+                  "engagement": "unengaged",
+                  "queue_info": {
+                    "queue_position": 2,
+                    "is_new_contact": true,
+                    "daily_new_contacts_used": 20,
+                    "daily_new_contact_limit": 20,
+                    "daily_known_contacts_used": 4,
+                    "daily_known_contact_limit": 200,
+                    "daily_messages_used": 30,
+                    "daily_total_message_limit": 500,
+                    "reply_lane": false,
+                    "daily_replies_used": 0,
+                    "daily_reply_limit": 500
+                  },
+                  "created_at": "2026-12-01T09:00:00.000Z",
+                  "queued_at": "2026-12-01T09:00:00.000Z",
+                  "sent_at": null,
+                  "delivered_at": null,
+                  "read_at": null,
+                  "failed_at": null,
+                  "error_code": null,
+                  "error_message": null,
+                  "cancelled_at": null
+                },
+                {
+                  "id": "msg_KitClient0000000000000013",
+                  "line_id": "line_KitClient000000000000001",
+                  "direction": "inbound",
+                  "kind": "voice",
+                  "to": "+12025550100",
+                  "from": "+12025550111",
+                  "body": null,
+                  "channel": "auto",
+                  "service": "iMessage",
+                  "status": "delivered",
+                  "effect": null,
+                  "sender_in_contacts": true,
+                  "reply_to_message_id": null,
+                  "use_typing_indicator": false,
+                  "metadata": null,
+                  "system": false,
+                  "attachments": [
+                    {
+                      "id": "att_KitClient0000000000000002",
+                      "content_type": "audio/x-caf",
+                      "filename": "Audio Message.caf",
+                      "size_bytes": 20480,
+                      "duration_ms": 5200
+                    }
+                  ],
+                  "content_retained": true,
+                  "reactions": [
+                    {
+                      "reaction_type": "custom",
+                      "reaction_emoji": "🎉",
+                      "from_handle": "+12025550100",
+                      "direction": "outbound",
+                      "created_at": "2026-12-01T09:31:00.000Z"
+                    }
+                  ],
+                  "scheduled_for": null,
+                  "schedule_reason": null,
+                  "reason_detail": null,
+                  "reply_lane": false,
+                  "priority": false,
+                  "ignore_quiet_hours": false,
+                  "cancel_on_reply": false,
+                  "contact_origin": null,
+                  "engagement": null,
+                  "queue_info": null,
+                  "created_at": "2026-12-01T09:30:00.000Z",
+                  "queued_at": null,
+                  "sent_at": null,
+                  "delivered_at": "2026-12-01T09:30:00.000Z",
+                  "read_at": null,
+                  "failed_at": null,
+                  "error_code": null,
+                  "error_message": null,
+                  "cancelled_at": null
+                },
+                {
+                  "id": "msg_KitClient0000000000000014",
+                  "line_id": "line_KitClient000000000000001",
+                  "direction": "outbound",
+                  "kind": "message",
+                  "to": "+12025550113",
+                  "from": "+12025550100",
+                  "body": "Your order shipped",
+                  "channel": "SMS",
+                  "service": "SMS",
+                  "status": "failed",
+                  "effect": null,
+                  "sender_in_contacts": null,
+                  "reply_to_message_id": null,
+                  "use_typing_indicator": false,
+                  "metadata": null,
+                  "system": false,
+                  "attachments": [],
+                  "content_retained": false,
+                  "reactions": [],
+                  "scheduled_for": null,
+                  "schedule_reason": null,
+                  "reason_detail": null,
+                  "reply_lane": false,
+                  "priority": false,
+                  "ignore_quiet_hours": false,
+                  "cancel_on_reply": true,
+                  "contact_origin": "opted_in",
+                  "engagement": "engaged",
+                  "queue_info": {
+                    "queue_position": 0,
+                    "is_new_contact": false,
+                    "daily_new_contacts_used": 20,
+                    "daily_new_contact_limit": 20,
+                    "daily_known_contacts_used": 4,
+                    "daily_known_contact_limit": 200,
+                    "daily_messages_used": 30,
+                    "daily_total_message_limit": 500,
+                    "reply_lane": false,
+                    "daily_replies_used": 0,
+                    "daily_reply_limit": 500
+                  },
+                  "created_at": "2026-12-01T09:00:00.000Z",
+                  "queued_at": "2026-12-01T09:00:00.000Z",
+                  "sent_at": "2026-12-01T09:00:05.000Z",
+                  "delivered_at": null,
+                  "read_at": null,
+                  "failed_at": "2026-12-01T09:01:00.000Z",
+                  "error_code": "carrier_unavailable",
+                  "error_message": "Not delivered.",
+                  "cancelled_at": null
+                },
+                {
+                  "id": "msg_KitClient0000000000000015",
+                  "line_id": "line_KitClient000000000000001",
+                  "direction": "outbound",
+                  "kind": "message",
+                  "to": "+12025550114",
+                  "from": "+12025550100",
+                  "body": "Welcome to the club",
+                  "channel": "auto",
+                  "service": null,
+                  "status": "cancelled",
+                  "effect": {
+                    "type": "screen",
+                    "name": "confetti"
+                  },
+                  "sender_in_contacts": null,
+                  "reply_to_message_id": null,
+                  "use_typing_indicator": false,
+                  "metadata": null,
+                  "system": false,
+                  "attachments": [],
+                  "content_retained": true,
+                  "reactions": [],
+                  "scheduled_for": "2026-12-01T13:00:00.000Z",
+                  "schedule_reason": "new_contact_quota_exceeded",
+                  "reason_detail": {
+                    "used": 20,
+                    "limit": 20,
+                    "resets_at": "2026-12-01T13:00:00.000Z"
+                  },
+                  "reply_lane": false,
+                  "priority": false,
+                  "ignore_quiet_hours": false,
+                  "cancel_on_reply": true,
+                  "contact_origin": "cold",
+                  "engagement": "unengaged",
+                  "queue_info": {
+                    "queue_position": 2,
+                    "is_new_contact": true,
+                    "daily_new_contacts_used": 20,
+                    "daily_new_contact_limit": 20,
+                    "daily_known_contacts_used": 4,
+                    "daily_known_contact_limit": 200,
+                    "daily_messages_used": 30,
+                    "daily_total_message_limit": 500,
+                    "reply_lane": false,
+                    "daily_replies_used": 0,
+                    "daily_reply_limit": 500
+                  },
+                  "created_at": "2026-12-01T09:00:00.000Z",
+                  "queued_at": "2026-12-01T09:00:00.000Z",
+                  "sent_at": null,
+                  "delivered_at": null,
+                  "read_at": null,
+                  "failed_at": null,
+                  "error_code": null,
+                  "error_message": null,
+                  "cancelled_at": "2026-12-01T09:10:00.000Z"
+                }
+              ],
+              "has_more": false,
+              "next_cursor": null
+            },
+            "error": null,
+            "trace_id": "0123456789abcdef0123456789abcdef",
+            "request_id": "req_KitVector0001"
+          }
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/v1/messages",
+            "query": {
+              "line_id": "line_KitClient000000000000001",
+              "since": "2026-12-01T09:00:00.000Z",
+              "limit": "100"
+            },
+            "body": null,
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer isnap_test_0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          }
+        ],
+        "idempotency_key": null,
+        "delays": [],
+        "outcome": {
+          "result": {
+            "items": [
+              {
+                "id": "msg_KitClient0000000000000012",
+                "line_id": "line_KitClient000000000000001",
+                "direction": "outbound",
+                "kind": "message",
+                "to": "+12025550112",
+                "from": "+12025550100",
+                "body": "Welcome to the club",
+                "channel": "auto",
+                "service": null,
+                "status": "scheduled",
+                "effect": {
+                  "type": "screen",
+                  "name": "confetti"
+                },
+                "sender_in_contacts": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "metadata": null,
+                "system": false,
+                "attachments": [],
+                "content_retained": true,
+                "reactions": [],
+                "scheduled_for": "2026-12-01T13:00:00.000Z",
+                "schedule_reason": "new_contact_quota_exceeded",
+                "reason_detail": {
+                  "used": 20,
+                  "limit": 20,
+                  "resets_at": "2026-12-01T13:00:00.000Z"
+                },
+                "reply_lane": false,
+                "priority": false,
+                "ignore_quiet_hours": false,
+                "cancel_on_reply": true,
+                "contact_origin": "cold",
+                "engagement": "unengaged",
+                "queue_info": {
+                  "queue_position": 2,
+                  "is_new_contact": true,
+                  "daily_new_contacts_used": 20,
+                  "daily_new_contact_limit": 20,
+                  "daily_known_contacts_used": 4,
+                  "daily_known_contact_limit": 200,
+                  "daily_messages_used": 30,
+                  "daily_total_message_limit": 500,
+                  "reply_lane": false,
+                  "daily_replies_used": 0,
+                  "daily_reply_limit": 500
+                },
+                "created_at": "2026-12-01T09:00:00.000Z",
+                "queued_at": "2026-12-01T09:00:00.000Z",
+                "sent_at": null,
+                "delivered_at": null,
+                "read_at": null,
+                "failed_at": null,
+                "error_code": null,
+                "error_message": null,
+                "cancelled_at": null
+              },
+              {
+                "id": "msg_KitClient0000000000000013",
+                "line_id": "line_KitClient000000000000001",
+                "direction": "inbound",
+                "kind": "voice",
+                "to": "+12025550100",
+                "from": "+12025550111",
+                "body": null,
+                "channel": "auto",
+                "service": "iMessage",
+                "status": "delivered",
+                "effect": null,
+                "sender_in_contacts": true,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "metadata": null,
+                "system": false,
+                "attachments": [
+                  {
+                    "id": "att_KitClient0000000000000002",
+                    "content_type": "audio/x-caf",
+                    "filename": "Audio Message.caf",
+                    "size_bytes": 20480,
+                    "duration_ms": 5200
+                  }
+                ],
+                "content_retained": true,
+                "reactions": [
+                  {
+                    "reaction_type": "custom",
+                    "reaction_emoji": "🎉",
+                    "from_handle": "+12025550100",
+                    "direction": "outbound",
+                    "created_at": "2026-12-01T09:31:00.000Z"
+                  }
+                ],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reason_detail": null,
+                "reply_lane": false,
+                "priority": false,
+                "ignore_quiet_hours": false,
+                "cancel_on_reply": false,
+                "contact_origin": null,
+                "engagement": null,
+                "queue_info": null,
+                "created_at": "2026-12-01T09:30:00.000Z",
+                "queued_at": null,
+                "sent_at": null,
+                "delivered_at": "2026-12-01T09:30:00.000Z",
+                "read_at": null,
+                "failed_at": null,
+                "error_code": null,
+                "error_message": null,
+                "cancelled_at": null
+              },
+              {
+                "id": "msg_KitClient0000000000000014",
+                "line_id": "line_KitClient000000000000001",
+                "direction": "outbound",
+                "kind": "message",
+                "to": "+12025550113",
+                "from": "+12025550100",
+                "body": "Your order shipped",
+                "channel": "SMS",
+                "service": "SMS",
+                "status": "failed",
+                "effect": null,
+                "sender_in_contacts": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "metadata": null,
+                "system": false,
+                "attachments": [],
+                "content_retained": false,
+                "reactions": [],
+                "scheduled_for": null,
+                "schedule_reason": null,
+                "reason_detail": null,
+                "reply_lane": false,
+                "priority": false,
+                "ignore_quiet_hours": false,
+                "cancel_on_reply": true,
+                "contact_origin": "opted_in",
+                "engagement": "engaged",
+                "queue_info": {
+                  "queue_position": 0,
+                  "is_new_contact": false,
+                  "daily_new_contacts_used": 20,
+                  "daily_new_contact_limit": 20,
+                  "daily_known_contacts_used": 4,
+                  "daily_known_contact_limit": 200,
+                  "daily_messages_used": 30,
+                  "daily_total_message_limit": 500,
+                  "reply_lane": false,
+                  "daily_replies_used": 0,
+                  "daily_reply_limit": 500
+                },
+                "created_at": "2026-12-01T09:00:00.000Z",
+                "queued_at": "2026-12-01T09:00:00.000Z",
+                "sent_at": "2026-12-01T09:00:05.000Z",
+                "delivered_at": null,
+                "read_at": null,
+                "failed_at": "2026-12-01T09:01:00.000Z",
+                "error_code": "carrier_unavailable",
+                "error_message": "Not delivered.",
+                "cancelled_at": null
+              },
+              {
+                "id": "msg_KitClient0000000000000015",
+                "line_id": "line_KitClient000000000000001",
+                "direction": "outbound",
+                "kind": "message",
+                "to": "+12025550114",
+                "from": "+12025550100",
+                "body": "Welcome to the club",
+                "channel": "auto",
+                "service": null,
+                "status": "cancelled",
+                "effect": {
+                  "type": "screen",
+                  "name": "confetti"
+                },
+                "sender_in_contacts": null,
+                "reply_to_message_id": null,
+                "use_typing_indicator": false,
+                "metadata": null,
+                "system": false,
+                "attachments": [],
+                "content_retained": true,
+                "reactions": [],
+                "scheduled_for": "2026-12-01T13:00:00.000Z",
+                "schedule_reason": "new_contact_quota_exceeded",
+                "reason_detail": {
+                  "used": 20,
+                  "limit": 20,
+                  "resets_at": "2026-12-01T13:00:00.000Z"
+                },
+                "reply_lane": false,
+                "priority": false,
+                "ignore_quiet_hours": false,
+                "cancel_on_reply": true,
+                "contact_origin": "cold",
+                "engagement": "unengaged",
+                "queue_info": {
+                  "queue_position": 2,
+                  "is_new_contact": true,
+                  "daily_new_contacts_used": 20,
+                  "daily_new_contact_limit": 20,
+                  "daily_known_contacts_used": 4,
+                  "daily_known_contact_limit": 200,
+                  "daily_messages_used": 30,
+                  "daily_total_message_limit": 500,
+                  "reply_lane": false,
+                  "daily_replies_used": 0,
+                  "daily_reply_limit": 500
+                },
+                "created_at": "2026-12-01T09:00:00.000Z",
+                "queued_at": "2026-12-01T09:00:00.000Z",
+                "sent_at": null,
+                "delivered_at": null,
+                "read_at": null,
+                "failed_at": null,
+                "error_code": null,
+                "error_message": null,
+                "cancelled_at": "2026-12-01T09:10:00.000Z"
+              }
+            ],
+            "next_cursor": null
+          }
+        }
+      }
+    },
+    {
+      "name": "getMessage: a message with every field",
+      "call": {
+        "method": "getMessage",
+        "args": [
+          "msg_KitClient0000000000000011"
+        ]
+      },
+      "client": "interactive",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "id": "msg_KitClient0000000000000011",
+              "line_id": "line_KitClient000000000000001",
+              "direction": "outbound",
+              "kind": "message",
+              "to": "+12025550110",
+              "from": "+12025550100",
+              "body": "See you at 7",
+              "channel": "auto",
+              "service": "iMessage",
+              "status": "read",
+              "effect": {
+                "type": "bubble",
+                "name": "gentle"
+              },
+              "sender_in_contacts": null,
+              "reply_to_message_id": "msg_KitClient0000000000000010",
+              "use_typing_indicator": true,
+              "metadata": {
+                "inbox_send_id": "kit-send-key-0011"
+              },
+              "system": false,
+              "attachments": [
+                {
+                  "id": "att_KitClient0000000000000001",
+                  "content_type": "image/png",
+                  "filename": "floor-plan.png",
+                  "size_bytes": 48213,
+                  "duration_ms": null
+                }
+              ],
+              "content_retained": true,
+              "reactions": [
+                {
+                  "reaction_type": "like",
+                  "reaction_emoji": null,
+                  "from_handle": "+12025550110",
+                  "direction": "inbound",
+                  "created_at": "2026-12-01T10:05:00.000Z"
+                }
+              ],
+              "scheduled_for": null,
+              "schedule_reason": null,
+              "reason_detail": null,
+              "reply_lane": true,
+              "priority": true,
+              "ignore_quiet_hours": true,
+              "cancel_on_reply": false,
+              "contact_origin": "inbound",
+              "engagement": "direct_reply",
+              "queue_info": {
+                "queue_position": 0,
+                "is_new_contact": false,
+                "daily_new_contacts_used": 20,
+                "daily_new_contact_limit": 20,
+                "daily_known_contacts_used": 4,
+                "daily_known_contact_limit": 200,
+                "daily_messages_used": 30,
+                "daily_total_message_limit": 500,
+                "reply_lane": true,
+                "daily_replies_used": 5,
+                "daily_reply_limit": 500
+              },
+              "created_at": "2026-12-01T10:00:00.000Z",
+              "queued_at": "2026-12-01T10:00:00.000Z",
+              "sent_at": "2026-12-01T10:00:02.000Z",
+              "delivered_at": "2026-12-01T10:00:03.000Z",
+              "read_at": "2026-12-01T10:04:00.000Z",
+              "failed_at": null,
+              "error_code": null,
+              "error_message": null,
+              "cancelled_at": null
+            },
+            "error": null,
+            "trace_id": "0123456789abcdef0123456789abcdef",
+            "request_id": "req_KitVector0001"
+          }
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/v1/messages/msg_KitClient0000000000000011",
+            "query": {},
+            "body": null,
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer isnap_test_0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          }
+        ],
+        "idempotency_key": null,
+        "delays": [],
+        "outcome": {
+          "result": {
+            "id": "msg_KitClient0000000000000011",
+            "line_id": "line_KitClient000000000000001",
+            "direction": "outbound",
+            "kind": "message",
+            "to": "+12025550110",
+            "from": "+12025550100",
+            "body": "See you at 7",
+            "channel": "auto",
+            "service": "iMessage",
+            "status": "read",
+            "effect": {
+              "type": "bubble",
+              "name": "gentle"
+            },
+            "sender_in_contacts": null,
+            "reply_to_message_id": "msg_KitClient0000000000000010",
+            "use_typing_indicator": true,
+            "metadata": {
+              "inbox_send_id": "kit-send-key-0011"
+            },
+            "system": false,
+            "attachments": [
+              {
+                "id": "att_KitClient0000000000000001",
+                "content_type": "image/png",
+                "filename": "floor-plan.png",
+                "size_bytes": 48213,
+                "duration_ms": null
+              }
+            ],
+            "content_retained": true,
+            "reactions": [
+              {
+                "reaction_type": "like",
+                "reaction_emoji": null,
+                "from_handle": "+12025550110",
+                "direction": "inbound",
+                "created_at": "2026-12-01T10:05:00.000Z"
+              }
+            ],
+            "scheduled_for": null,
+            "schedule_reason": null,
+            "reason_detail": null,
+            "reply_lane": true,
+            "priority": true,
+            "ignore_quiet_hours": true,
+            "cancel_on_reply": false,
+            "contact_origin": "inbound",
+            "engagement": "direct_reply",
+            "queue_info": {
+              "queue_position": 0,
+              "is_new_contact": false,
+              "daily_new_contacts_used": 20,
+              "daily_new_contact_limit": 20,
+              "daily_known_contacts_used": 4,
+              "daily_known_contact_limit": 200,
+              "daily_messages_used": 30,
+              "daily_total_message_limit": 500,
+              "reply_lane": true,
+              "daily_replies_used": 5,
+              "daily_reply_limit": 500
+            },
+            "created_at": "2026-12-01T10:00:00.000Z",
+            "queued_at": "2026-12-01T10:00:00.000Z",
+            "sent_at": "2026-12-01T10:00:02.000Z",
+            "delivered_at": "2026-12-01T10:00:03.000Z",
+            "read_at": "2026-12-01T10:04:00.000Z",
+            "failed_at": null,
+            "error_code": null,
+            "error_message": null,
+            "cancelled_at": null
           }
         }
       }

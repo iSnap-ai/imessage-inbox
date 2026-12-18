@@ -58,25 +58,89 @@ const message = {
 const sendArgs = [{ line_id: 'line_KitClient000000000000001', to: '+12025550110', body: 'Hello from the kit' }, 'kit-send-key-0001', { inbox_send_id: 'kit-send-key-0001' }];
 const backoff = (attempt: number) => ({ min_ms: 250 * 2 ** attempt, max_ms: 250 * 2 ** attempt + 100 });
 
-// Answers with content, as iSnap sends them (every field of the public OpenAPI
-// schema), so a client that reads a list from the wrong key fails.
+// Answers with content, as iSnap sends them: every field of the public OpenAPI
+// schema, typed as it says (arrays as arrays), and each nullable field set in
+// one object and null in another. A client that reads a list from the wrong
+// key, or whose models are stricter than those types, fails.
 
-/** A line as GET /v1/lines/my sends it; `capabilities` is an array of service names. */
-const isnapLine = (extra: Record<string, unknown> = {}) => ({
+/** Lines as GET /v1/lines/my sends them; `capabilities` is an array of service names, or null. */
+const rentalLine = {
   id: 'line_KitClient000000000000001', phone_number: '+12025550100', area_code: '202', country_code: 'US', state: 'DC', state_name: 'District of Columbia',
   billing_tier: 'rental_iphone', byod: false, inbound_only: false, capabilities: ['imessage', 'sms'], status: 'active', monthly_price: 0, stripe_subscription_id: null,
   activated_at: '2026-11-01T10:00:00.000Z', expires_at: null, anniversary_at: '2026-11-01T10:00:00.000Z', cancel_at: null, billing_anchor_at: null, next_anchor_at: null,
   pending_variant: null, created_at: '2026-11-01T09:58:00.000Z', metadata: { inbox_label: 'Front desk' }, end_user_ref: null, test_line: false, shared: false,
-  fulfillment_status: null, health_score: null, ...extra,
-});
-const byodLine = isnapLine({
-  id: 'line_KitClient000000000000002', phone_number: '+12025550101', billing_tier: 'byod_imessage', byod: true, activated_at: '2026-11-02T10:00:00.000Z',
-  anniversary_at: '2026-11-02T10:00:00.000Z', created_at: '2026-11-02T09:58:00.000Z', metadata: null,
-});
+  fulfillment_status: null, health_score: null,
+};
+const byodLine = {
+  id: 'line_KitClient000000000000002', phone_number: '', area_code: null, country_code: null, state: null, state_name: null,
+  billing_tier: 'byod_imessage', byod: true, inbound_only: true, capabilities: ['imessage', 'sms'], status: 'active', monthly_price: 0, stripe_subscription_id: 'sub_KitClient0000000000000001',
+  activated_at: '2026-11-02T10:00:00.000Z', expires_at: null, anniversary_at: '2026-11-02T10:00:00.000Z', cancel_at: '2027-01-02T10:00:00.000Z',
+  billing_anchor_at: '2026-11-02T10:00:00.000Z', next_anchor_at: '2027-01-02T10:00:00.000Z',
+  pending_variant: { inbound_only: false, effective_at: '2027-01-02T10:00:00.000Z' }, created_at: '2026-11-02T09:58:00.000Z', metadata: null,
+  end_user_ref: 'kit-user-0001', test_line: false, shared: false, fulfillment_status: null,
+  health_score: { score: 34, band: 'medium', version: 1, computed_at: '2026-12-01T09:05:00.000Z', top_factors: [{ id: 'reply_rate_drop', label: 'Fewer replies', contribution: 22.5 }] },
+  protection: { state: 'slowed', since: '2026-12-01T08:00:00.000Z', reason: 'reply_rate_drop', detail: { replied: 1, of: 12 }, still_sending: 'all' },
+};
+const reservedLine = {
+  ...rentalLine, id: 'line_KitClient000000000000003', phone_number: '+12025550102', capabilities: null, status: 'reserved', activated_at: null,
+  expires_at: '2026-12-01T10:15:00.000Z', anniversary_at: null, created_at: '2026-12-01T09:00:00.000Z', metadata: {}, fulfillment_status: 'open',
+};
 const attentionEntries = [
-  { line_id: 'line_KitClient000000000000002', phone_number: '+12025550101', ownership: 'byod', since: '2026-12-01T09:30:00.000Z', reasons: ['line_bridge_not_reporting'], detail_withheld: false },
+  { line_id: 'line_KitClient000000000000002', phone_number: null, ownership: 'byod', since: '2026-12-01T09:30:00.000Z', reasons: ['line_bridge_not_reporting', 'storage_below_floor'], detail_withheld: false },
   { line_id: 'line_KitClient000000000000001', phone_number: '+12025550100', ownership: 'rental', since: null, reasons: [], detail_withheld: true },
 ];
+/** Messages as GET /v1/messages and GET /v1/messages/{id} send them. */
+const queueInfo = {
+  queue_position: 2, is_new_contact: true, daily_new_contacts_used: 20, daily_new_contact_limit: 20, daily_known_contacts_used: 4, daily_known_contact_limit: 200,
+  daily_messages_used: 30, daily_total_message_limit: 500, reply_lane: false, daily_replies_used: 0, daily_reply_limit: 500,
+};
+const fullMessage = {
+  id: 'msg_KitClient0000000000000011', line_id: 'line_KitClient000000000000001', direction: 'outbound', kind: 'message', to: '+12025550110', from: '+12025550100',
+  body: 'See you at 7', channel: 'auto', service: 'iMessage', status: 'read', effect: { type: 'bubble', name: 'gentle' }, sender_in_contacts: null,
+  reply_to_message_id: 'msg_KitClient0000000000000010', use_typing_indicator: true, metadata: { inbox_send_id: 'kit-send-key-0011' }, system: false,
+  attachments: [{ id: 'att_KitClient0000000000000001', content_type: 'image/png', filename: 'floor-plan.png', size_bytes: 48213, duration_ms: null }],
+  content_retained: true,
+  reactions: [{ reaction_type: 'like', reaction_emoji: null, from_handle: '+12025550110', direction: 'inbound', created_at: '2026-12-01T10:05:00.000Z' }],
+  scheduled_for: null, schedule_reason: null, reason_detail: null, reply_lane: true, priority: true, ignore_quiet_hours: true, cancel_on_reply: false,
+  contact_origin: 'inbound', engagement: 'direct_reply', queue_info: { ...queueInfo, queue_position: 0, is_new_contact: false, reply_lane: true, daily_replies_used: 5 },
+  created_at: '2026-12-01T10:00:00.000Z', queued_at: '2026-12-01T10:00:00.000Z', sent_at: '2026-12-01T10:00:02.000Z', delivered_at: '2026-12-01T10:00:03.000Z',
+  read_at: '2026-12-01T10:04:00.000Z', failed_at: null, error_code: null, error_message: null, cancelled_at: null,
+};
+const heldMessage = {
+  ...fullMessage, id: 'msg_KitClient0000000000000012', to: '+12025550112', body: 'Welcome to the club', service: null, status: 'scheduled',
+  effect: { type: 'screen', name: 'confetti' }, reply_to_message_id: null, use_typing_indicator: false, metadata: null, attachments: [], reactions: [],
+  scheduled_for: '2026-12-01T13:00:00.000Z', schedule_reason: 'new_contact_quota_exceeded', reason_detail: { used: 20, limit: 20, resets_at: '2026-12-01T13:00:00.000Z' },
+  reply_lane: false, priority: false, ignore_quiet_hours: false, cancel_on_reply: true, contact_origin: 'cold', engagement: 'unengaged', queue_info: queueInfo,
+  created_at: '2026-12-01T09:00:00.000Z', queued_at: '2026-12-01T09:00:00.000Z', sent_at: null, delivered_at: null, read_at: null,
+};
+const inboundVoice = {
+  ...fullMessage, id: 'msg_KitClient0000000000000013', direction: 'inbound', kind: 'voice', to: '+12025550100', from: '+12025550111',
+  body: null, effect: null, status: 'delivered', sender_in_contacts: true, reply_to_message_id: null, use_typing_indicator: false, metadata: null,
+  attachments: [{ id: 'att_KitClient0000000000000002', content_type: 'audio/x-caf', filename: 'Audio Message.caf', size_bytes: 20480, duration_ms: 5200 }],
+  reactions: [{ reaction_type: 'custom', reaction_emoji: '\u{1F389}', from_handle: '+12025550100', direction: 'outbound', created_at: '2026-12-01T09:31:00.000Z' }],
+  reply_lane: false, priority: false, ignore_quiet_hours: false, contact_origin: null, engagement: null, queue_info: null,
+  created_at: '2026-12-01T09:30:00.000Z', queued_at: null, sent_at: null, delivered_at: '2026-12-01T09:30:00.000Z', read_at: null,
+};
+const failedMessage = {
+  ...heldMessage, id: 'msg_KitClient0000000000000014', to: '+12025550113', body: 'Your order shipped', service: 'SMS', channel: 'SMS', status: 'failed', effect: null,
+  scheduled_for: null, schedule_reason: null, reason_detail: null, content_retained: false, contact_origin: 'opted_in', engagement: 'engaged',
+  queue_info: { ...queueInfo, queue_position: 0, is_new_contact: false }, sent_at: '2026-12-01T09:00:05.000Z', failed_at: '2026-12-01T09:01:00.000Z',
+  error_code: 'carrier_unavailable', error_message: 'Not delivered.',
+};
+const cancelledMessage = { ...heldMessage, id: 'msg_KitClient0000000000000015', to: '+12025550114', status: 'cancelled', cancelled_at: '2026-12-01T09:10:00.000Z' };
+/** Chats as GET /v1/chats and GET /v1/chats/{chat_id} send them. */
+const chatHealth = { status: 'at_risk', reason: 'no_reply_streak', rule: 'chat-health/1', unanswered_outbound: 2, last_inbound_at: '2026-11-20T10:00:00.000Z', last_outbound_at: '2026-12-01T10:00:00.000Z' };
+const chat = {
+  id: 'chat_KitClient000000000000001', line_id: 'line_KitClient000000000000001', contact_handle: '+12025550110', is_group: false, member_count: null, outbound_number: null,
+  last_message_at: '2026-12-01T10:00:00.000Z', message_count: 14, unread_count: 6, health: chatHealth, created_at: '2026-11-20T09:00:00.000Z', updated_at: '2026-12-01T10:05:00.000Z',
+};
+const groupChat = {
+  ...chat, id: 'chat_KitClient000000000000002', contact_handle: 'chat123456789012345678', is_group: true, member_count: 3, message_count: 40, unread_count: 12, health: null,
+};
+const sharedChat = {
+  ...chat, id: 'chat_KitClient000000000000003', line_id: 'line_KitClient000000000000004', contact_handle: '+12025550115', outbound_number: '+12025550103', message_count: 1,
+  unread_count: 1, health: { ...chatHealth, status: 'healthy', reason: null, unanswered_outbound: 0, last_outbound_at: null },
+};
 const webhooks = [
   {
     id: 'wh_KitClient00000000000000001', url: 'https://inbox.example.com/api/webhooks/isnap', events: ['*'], line_ids: null, active: true, failure_count: 0,
@@ -94,11 +158,6 @@ const health = (status: 'ok' | 'degraded'): Reply => ({
   body: { status, timestamp: '2026-12-01T10:00:00.000Z', checks: { database: 'ok', queue: status === 'ok' ? 'ok' : 'error' } },
 });
 const version: Reply = { path: '/v1/version', ...(ok({ version: '2.143.19' }) as { status: number; body: unknown }) };
-const chat = {
-  id: 'chat_KitClient000000000000001', line_id: 'line_KitClient000000000000001', contact_handle: '+12025550110', is_group: false, member_count: null, outbound_number: null,
-  last_message_at: '2026-12-01T10:00:00.000Z',
-  health: { status: 'at_risk', reason: 'no_reply_streak', unanswered_outbound: 2, last_inbound_at: '2026-11-20T10:00:00.000Z', last_outbound_at: '2026-12-01T10:00:00.000Z' },
-};
 const queue = {
   line_id: 'line_KitClient000000000000001',
   summary: {
@@ -133,11 +192,23 @@ const report = {
   line_id: 'line_KitClient000000000000001', version: 1, computed_at: '2026-12-01T09:05:00.000Z', score: 34, band: 'medium', summary: 'Worth watching.',
   items: [{ factor_id: 'reply_rate_drop', explanation: 'Fewer contacts reply than last week.', action: 'Send fewer first messages for a few days.' }],
 };
+/** Deliveries as GET /v1/webhooks/{id}/deliveries sends them; request_body_snippet is never read. */
 const delivery = {
   id: 'whd_KitClient000000000000001', webhook_id: 'wh_KitClient00000000000000001', event_id: 'evt_KitClient000000000000001', event_type: 'message.received', attempt_number: 7,
   status: 'failed', request_headers: { 'content-type': 'application/json', 'webhook-signature': '[redacted]' }, request_body_snippet: '{"event_type":"message.received"}',
   response_status: 500, response_body_snippet: 'Internal error', delivered_at: null, next_retry_at: null, replay_of: null, created_at: '2026-12-01T08:00:00.000Z',
 };
+const deliveries = [
+  delivery,
+  {
+    ...delivery, id: 'whd_KitClient000000000000002', event_id: 'evt_KitClient000000000000002', attempt_number: 1, status: 'success', response_status: 204, response_body_snippet: null,
+    delivered_at: '2026-12-01T08:30:01.000Z', replay_of: 'whd_KitClient000000000000001', created_at: '2026-12-01T08:30:00.000Z',
+  },
+  {
+    ...delivery, id: 'whd_KitClient000000000000003', event_id: 'evt_KitClient000000000000003', event_type: 'line.status_changed', attempt_number: 0, status: 'pending',
+    request_headers: null, request_body_snippet: null, response_status: null, response_body_snippet: null, next_retry_at: '2026-12-01T10:01:00.000Z', created_at: '2026-12-01T10:00:00.000Z',
+  },
+];
 
 const CASES: Omit<ClientCase, 'expect'>[] = [
   { name: 'send: 500, 500, then 202', call: { method: 'send', args: sendArgs }, client: 'interactive', replies: [fail(500, 'internal_error'), fail(500, 'internal_error'), ok(message, 202)] },
@@ -166,13 +237,17 @@ const CASES: Omit<ClientCase, 'expect'>[] = [
   { name: 'listChats: the health filter is sent as given', call: { method: 'listChats', args: [{ health: 'at_risk,critical,opted_out', limit: 100 }] }, client: 'background', replies: [ok({ items: [], has_more: false, next_cursor: null })] },
   { name: 'getMessage: 404 is null', call: { method: 'getMessage', args: ['msg_KitClient0000000000000009'] }, client: 'interactive', replies: [fail(404, 'not_found')] },
   { name: 'getChat: a 500 on a background call is retried', call: { method: 'getChat', args: ['chat_KitClient000000000000001'] }, client: 'background', replies: [fail(500, 'internal_error'), ok({ id: 'chat_KitClient000000000000001', line_id: 'line_KitClient000000000000001', contact_handle: '+12025550110', is_group: false, member_count: null, outbound_number: null, last_message_at: '2026-12-01T10:00:00.000Z', health: null })] },
-  // Answers with content: each list is read from its own key.
-  { name: 'checkKey: counts the lines of GET /v1/lines/my', call: { method: 'checkKey', args: [] }, client: 'interactive', replies: [ok({ lines: [isnapLine(), byodLine] })] },
-  { name: 'listLines: the lines of GET /v1/lines/my, capabilities as names', call: { method: 'listLines', args: [] }, client: 'background', replies: [ok({ lines: [isnapLine(), byodLine] })] },
+  // Answers with content (full objects): each list is read from its own key, and every field type is accepted.
+  { name: 'checkKey: counts the lines of GET /v1/lines/my', call: { method: 'checkKey', args: [] }, client: 'interactive', replies: [ok({ lines: [rentalLine, byodLine, reservedLine] })] },
+  { name: 'listLines: the lines of GET /v1/lines/my, capabilities as names', call: { method: 'listLines', args: [] }, client: 'background', replies: [ok({ lines: [rentalLine, byodLine, reservedLine] })] },
+  { name: 'getLine: a line with every field set', call: { method: 'getLine', args: ['line_KitClient000000000000002'] }, client: 'interactive', replies: [ok(byodLine)] },
   { name: 'attention: the entries of GET /v1/attention', call: { method: 'attention', args: [] }, client: 'background', replies: [ok({ entries: attentionEntries })] },
   { name: 'webhooks.list: the subscriptions of GET /v1/webhooks', call: { method: 'webhooks.list', args: [] }, client: 'interactive', replies: [ok({ webhooks })] },
-  { name: 'webhooks.deliveries: the items of a page', call: { method: 'webhooks.deliveries', args: ['wh_KitClient00000000000000001', 'failed'] }, client: 'interactive', replies: [ok({ items: [delivery], has_more: false, next_cursor: null })] },
-  { name: 'listChats: a page with chats', call: { method: 'listChats', args: [{ health: 'at_risk,critical,opted_out', limit: 100 }] }, client: 'background', replies: [ok({ items: [chat], has_more: true, next_cursor: 'c2' })] },
+  { name: 'webhooks.deliveries: the items of a page', call: { method: 'webhooks.deliveries', args: ['wh_KitClient00000000000000001'] }, client: 'interactive', replies: [ok({ items: deliveries, has_more: false, next_cursor: null })] },
+  { name: 'listChats: a page of chats with every field', call: { method: 'listChats', args: [{ health: 'at_risk,critical,opted_out', limit: 100 }] }, client: 'background', replies: [ok({ items: [chat, groupChat, sharedChat], has_more: true, next_cursor: 'c2' })] },
+  { name: 'getChat: a chat with every field', call: { method: 'getChat', args: ['chat_KitClient000000000000003'] }, client: 'background', replies: [ok(sharedChat)] },
+  { name: 'listMessages: a page of messages with every field', call: { method: 'listMessages', args: [{ line_id: 'line_KitClient000000000000001', since: '2026-12-01T09:00:00.000Z', limit: 100 }] }, client: 'background', replies: [ok({ items: [heldMessage, inboundVoice, failedMessage, cancelledMessage], has_more: false, next_cursor: null })] },
+  { name: 'getMessage: a message with every field', call: { method: 'getMessage', args: ['msg_KitClient0000000000000011'] }, client: 'interactive', replies: [ok(fullMessage)] },
   { name: 'participants: the members of a group', call: { method: 'participants', args: ['chat_KitClient000000000000002'] }, client: 'interactive', replies: [ok({ items: [{ handle: '+12025550110', joined_at: '2026-11-20T10:00:00.000Z' }, { handle: 'avery@example.com', joined_at: '2026-11-21T10:00:00.000Z' }] })] },
   { name: 'lineQueue: a page of the queue, waiting_by_reason as an object', call: { method: 'lineQueue', args: ['line_KitClient000000000000001', { limit: 50 }] }, client: 'interactive', replies: [ok(queue)] },
   { name: 'lineScoreHistory: the hourly scores', call: { method: 'lineScoreHistory', args: ['line_KitClient000000000000001'] }, client: 'interactive', replies: [ok(scoreHistory)] },
@@ -260,7 +335,7 @@ export async function clientVectors() {
   }
   return {
     note:
-      'Each case calls the reference iSnap backend with a fake transport that answers replies in order ({network_error: true} means the connection failed). The calls (call.method and call.args) and their results are those of the reference backend (lib/backend/isnap, the InboxBackend interface) on top of its client, not of the bare client: run these cases against your backend layer, or a thin adapter, and compare results in its shapes (for example markRead gives {readAt, markedCount}, lineHealth a LineHealthView, getMessage null for a 404, lookup pending: true for a 202). The answers with content are what iSnap sends (every field of the public schema) and each list comes from its own key: GET /v1/lines/my {lines} (checkKey gives a KeyCheck, listLines the lines as PORTING.md P-63 stores them, capabilities an array of names), GET /v1/attention {entries}, GET /v1/webhooks {webhooks} (WebhookView), deliveries {items} (DeliveryView, never request_body_snippet), participants {items}, the queue {summary, items} (QueuePage, waiting_by_reason as an object), the score history {items} (ScorePoint) and the report {items} (LineReportView). GET /v1/health answers a bare body, without the envelope, on 200 and on 503 (status degraded is an answer, not an error); apiStatus gives {status, version}. A case with any_order: true (apiStatus) sends its requests together: its replies name their path, so answer each request with the unused reply for its path, compare the requests sorted by path, and expect no delays (the requests are separate calls, not attempts). requests lists what the client sent: method, path, query, body, and the headers that are part of the contract (authorization, accept, content-type); User-Agent is free (send imessage-inbox-<lang>/<version>). idempotency_key is the Idempotency-Key header, the same on every attempt of a call: the given value, "any" for one the client makes itself (every POST, PATCH and DELETE gets one), or null when none is sent (GET). delays are the waits between attempts, as bounds: 250 ms x 2^n plus up to 100 ms of jitter, or exactly retry_after seconds for a 429 that states one. outcome is the method result, or the error the server passes on: status (0 for a connection failure), code, kind, retry_after (seconds, as iSnap sent it), issues (path segments joined with "."), trace_id and request_id (from the envelope). iSnap\'s message is never kept. The base URL is ' + BASE_URL + ' and the key ' + KEY.slice(0, 15) + '... (64 zeros, fake).',
+      'Each case calls the reference iSnap backend with a fake transport that answers replies in order ({network_error: true} means the connection failed). The calls (call.method and call.args) and their results are those of the reference backend (lib/backend/isnap, the InboxBackend interface) on top of its client, not of the bare client: run these cases against your backend layer, or a thin adapter (also for a call your backend does not have, such as checkKey or getLine), and compare results in its shapes (for example markRead gives {readAt, markedCount}, lineHealth a LineHealthView, getMessage null for a 404, lookup pending: true for a 202). The answers with content are what iSnap sends: every field of the public schema (kit/isnap/openapi.subset.json), typed as it says (arrays as arrays), and each nullable field set in one object and null in another, so your models must accept them; a message or a chat is kept with every field (unknown fields too). Each list comes from its own key: GET /v1/lines/my {lines} (checkKey gives a KeyCheck, listLines and getLine the line as PORTING.md P-63 stores it, capabilities an array of names or null), GET /v1/attention {entries}, GET /v1/webhooks {webhooks} (WebhookView), deliveries {items} (DeliveryView, never request_body_snippet), participants {items}, the queue {summary, items} (QueuePage, waiting_by_reason as an object, each item cancellable: false since the caller decides it), the score history {items} (ScorePoint) and the report {items} (LineReportView). GET /v1/health answers a bare body, without the envelope, on 200 and on 503 (status degraded is an answer, not an error); apiStatus gives {status, version}. A case with any_order: true (apiStatus) sends its requests together: its replies name their path, so answer each request with the unused reply for its path, compare the requests sorted by path, and expect no delays (the requests are separate calls, not attempts). requests lists what the client sent: method, path, query, body, and the headers that are part of the contract (authorization, accept, content-type); User-Agent is free (send imessage-inbox-<lang>/<version>). idempotency_key is the Idempotency-Key header, the same on every attempt of a call: the given value, "any" for one the client makes itself (every POST, PATCH and DELETE gets one), or null when none is sent (GET). delays are the waits between attempts, as bounds: 250 ms x 2^n plus up to 100 ms of jitter, or exactly retry_after seconds for a 429 that states one. outcome is the method result, or the error the server passes on: status (0 for a connection failure), code, kind, retry_after (seconds, as iSnap sent it), issues (path segments joined with "."), trace_id and request_id (from the envelope). iSnap\'s message is never kept. The base URL is ' + BASE_URL + ' and the key ' + KEY.slice(0, 15) + '... (64 zeros, fake).',
     base_url: BASE_URL,
     api_key: KEY,
     cases,
