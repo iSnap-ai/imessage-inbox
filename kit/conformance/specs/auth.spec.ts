@@ -68,6 +68,10 @@ test.describe('auth', () => {
     expect(wrong.status).toBe(401);
     expect(JSON.parse(wrong.body.toString('utf8')).error.code).toBe('wrong_password');
     expect(cookies(wrong)).toEqual([]);
+    // A password that is not text is a wrong request, not a wrong password (P-8).
+    const number = await raw(baseURL!, 'POST', '/api/login', { 'content-type': 'application/json' }, JSON.stringify({ password: 12345678 }));
+    expect(number.status).toBe(400);
+    expect(JSON.parse(number.body.toString('utf8')).error).toMatchObject({ code: 'validation_failed', issues: [{ path: 'password', code: 'invalid' }] });
 
     const { answer, cookie } = await signIn(baseURL!);
     expect(answer.status).toBe(200);
@@ -100,9 +104,9 @@ test.describe('auth', () => {
     const [expires, signature] = cookie.slice('inbox_session='.length).split('.');
     // Change the first character: the last one also carries 2 padding bits, so a change there may decode to the same bytes.
     const flip = (signature!.startsWith('A') ? 'Q' : 'A') + signature!.slice(1);
-    for (const bad of [`${expires}.${flip}`, `${Number(expires) + 1}.${signature}`, `${Date.now() - 1000}.${signature}`, `.${signature}`, `${expires}.`, `${expires}`, 'x.y']) {
+    for (const bad of [`${expires}.${flip}`, `${Number(expires) + 1}.${signature}`, `${Date.now() - 1000}.${signature}`, `.${signature}`, `${expires}.`, `${expires}`, 'x.y', `${'9'.repeat(5_000)}.${signature}`]) {
       const a = await raw(baseURL!, 'GET', '/api/app', { cookie: `inbox_session=${bad}` });
-      expect(a.status, bad).toBe(401);
+      expect(a.status, bad.slice(0, 80)).toBe(401);
     }
   });
 

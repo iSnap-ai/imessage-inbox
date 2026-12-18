@@ -180,6 +180,21 @@ test.describe('live', () => {
     expect(Number(field(third!, 'id'))).toBe(last);
   });
 
+  test('a resume point past the end of the log, of another database, gets resync', async ({ baseURL }) => {
+    const fresh = await open(baseURL!);
+    await settle(fresh);
+    const [, , bare] = fresh.blocks;
+    const last = Math.max(Number(field(bare!, 'id')), ...ids(fresh));
+    for (const o of [{ since: String(last + 1_000) }, { lastEventId: '9'.repeat(30) }]) {
+      const r = await open(baseURL!, o);
+      await opening(r);
+      const [, , third] = await r.until((b) => b.length >= 3, 10_000, `the answer to ${JSON.stringify(o)}`);
+      expect(JSON.parse(field(third!, 'data') ?? 'null'), `third block ${JSON.stringify(third)}`).toEqual({ type: 'resync' });
+      expect(Number(field(third!, 'id'))).toBe(last);
+      r.close();
+    }
+  });
+
   test('sends a comment at least every 15 s', async ({ baseURL }) => {
     test.setTimeout(45_000);
     const r = await open(baseURL!);

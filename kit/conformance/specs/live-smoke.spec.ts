@@ -56,6 +56,15 @@ async function reconciled(): Promise<number> {
   return from;
 }
 /** The reads of the line's health since a point in the fake's log. */
+/** Posts an event to the webhook receiver, signed with the docs secret, unless another signature or time is given. */
+function webhook(baseURL: string, event: { event_id: string }, o: { signature?: (good: string) => string; at?: string } = {}) {
+  const body = JSON.stringify(event);
+  const ts = String(Math.floor(Date.now() / 1000));
+  const key = Buffer.from(SECRET.slice('whsec_'.length), 'base64');
+  const good = `v1,${createHmac('sha256', key).update(`${event.event_id}.${ts}.${body}`).digest('base64')}`;
+  return raw(baseURL, 'POST', '/api/webhooks/isnap', { 'content-type': 'application/json', 'webhook-id': event.event_id, 'webhook-timestamp': o.at ?? ts, 'webhook-signature': o.signature?.(good) ?? good }, body);
+}
+const id = (prefix: string) => `${prefix}_Smoke${randomUUID().replace(/-/g, '').slice(0, 20)}`;
 const healthReads = async (from: number) => (await requests()).slice(from).filter((r) => r.path === `/v1/lines/${LINE}/health`).length;
 
 /** A line's protection, as iSnap sends it. */
@@ -181,6 +190,58 @@ test.describe('live-smoke', () => {
     expect(problems(operation('listChats'), list.status, list.body), 'GET /api/chats').toEqual([]);
   });
 
+  test('a search in another alphabet finds the name, and never every chat', async ({ baseURL }) => {
+    const { chat_id } = await fake<{ chat_id: string }>('/_fake/inbound', { from: '+12025550118', body: 'Hello there', contact_name: 'Жанна Example' });
+    const search = async (terms: string) => {
+      const a = await raw(baseURL!, 'POST', '/api/chats', { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, JSON.stringify({ search: terms }));
+      expect(a.status, 'POST /api/chats').toBe(200);
+      return (JSON.parse(a.body.toString('utf8')).items as { id: string }[]).map((c) => c.id);
+    };
+    await expect.poll(() => search('Жанна'), { message: 'the name as it is written' }).toEqual([chat_id]);
+    expect(await search('李'), 'a name nobody has').toEqual([]);
+    expect(await search('(202) 555-0118'), 'a number, its signs left out').toEqual([chat_id]);
+  });
+
+  test('opening a thread does not wait out a refusal: what is stored is shown', async ({ baseURL }) => {
+    const { chat_id } = await fake<{ chat_id: string }>('/_fake/inbound', { from: '+12025550119', body: 'Stored already', contact_name: 'Gray Example' });
+    await expect.poll(async () => (await stored(baseURL!, 'Stored already')).length).toBe(1);
+    // A background call would wait the 8 s; a person is waiting here (P-35, P-55).
+    await fake('/_fake/answer', { path: '/v1/messages', query: { contact: '+12025550119' }, status: 429, body: envelope({ status: 429, code: 'minute_limit_exceeded', message: 'fake', retry_after: 8 }) });
+    const started = Date.now();
+    const thread = await get(baseURL!, `/api/chats/${chat_id}/messages`);
+    expect(thread.status).toBe(200);
+    expect((thread.body as { items: { body: string }[] }).items.map((m) => m.body)).toEqual(['Stored already']);
+    expect(Date.now() - started, 'ms to open the thread').toBeLessThan(5_000);
+  });
+
+  test('a message typed on the device waits for ours with the same text, and is shown once ours is sent', async ({ baseURL }) => {
+    const contact = '+12025550120';
+    const { chat_id } = await fake<{ chat_id: string }>('/_fake/inbound', { from: contact, body: 'Are you there?', contact_name: 'Harper Example' });
+    await expect.poll(async () => (await stored(baseURL!, 'Are you there?')).length).toBe(1);
+    const text = `Typed twice ${randomUUID().slice(0, 8)}`;
+    await fake('/_fake/hold', { on: true });
+    try {
+      const sent = await raw(baseURL!, 'POST', '/api/messages', { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, JSON.stringify({ key: randomUUID(), chat_id, body: text }));
+      expect(sent.status, 'POST /api/messages').toBe(202);
+      // The device reports a message with the same text, and iSnap knows it: it is not the copy of ours.
+      const now = new Date().toISOString();
+      const typed = {
+        id: id('msg'), line_id: LINE, direction: 'outbound', kind: 'message', to: contact, from: '+12025550100', body: text, channel: 'auto', service: 'iMessage', status: 'sent',
+        reply_to_message_id: null, metadata: null, attachments: [], reactions: [], scheduled_for: null, schedule_reason: null, created_at: now, queued_at: null, sent_at: now, delivered_at: null,
+        read_at: null, failed_at: null, cancelled_at: null, error_code: null, error_message: null,
+      };
+      await fake('/_fake/answer', { path: `/v1/messages/${typed.id}`, status: 200, body: { ...envelope(null), success: true, data: typed } });
+      const event = { api_version: 'v1', event_id: id('evt'), event_type: 'message.sent', created_at: now, trace_id: '0'.repeat(32), data: { metadata: null, line_metadata: null, message: typed, chat_id, origin: 'device' } };
+      expect((await webhook(baseURL!, event)).status).toBe(204);
+      await new Promise((r) => setTimeout(r, 700));
+      expect(await stored(baseURL!, text), 'only ours while it is queued (P-49)').toHaveLength(1);
+      expect((await requests()).filter((r) => r.path === `/v1/messages/${typed.id}`), 'nothing to check yet').toHaveLength(0);
+    } finally {
+      await fake('/_fake/hold', { on: false });
+    }
+    await expect.poll(async () => (await stored(baseURL!, text)).length, { message: 'both, once ours is sent' }).toBe(2);
+  });
+
   test('after reconnect_required the server reopens the stream and backfills what it missed', async ({ baseURL }) => {
     const opens = await streamOpens();
     const closed = await fake<{ closed: number }>('/_fake/reconnect', { retry_after_ms: 3_000 });
@@ -204,6 +265,9 @@ test.describe('live-smoke', () => {
       protection: PAUSED,
       health_score: { score: 34, band: 'medium', version: 1, computed_at: '2026-12-01T09:05:00.000Z', top_factors: [{ id: 'reply_rate_drop', label: 'Fewer replies', contribution: 22.5 }] },
     });
+    await reconciled();
+    // The next list has no protection: the state of the earlier one stays (P-38).
+    await fake('/_fake/line', { protection: null });
     await reconciled();
     const known = { protection: { state: 'paused' }, health_score: { score: 34 } };
     await expect.poll(() => servedLine(baseURL!)).toMatchObject({ label: null, ...known });
@@ -298,7 +362,7 @@ test.describe('live-smoke', () => {
     const now = new Date().toISOString();
     const event = {
       api_version: 'v1',
-      event_id: `evt_Smoke${randomUUID().replace(/-/g, '').slice(0, 20)}`,
+      event_id: id('evt'),
       event_type: 'message.received',
       created_at: now,
       trace_id: '0'.repeat(32),
@@ -306,7 +370,7 @@ test.describe('live-smoke', () => {
         metadata: null,
         line_metadata: null,
         message: {
-          id: `msg_Smoke${randomUUID().replace(/-/g, '').slice(0, 20)}`, line_id: LINE, direction: 'inbound', kind: 'message', to: '+12025550100', from: '+12025550116', body: text,
+          id: id('msg'), line_id: LINE, direction: 'inbound', kind: 'message', to: '+12025550100', from: '+12025550116', body: text,
           channel: 'auto', service: 'iMessage', status: 'delivered', reply_to_message_id: null, metadata: null, attachments: [], reactions: [], scheduled_for: null, schedule_reason: null,
           created_at: now, queued_at: null, sent_at: null, delivered_at: now, read_at: null, failed_at: null, cancelled_at: null, error_code: null, error_message: null,
         },
@@ -315,27 +379,21 @@ test.describe('live-smoke', () => {
         received_at: now,
       },
     };
-    const body = JSON.stringify(event);
-    const ts = String(Math.floor(Date.now() / 1000));
-    const key = Buffer.from(SECRET.slice('whsec_'.length), 'base64');
-    const signature = `v1,${createHmac('sha256', key).update(`${event.event_id}.${ts}.${body}`).digest('base64')}`;
-    const post = (sig: string, at = ts) => raw(baseURL!, 'POST', '/api/webhooks/isnap', { 'content-type': 'application/json', 'webhook-id': event.event_id, 'webhook-timestamp': at, 'webhook-signature': sig }, body);
-
-    const first = await post(signature);
+    const first = await webhook(baseURL!, event);
     expect(first.status).toBe(204);
     expect(first.body.length).toBe(0);
-    const again = await post(signature);
+    const again = await webhook(baseURL!, event);
     expect(again.status, 'a redelivery is acknowledged').toBe(204);
     await expect.poll(async () => (await stored(baseURL!, text)).length, { timeout: 15_000 }).toBe(1);
     await new Promise((r) => setTimeout(r, 1_500));
     expect(await stored(baseURL!, text), 'the duplicate is stored once').toHaveLength(1);
 
-    for (const [name, sig, at] of [
-      ['a wrong signature', `v1,${Buffer.alloc(32, 1).toString('base64')}`, ts],
-      ['a timestamp 10 minutes old', signature, String(Number(ts) - 600)],
-      ['no v1 entry', signature.replace('v1,', 'v2,'), ts],
+    for (const [name, o] of [
+      ['a wrong signature', { signature: () => `v1,${Buffer.alloc(32, 1).toString('base64')}` }],
+      ['a timestamp 10 minutes old', { at: String(Math.floor(Date.now() / 1000) - 600) }],
+      ['no v1 entry', { signature: (good: string) => good.replace('v1,', 'v2,') }],
     ] as const) {
-      const bad = await post(sig, at);
+      const bad = await webhook(baseURL!, event, o);
       expect(bad.status, name).toBe(400);
       expect(bad.body.length, `${name}: empty body`).toBe(0);
     }

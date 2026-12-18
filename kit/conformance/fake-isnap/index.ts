@@ -13,9 +13,11 @@
  *      line list gives them (no event is sent); answers the line.
  *    - `POST /_fake/event` `{event_type, data}`: the event goes to every open
  *      stream.
- *    - `POST /_fake/answer` `{path, status, body, method?}`: the next request
- *      for that path gets this answer, once. Several wait their turn. The
- *      event stream's path works too.
+ *    - `POST /_fake/answer` `{path, status, body, method?, query?}`: the next
+ *      request for that path (with those query values, when given) gets this
+ *      answer, once. Several wait their turn. The event stream's path works too.
+ *    - `POST /_fake/hold` `{on}`: while on, a send stays `queued`; off lets
+ *      the ones that wait go, `message.sent` and `message.delivered` included.
  *    - `GET /_fake/requests`: every request received, oldest first, with the
  *      time it came (`at`, Unix ms) and the `status` it got.
  *    - `GET /_fake/state`: `{streams}`, the number of open streams.
@@ -159,6 +161,14 @@ export function fakeWorld() {
   const events: Record<string, unknown>[] = [];
   const streams = new Set<ServerResponse>();
   const sends = new Map<string, Msg>();
+  /** Sends that wait because of /_fake/hold, or null when nothing is held. */
+  let held: (() => void)[] | null = null;
+  const hold = (on: boolean) => {
+    const waiting = held ?? [];
+    held = on ? waiting : null;
+    if (!on) for (const go of waiting) go();
+    return { waiting: held?.length ?? 0 };
+  };
 
   /** The chat with a contact, made at the first message, with its time and health after a message at `at`. */
   const chatFor = (handle: string, at: string, direction: 'inbound' | 'outbound'): Chat => {
@@ -202,8 +212,12 @@ export function fakeWorld() {
     messages.push(m);
     if (key) sends.set(key, m);
     // The line sends it, then the contact's phone confirms delivery.
-    setTimeout(() => (Object.assign(m, { status: 'sent', service: 'iMessage', sent_at: iso() }), emit('message.sent', { message: { ...m }, chat_id: chat.id })), 300);
-    setTimeout(() => (Object.assign(m, { status: 'delivered', delivered_at: iso() }), emit('message.delivered', { message: { ...m }, chat_id: chat.id })), 600);
+    const go = () => {
+      setTimeout(() => (Object.assign(m, { status: 'sent', service: 'iMessage', sent_at: iso() }), emit('message.sent', { message: { ...m }, chat_id: chat.id })), 300);
+      setTimeout(() => (Object.assign(m, { status: 'delivered', delivered_at: iso() }), emit('message.delivered', { message: { ...m }, chat_id: chat.id })), 600);
+    };
+    if (held) held.push(go);
+    else go();
     return ok({ ...m }, 202);
   };
 
@@ -291,7 +305,7 @@ export function fakeWorld() {
     return { closed };
   };
 
-  return { handle, openStream, inbound, reconnect, emit, line, chats, messages, events, streams };
+  return { handle, openStream, inbound, reconnect, emit, hold, line, chats, messages, events, streams };
 }
 
 const readBody = (req: IncomingMessage) =>
@@ -307,6 +321,7 @@ const STREAM = '/v1/webhooks/events/stream';
 interface Scripted {
   method: string;
   path: string;
+  query?: Record<string, string>;
   status: number;
   body: unknown;
 }
@@ -331,7 +346,7 @@ export async function startFakeIsnap(port = 0, o: { refuseFirstLines?: { times: 
       refuse -= 1;
       return fail(429, 'rate_limit_exceeded', { retry_after: o.refuseFirstLines!.retry_after });
     }
-    const i = scripted.findIndex((x) => x.method === r.method && x.path === r.path);
+    const i = scripted.findIndex((x) => x.method === r.method && x.path === r.path && Object.entries(x.query ?? {}).every(([k, v]) => r.query[k] === v));
     if (i < 0) return undefined;
     const [next] = scripted.splice(i, 1);
     return bare(next!.body, next!.status);
@@ -360,6 +375,7 @@ export async function startFakeIsnap(port = 0, o: { refuseFirstLines?: { times: 
       return json({ streamed: world.emit(e.event_type, e.data) });
     }
     if (r.path === '/_fake/answer' && r.method === 'POST') return json({ waiting: scripted.push({ method: 'GET', ...(body as Omit<Scripted, 'method'> & { method?: string }) }) });
+    if (r.path === '/_fake/hold' && r.method === 'POST') return json(world.hold((body as { on?: boolean } | undefined)?.on === true));
     requests.push(r);
     const stream = r.path === STREAM && r.method === 'GET';
     let answer = answerFor(r);
