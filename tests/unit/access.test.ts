@@ -54,11 +54,24 @@ describe('live mode without APP_PASSWORD (P-22)', () => {
 });
 
 describe('a file sent to /api/attachments', () => {
-  /** A body that says whether anyone asked for its bytes. */
+  /** A body that holds its bytes until `send()`: it says whether anyone asked for them, and when it has ended. */
   function watched(bytes = 'x') {
-    const seen = { read: false };
-    const body = new ReadableStream<Uint8Array>({ pull: (c) => ((seen.read = true), c.enqueue(new TextEncoder().encode(bytes)), c.close()) }, { highWaterMark: 0 });
-    return { seen, body };
+    const seen = { read: false, ended: false };
+    let send!: () => void;
+    const sent = new Promise<void>((resolve) => (send = resolve));
+    const body = new ReadableStream<Uint8Array>(
+      {
+        async pull(c) {
+          seen.read = true;
+          await sent;
+          c.enqueue(new TextEncoder().encode(bytes));
+          c.close();
+          seen.ended = true;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    return { seen, body, send };
   }
   const post = (headers: Record<string, string>, body: BodyInit | null, method: keyof typeof attachments = 'POST') =>
     (attachments[method] as (r: Request) => Promise<Response>)(new Request('http://localhost/api/attachments', { method, headers: { host: 'localhost', ...headers }, body, duplex: 'half' } as RequestInit));
@@ -74,8 +87,20 @@ describe('a file sent to /api/attachments', () => {
     for (const url of ['/api/app', '/api/messages', '/inbox', '/login', '/']) expect(matched(url), url).toBe(true);
   });
 
-  it('meets the same checks in the same order, before a byte of it is read', async () => {
+  it('meets the same checks in the same order, before a byte of it is read; the answer ends once the body has', async () => {
     vi.stubEnv('APP_PASSWORD', PASSWORD);
+    const refused = async (headers: Record<string, string>, expected: string) => {
+      const { seen, body, send } = watched();
+      const answer = await post({ ...FORM, ...headers }, body);
+      // Decided while the body still holds every byte: the status is there, the answer not finished.
+      expect([answer.status, answer.headers.get('cache-control'), seen.ended]).toEqual([Number(expected.slice(0, 3)), 'no-store', false]);
+      const finished = code(answer);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(seen.ended, 'nothing is dropped before the sender has sent it').toBe(false);
+      send();
+      expect(await finished).toBe(expected);
+      expect(seen.ended, 'the rest of the body was read and dropped').toBe(true);
+    };
     for (const [headers, expected] of [
       [{}, '401 not_signed_in'],
       [{ cookie: 'inbox_session=1.x' }, '401 not_signed_in'],
@@ -83,17 +108,11 @@ describe('a file sent to /api/attachments', () => {
       [{ ...FOREIGN, ...(await session()) }, '403 bad_origin'],
       [{ 'sec-fetch-site': 'cross-site', ...(await session()) }, '403 bad_origin'],
     ] as [Record<string, string>, string][]) {
-      const { seen, body } = watched();
-      const answer = await post({ ...FORM, ...headers }, body);
-      expect(await code(answer)).toBe(expected);
-      expect(answer.headers.get('cache-control')).toBe('no-store');
-      expect(seen.read).toBe(false);
+      await refused(headers, expected);
     }
     vi.stubEnv('APP_PASSWORD', '');
     vi.stubEnv('INBOX_MODE', 'live');
-    const { seen, body } = watched();
-    expect(await code(await post({ ...FORM, ...FOREIGN }, body))).toBe('503 app_password_required');
-    expect(seen.read).toBe(false);
+    await refused(FOREIGN, '503 app_password_required');
   });
 
   it('answers the other methods as before: 401 without a session, else 405, and 204 with Allow to OPTIONS', async () => {
@@ -129,10 +148,12 @@ describe('a file sent to /api/attachments', () => {
         },
       });
       const answer = await post(FORM, endless);
-      expect(await code(answer)).toBe('413 file_too_large');
+      expect(answer.status).toBe(413);
       expect(sent).toBeLessThan(3_500_000);
       expect(ended).toBe(false);
-      await vi.waitFor(() => expect(ended).toBe(true), 5_000); // the rest is read and dropped, so the sender sees the answer
+      // The rest is read and dropped, and the answer ends with it, so the sender sees the answer.
+      expect(await code(answer)).toBe('413 file_too_large');
+      expect(ended).toBe(true);
       expect(await code(await post({ ...FORM, 'content-length': '2500001' }, new Uint8Array(form(10))))).toBe('413 file_too_large');
     } finally {
       env.maxUploadBytes = before;
