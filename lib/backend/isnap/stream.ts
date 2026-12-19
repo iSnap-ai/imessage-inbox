@@ -2,6 +2,7 @@ import 'server-only';
 import type { EventSourceStatus } from '@/lib/backend/types';
 import { SseParser } from './sse';
 import { log } from '@/lib/log';
+import { timerMs, waitSeconds } from '@/lib/wait';
 
 /**
  * The iSnap event stream consumer (P-56), one per process:
@@ -15,14 +16,18 @@ import { log } from '@/lib/log';
  * | event (data = the event JSON)       | sink, in order                              |
  * | heartbeat (on open, every 15 s)     | liveness; no frame for 45 s → reconnect     |
  * | no answer to the opening for 45 s   | back off, as for a dropped connection       |
- * | reconnect_required {retry_after_ms} | wait that long, then reopen (data that is   |
- * |                                     | not JSON: back off, as for a drop)          |
+ * | reconnect_required {retry_after_ms} | wait that long, then reopen (a value that   |
+ * |                                     | is missing or makes no sense, or data that  |
+ * |                                     | is not JSON: back off, as for a drop)       |
  * | key_revoked                         | stop for good: auth_error                   |
  * | HTTP 401                            | auth_error; stop                            |
  * | 429 rate_limit_exceeded             | stream_limit; wait error.retry_after (60 s); |
  * |                                     | pause the jobs                              |
  * | 429 event_stream_limit_exceeded     | stream_limit; back off 1 s doubling to 30 s |
  * | 5xx or a dropped connection         | back off 1 s doubling to 30 s               |
+ *
+ * A wait iSnap gives counts only as a finite number above zero, at most an
+ * hour (lib/wait.ts); anything else is none.
  *
  * While the jobs are paused after a 429 rate_limit_exceeded on any call
  * (`pausedUntil`), the stream does not open again; an open stream stays open.
@@ -65,7 +70,7 @@ const SILENCE_MS = 45_000;
 const defaultSleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
     if (signal.aborted) return resolve();
-    const t = setTimeout(resolve, ms);
+    const t = setTimeout(resolve, timerMs(ms));
     signal.addEventListener('abort', () => (clearTimeout(t), resolve()), { once: true });
   });
 
@@ -136,9 +141,9 @@ export class StreamConsumer {
           return;
         }
         if (res.status === 429) {
-          const body = (await res.json().catch(() => null)) as { error?: { code?: string; retry_after?: number } } | null;
+          const body = (await res.json().catch(() => null)) as { error?: { code?: string; retry_after?: unknown } } | null;
           clearTimeout(opening);
-          const retryAfter = typeof body?.error?.retry_after === 'number' ? body.error.retry_after : null;
+          const retryAfter = waitSeconds(body?.error?.retry_after);
           if (body?.error?.code === 'rate_limit_exceeded') {
             // Each refused request counts against the limit: wait the full time.
             const wait = retryAfter ?? 60;
@@ -215,8 +220,10 @@ export class StreamConsumer {
             } catch {
               return { kind: 'dropped' }; // not JSON: back off, as for a drop
             }
-            const ms = Number((data as { retry_after_ms?: unknown } | null)?.retry_after_ms ?? 0);
-            return { kind: 'reconnect_required', waitMs: Number.isFinite(ms) && ms > 0 ? ms : 0 };
+            const ms = (data as { retry_after_ms?: unknown } | null)?.retry_after_ms;
+            const wait = waitSeconds(typeof ms === 'number' ? ms / 1000 : ms);
+            // Missing, or a value that makes no sense: back off, as for a drop, never a reopen at once.
+            return wait === null ? { kind: 'dropped' } : { kind: 'reconnect_required', waitMs: wait * 1000 };
           }
           if (frame.event === 'key_revoked') return { kind: 'revoked' };
           working = true;

@@ -1,6 +1,7 @@
 import 'server-only';
 import { ISnapClient } from '@isnap/sdk';
 import { Limiter, type Budget } from './limiter';
+import { waitSeconds } from '@/lib/wait';
 
 /**
  * The two SDK clients, built once per process.
@@ -72,8 +73,8 @@ export function createClients(opts: ClientOptions): Clients {
     // X-iSnap-Quota-Resets-At is the next midnight UTC, not when room frees: not read.
     if (method === 'POST' && url.pathname === '/v1/messages') headers.quotaRemaining = num(res.headers.get('X-iSnap-Quota-Remaining'));
     if (res.status === 429 && opts.onRateLimited) {
-      const body = (await res.clone().json().catch(() => null)) as { error?: { code?: string; retry_after?: number } } | null;
-      if (body?.error?.code === 'rate_limit_exceeded') opts.onRateLimited(body.error.retry_after ?? 60);
+      const body = (await res.clone().json().catch(() => null)) as { error?: { code?: string; retry_after?: unknown } } | null;
+      if (body?.error?.code === 'rate_limit_exceeded') opts.onRateLimited(waitSeconds(body.error.retry_after) ?? 60);
     }
     return res;
   };

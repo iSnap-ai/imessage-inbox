@@ -5,6 +5,7 @@ import type { EventSourceStatus } from '@/lib/backend/types';
 import { ingestRaw, processStored } from '@/lib/events/ingest';
 import { reconcile } from './reconcile';
 import { log } from '@/lib/log';
+import { timerMs, waitSeconds } from '@/lib/wait';
 
 /**
  * Background jobs, started once per process from instrumentation.ts:
@@ -18,10 +19,12 @@ export function startJobs(rt: Runtime): void {
   const timers: ReturnType<typeof setInterval>[] = [];
   let source: { stop(): void } | null = null;
   let stopped = false;
+  let catchUpTimer: ReturnType<typeof setTimeout> | undefined;
   rt.stopJobs = () => {
     stopped = true;
     source?.stop();
     timers.forEach(clearInterval);
+    clearTimeout(catchUpTimer);
   };
 
   const paused = () => Date.now() < rt.pausedUntil;
@@ -40,14 +43,15 @@ export function startJobs(rt: Runtime): void {
    * mode does not.
    */
   const catchUp = () => {
+    clearTimeout(catchUpTimer); // one waits at a time, however often the source opens
     if (stopped) return;
     if (!paused()) return void reconcile(rt);
-    const timer = setTimeout(catchUp, rt.pausedUntil - Date.now());
-    timers.push(timer);
+    catchUpTimer = setTimeout(catchUp, timerMs(rt.pausedUntil - Date.now()));
   };
 
-  const pause = (retryAfterS: number) => {
-    rt.pausedUntil = Math.max(rt.pausedUntil, Date.now() + retryAfterS * 1000);
+  /** A 429 rate_limit_exceeded: its retry_after, or 60 s when it gives none that makes sense. pausedUntil stays a time. */
+  const pause = (retryAfterS: unknown) => {
+    rt.pausedUntil = Math.max(rt.pausedUntil, Date.now() + (waitSeconds(retryAfterS) ?? 60) * 1000);
   };
 
   // P-31: the status says how events reach the inbox, and whether iSnap accepts

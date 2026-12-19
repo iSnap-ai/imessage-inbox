@@ -40,6 +40,7 @@ import { call, invalidResponse, isNotFound, requiredList, toBackendError } from 
 import { waitingByReason, type AttentionEntry, type CursorPage, type LineHealthX, type LineX, type MessageX, type Participant as RemoteParticipant, type QueueSummaryX, type WebhookX } from './compat';
 import { StreamConsumer } from './stream';
 import { pollFeed } from './feed';
+import { timerMs } from '@/lib/wait';
 
 /**
  * IsnapBackend: the InboxBackend on the real iSnap API, through @isnap/sdk
@@ -435,7 +436,7 @@ export class IsnapBackend implements InboxBackend {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const next = (ms: number) => {
-      if (!stopped) timer = setTimeout(() => void poll(), ms);
+      if (!stopped) timer = setTimeout(() => void poll(), timerMs(ms));
     };
     const poll = async () => {
       if (stopped || !ctx) return;

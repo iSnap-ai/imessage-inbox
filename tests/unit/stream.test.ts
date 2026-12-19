@@ -18,6 +18,7 @@ function streamResponse(chunks: string[], signal?: AbortSignal | null, close = f
 
 function harness(responses: ((init: RequestInit | undefined) => Response | Promise<Response>)[], heartbeatTimeoutMs = 40, pausedUntil?: number, sinkMs = 0) {
   const statuses: EventSourceStatus['state'][] = [];
+  const reported: EventSourceStatus[] = [];
   const sleeps: number[] = [];
   const events: string[] = [];
   let i = 0;
@@ -38,7 +39,7 @@ function harness(responses: ((init: RequestInit | undefined) => Response | Promi
       if (sinkMs) await new Promise((r) => setTimeout(r, sinkMs));
       events.push(raw);
     },
-    onStatus: (s) => void statuses.push(s.state),
+    onStatus: (s) => void (statuses.push(s.state), reported.push(s)),
     heartbeatTimeoutMs,
     sleep: async (ms) => {
       sleeps.push(ms);
@@ -47,7 +48,7 @@ function harness(responses: ((init: RequestInit | undefined) => Response | Promi
     now: () => clock,
     pausedUntil: pausedUntil === undefined ? undefined : () => pausedUntil,
   });
-  return { consumer, statuses, sleeps, events, calls: () => i };
+  return { consumer, statuses, reported, sleeps, events, calls: () => i };
 }
 
 describe('stream consumer', () => {
@@ -148,5 +149,64 @@ describe('stream consumer', () => {
     await h.consumer.run();
     expect(h.sleeps.slice(0, 4)).toEqual([1000, 2000, 4000, 1000]);
     expect(h.statuses).toContain('stream_limit');
+  });
+});
+
+/**
+ * Waits iSnap gives that make no sense: a number too large for a timer, one
+ * too large to read (JSON makes it Infinity), a negative one, a text and NaN.
+ * None ends the loop, none makes it reopen at once.
+ */
+describe('a wait from iSnap that makes no sense', () => {
+  /** The values as they stand in the JSON iSnap sends; NaN is no JSON, so it is a body that cannot be read. */
+  const ODD = { '1e300': '1e300', '400 digits': '9'.repeat(400), '-5': '-5', '"60"': '"60"', NaN: 'NaN' } as const;
+  const limited = (code: string, value: string) => () => new Response(`{"success":false,"error":{"code":"${code}","retry_after":${value}}}`, { status: 429 });
+  const frame = (value: string) => () => streamResponse([`event: reconnect_required\ndata: {"retry_after_ms":${value}}\n\n`]);
+  const then = () => streamResponse(['data: {"n":1}\n\n'], null, true);
+
+  it('a 429 rate_limit_exceeded waits 60 s, at most an hour, and pauses the jobs as long', async () => {
+    for (const [name, value] of Object.entries(ODD)) {
+      const h = harness([limited('rate_limit_exceeded', value), then]);
+      await h.consumer.run();
+      const wait = name === '1e300' ? 3_600 : 60;
+      expect([h.reported[0], h.sleeps[0], h.events], name).toEqual([{ state: name === 'NaN' ? 'stream_limit' : 'rate_limited', retryAfterS: name === 'NaN' ? null : wait }, name === 'NaN' ? 1_000 : wait * 1000, ['{"n":1}']]);
+    }
+  });
+
+  it('another 429 backs off, or waits at most an hour', async () => {
+    for (const [name, value] of Object.entries(ODD)) {
+      const h = harness([limited('event_stream_limit_exceeded', value), then]);
+      await h.consumer.run();
+      expect([h.reported[0], h.sleeps[0], h.events], name).toEqual([{ state: 'stream_limit', retryAfterS: name === '1e300' ? 3_600 : null }, name === '1e300' ? 3_600_000 : 1_000, ['{"n":1}']]);
+    }
+  });
+
+  it('reconnect_required waits at most an hour, and backs off as for a drop when its wait is missing or makes no sense', async () => {
+    for (const [name, value] of [...Object.entries(ODD), ['0', '0'], ['null', 'null']]) {
+      const h = harness([frame(value!), then]);
+      await h.consumer.run();
+      expect([h.sleeps[0], h.events], name).toEqual([name === '1e300' ? 3_600_000 : 1_000, ['{"n":1}']]);
+    }
+    const missing = harness([() => streamResponse(['event: reconnect_required\ndata: {}\n\n']), () => streamResponse(['event: reconnect_required\ndata: {}\n\n']), then]);
+    await missing.consumer.run();
+    expect(missing.sleeps.slice(0, 2), 'like a drop: a good open starts the back-off again').toEqual([1_000, 1_000]);
+  });
+
+  it('a pause too long for a timer does not turn the wait into a loop', async () => {
+    let asked = 0;
+    let opens = 0;
+    const consumer = new StreamConsumer({
+      baseUrl: 'http://localhost:9',
+      apiKey: 'isnap_test_' + '0'.repeat(64),
+      fetch: (async () => (opens++, then())) as unknown as typeof fetch,
+      sink: async () => undefined,
+      onStatus: () => undefined,
+      pausedUntil: () => (asked++, Date.now() + 1e303),
+    });
+    const running = consumer.run();
+    await new Promise((r) => setTimeout(r, 200));
+    consumer.stop();
+    await running;
+    expect([asked, opens]).toEqual([1, 0]);
   });
 });
